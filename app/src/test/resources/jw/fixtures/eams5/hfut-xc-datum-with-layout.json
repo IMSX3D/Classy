@@ -1,0 +1,2002 @@
+{
+  "result": {
+    "lessonList": [
+      {
+        "id": 99001,
+        "courseName": "样例课程 F01",
+        "name": "样例课程 F01",
+        "courseTypeName": "实践环节"
+      },
+      {
+        "id": 99002,
+        "courseName": "样例课程 F02",
+        "name": "样例课程 F02",
+        "courseTypeName": "实践环节"
+      },
+      {
+        "id": 99003,
+        "courseName": "样例课程 F03",
+        "name": "样例课程 F03",
+        "courseTypeName": "实践环节"
+      },
+      {
+        "id": 99004,
+        "courseName": "样例课程 F04",
+        "name": "样例课程 F04",
+        "courseTypeName": "学科基础和专业必修课"
+      },
+      {
+        "id": 99005,
+        "courseName": "样例课程 F05",
+        "name": "样例课程 F05",
+        "courseTypeName": "学科基础和专业必修课"
+      },
+      {
+        "id": 99006,
+        "courseName": "样例课程 F06",
+        "name": "样例课程 F06",
+        "courseTypeName": "学科基础和专业必修课"
+      },
+      {
+        "id": 99007,
+        "courseName": "样例课程 F07",
+        "name": "样例课程 F07",
+        "courseTypeName": "各专业选修课"
+      },
+      {
+        "id": 99008,
+        "courseName": "样例课程 F08",
+        "name": "样例课程 F08",
+        "courseTypeName": "各专业选修课"
+      },
+      {
+        "id": 99009,
+        "courseName": "样例课程 F09",
+        "name": "样例课程 F09",
+        "courseTypeName": "各专业选修课"
+      },
+      {
+        "id": 99010,
+        "courseName": "样例课程 F10",
+        "name": "样例课程 F10",
+        "courseTypeName": "通识必修课"
+      },
+      {
+        "id": 99011,
+        "courseName": "样例课程 F11",
+        "name": "样例课程 F11",
+        "courseTypeName": "通识必修课"
+      },
+      {
+        "id": 99012,
+        "courseName": "样例课程 F12",
+        "name": "样例课程 F12",
+        "courseTypeName": "公选-文化、语言与文学"
+      },
+      {
+        "id": 99013,
+        "courseName": "样例课程 F13",
+        "name": "样例课程 F13",
+        "courseTypeName": "慕课-人文素养与艺术审美"
+      }
+    ],
+    "scheduleList": [
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F14",
+          "nameEn": "样例课程 F15"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 1,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-09-04",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F16",
+          "nameEn": "样例课程 F17"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 1,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-09-07",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F14",
+          "nameEn": "样例课程 F15"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 2,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-09-11",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F16",
+          "nameEn": "样例课程 F17"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 2,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-09-14",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F14",
+          "nameEn": "样例课程 F15"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 3,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-09-18",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F16",
+          "nameEn": "样例课程 F17"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 3,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-09-21",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F14",
+          "nameEn": "样例课程 F15"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 4,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-09-25",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F16",
+          "nameEn": "样例课程 F17"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 4,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-09-28",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F02",
+        "weekIndex": 5,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-02",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F02",
+        "weekIndex": 5,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-10-05",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F02",
+        "weekIndex": 6,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-09",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F02",
+        "weekIndex": 6,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-10-12",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F02",
+        "weekIndex": 7,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-16",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F02",
+        "weekIndex": 7,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-10-19",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F02",
+        "weekIndex": 8,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-23",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F02",
+        "weekIndex": 8,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-10-26",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 9,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-30",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 9,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-11-02",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 10,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-11-06",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 10,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-11-09",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 11,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-11-13",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 11,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-11-16",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 12,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-11-20",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99004,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F18",
+          "nameEn": "样例课程 F19"
+        },
+        "personName": "样例教师 F01",
+        "weekIndex": 12,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-11-23",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F20",
+          "nameEn": "样例课程 F21"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 2,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-09-12",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F22",
+          "nameEn": "样例课程 F23"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 2,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-09-14",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F20",
+          "nameEn": "样例课程 F21"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 3,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-09-19",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F22",
+          "nameEn": "样例课程 F23"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 3,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-09-21",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F20",
+          "nameEn": "样例课程 F21"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 4,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-09-26",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F22",
+          "nameEn": "样例课程 F23"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 4,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-09-28",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 5,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-10-03",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 5,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-05",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 6,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-10-10",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 6,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-12",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 7,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-10-17",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 7,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-19",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 8,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-10-24",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 8,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-26",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 9,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-10-31",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 9,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-11-02",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 10,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-11-07",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 10,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-11-09",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 11,
+        "startTime": 800,
+        "endTime": 940,
+        "date": "2028-11-14",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99005,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F24",
+          "nameEn": "样例课程 F25"
+        },
+        "personName": "样例教师 F03",
+        "weekIndex": 11,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-11-16",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 9,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-11-01",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 9,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-11-03",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 10,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-11-08",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 10,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-11-10",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 11,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-11-15",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 11,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-11-17",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 12,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-11-22",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 12,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-11-24",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 13,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-11-29",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 13,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-12-01",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 14,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-12-06",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 14,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-12-08",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 15,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-12-13",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 15,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-12-15",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 16,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-12-20",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99006,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F04",
+        "weekIndex": 16,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-12-22",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99007,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F22",
+          "nameEn": "样例课程 F23"
+        },
+        "personName": "样例教师 F05",
+        "weekIndex": 3,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-09-18",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99007,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F22",
+          "nameEn": "样例课程 F23"
+        },
+        "personName": "样例教师 F05",
+        "weekIndex": 3,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-09-20",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99007,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F22",
+          "nameEn": "样例课程 F23"
+        },
+        "personName": "样例教师 F05",
+        "weekIndex": 4,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-09-25",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99007,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F22",
+          "nameEn": "样例课程 F23"
+        },
+        "personName": "样例教师 F05",
+        "weekIndex": 4,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-09-27",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99007,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F05",
+        "weekIndex": 5,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-10-02",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99007,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F05",
+        "weekIndex": 5,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-04",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99007,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F05",
+        "weekIndex": 6,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-10-09",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99007,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F05",
+        "weekIndex": 6,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-11",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99007,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F05",
+        "weekIndex": 7,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-10-16",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99007,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F26",
+          "nameEn": "样例课程 F27"
+        },
+        "personName": "样例教师 F05",
+        "weekIndex": 7,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-18",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 13,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-11-27",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 13,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-11-29",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 14,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-12-04",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 14,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-12-06",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 15,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-12-11",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 15,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-12-13",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 16,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-12-18",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 16,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-12-20",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 17,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-12-25",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 17,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-12-27",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 1,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 18,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2029-01-01",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99008,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F06",
+        "weekIndex": 18,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2029-01-03",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F20",
+          "nameEn": "样例课程 F21"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 3,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-09-20",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F30",
+          "nameEn": "样例课程 F23"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 3,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-09-22",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F20",
+          "nameEn": "样例课程 F21"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 4,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-09-27",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F30",
+          "nameEn": "样例课程 F23"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 4,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-09-29",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 5,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-10-04",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 5,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-06",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 6,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-10-11",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 6,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-13",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 7,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-10-18",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 7,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-20",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 3,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 8,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-10-25",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99009,
+        "periods": 2,
+        "weekday": 5,
+        "room": {
+          "nameZh": "样例课程 F28",
+          "nameEn": "样例课程 F29"
+        },
+        "personName": "样例教师 F07",
+        "weekIndex": 8,
+        "startTime": 1000,
+        "endTime": 1140,
+        "date": "2028-10-27",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F31",
+          "nameEn": "样例课程 F32"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 5,
+        "startTime": 1550,
+        "endTime": 1730,
+        "date": "2028-10-03",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F33",
+          "nameEn": "样例课程 F34"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 5,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-10-05",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F31",
+          "nameEn": "样例课程 F32"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 6,
+        "startTime": 1550,
+        "endTime": 1730,
+        "date": "2028-10-10",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F33",
+          "nameEn": "样例课程 F34"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 6,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-10-12",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F31",
+          "nameEn": "样例课程 F32"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 7,
+        "startTime": 1550,
+        "endTime": 1730,
+        "date": "2028-10-17",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F33",
+          "nameEn": "样例课程 F34"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 7,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-10-19",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F31",
+          "nameEn": "样例课程 F32"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 8,
+        "startTime": 1550,
+        "endTime": 1730,
+        "date": "2028-10-24",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F33",
+          "nameEn": "样例课程 F34"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 8,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-10-26",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F31",
+          "nameEn": "样例课程 F32"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 9,
+        "startTime": 1550,
+        "endTime": 1730,
+        "date": "2028-10-31",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F33",
+          "nameEn": "样例课程 F34"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 9,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-11-02",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F31",
+          "nameEn": "样例课程 F32"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 10,
+        "startTime": 1550,
+        "endTime": 1730,
+        "date": "2028-11-07",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F33",
+          "nameEn": "样例课程 F34"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 10,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-11-09",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F31",
+          "nameEn": "样例课程 F32"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 11,
+        "startTime": 1550,
+        "endTime": 1730,
+        "date": "2028-11-14",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F33",
+          "nameEn": "样例课程 F34"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 11,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-11-16",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F31",
+          "nameEn": "样例课程 F32"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 12,
+        "startTime": 1550,
+        "endTime": 1730,
+        "date": "2028-11-21",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F33",
+          "nameEn": "样例课程 F34"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 12,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-11-23",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F31",
+          "nameEn": "样例课程 F32"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 13,
+        "startTime": 1550,
+        "endTime": 1730,
+        "date": "2028-11-28",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F33",
+          "nameEn": "样例课程 F34"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 13,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-11-30",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 2,
+        "room": {
+          "nameZh": "样例课程 F31",
+          "nameEn": "样例课程 F32"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 14,
+        "startTime": 1550,
+        "endTime": 1730,
+        "date": "2028-12-05",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99010,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F33",
+          "nameEn": "样例课程 F34"
+        },
+        "personName": "样例教师 F08",
+        "weekIndex": 14,
+        "startTime": 1400,
+        "endTime": 1540,
+        "date": "2028-12-07",
+        "lessonType": null
+      },
+      {
+        "lessonId": 99012,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F35",
+          "nameEn": "样例课程 F36"
+        },
+        "personName": "样例教师 F09",
+        "weekIndex": 4,
+        "startTime": 1920,
+        "endTime": 2100,
+        "date": "2028-09-28",
+        "lessonType": "THEORY"
+      },
+      {
+        "lessonId": 99012,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F37",
+          "nameEn": "样例课程 F38"
+        },
+        "personName": "样例教师 F09",
+        "weekIndex": 5,
+        "startTime": 1920,
+        "endTime": 2100,
+        "date": "2028-10-05",
+        "lessonType": "THEORY"
+      },
+      {
+        "lessonId": 99012,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F37",
+          "nameEn": "样例课程 F38"
+        },
+        "personName": "样例教师 F09",
+        "weekIndex": 6,
+        "startTime": 1920,
+        "endTime": 2100,
+        "date": "2028-10-12",
+        "lessonType": "THEORY"
+      },
+      {
+        "lessonId": 99012,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F37",
+          "nameEn": "样例课程 F38"
+        },
+        "personName": "样例教师 F09",
+        "weekIndex": 7,
+        "startTime": 1920,
+        "endTime": 2100,
+        "date": "2028-10-19",
+        "lessonType": "THEORY"
+      },
+      {
+        "lessonId": 99012,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F37",
+          "nameEn": "样例课程 F38"
+        },
+        "personName": "样例教师 F09",
+        "weekIndex": 8,
+        "startTime": 1920,
+        "endTime": 2100,
+        "date": "2028-10-26",
+        "lessonType": "THEORY"
+      },
+      {
+        "lessonId": 99012,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F37",
+          "nameEn": "样例课程 F38"
+        },
+        "personName": "样例教师 F09",
+        "weekIndex": 9,
+        "startTime": 1920,
+        "endTime": 2100,
+        "date": "2028-11-02",
+        "lessonType": "THEORY"
+      },
+      {
+        "lessonId": 99012,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F37",
+          "nameEn": "样例课程 F38"
+        },
+        "personName": "样例教师 F09",
+        "weekIndex": 10,
+        "startTime": 1920,
+        "endTime": 2100,
+        "date": "2028-11-09",
+        "lessonType": "THEORY"
+      },
+      {
+        "lessonId": 99012,
+        "periods": 2,
+        "weekday": 4,
+        "room": {
+          "nameZh": "样例课程 F37",
+          "nameEn": "样例课程 F38"
+        },
+        "personName": "样例教师 F09",
+        "weekIndex": 11,
+        "startTime": 1920,
+        "endTime": 2100,
+        "date": "2028-11-16",
+        "lessonType": "THEORY"
+      }
+    ]
+  },
+  "courseUnitList": [
+    {
+      "nameZh": "第一节",
+      "indexNo": 1,
+      "startTime": 800,
+      "endTime": 845,
+      "dayPart": "MORNING"
+    },
+    {
+      "nameZh": "第二节",
+      "indexNo": 2,
+      "startTime": 855,
+      "endTime": 940,
+      "dayPart": "MORNING"
+    },
+    {
+      "nameZh": "第三节",
+      "indexNo": 3,
+      "startTime": 1000,
+      "endTime": 1045,
+      "dayPart": "MORNING"
+    },
+    {
+      "nameZh": "第四节",
+      "indexNo": 4,
+      "startTime": 1055,
+      "endTime": 1140,
+      "dayPart": "MORNING"
+    },
+    {
+      "nameZh": "第五节",
+      "indexNo": 5,
+      "startTime": 1400,
+      "endTime": 1445,
+      "dayPart": "AFTERNOON"
+    },
+    {
+      "nameZh": "第六节",
+      "indexNo": 6,
+      "startTime": 1455,
+      "endTime": 1540,
+      "dayPart": "AFTERNOON"
+    },
+    {
+      "nameZh": "第七节",
+      "indexNo": 7,
+      "startTime": 1550,
+      "endTime": 1635,
+      "dayPart": "AFTERNOON"
+    },
+    {
+      "nameZh": "第八节",
+      "indexNo": 8,
+      "startTime": 1645,
+      "endTime": 1730,
+      "dayPart": "AFTERNOON"
+    },
+    {
+      "nameZh": "第九节",
+      "indexNo": 9,
+      "startTime": 1740,
+      "endTime": 1825,
+      "dayPart": "AFTERNOON"
+    },
+    {
+      "nameZh": "第十节",
+      "indexNo": 10,
+      "startTime": 1920,
+      "endTime": 2005,
+      "dayPart": "EVENING"
+    },
+    {
+      "nameZh": "第十一节",
+      "indexNo": 11,
+      "startTime": 2015,
+      "endTime": 2100,
+      "dayPart": "EVENING"
+    },
+    {
+      "nameZh": "第十二节",
+      "indexNo": 12,
+      "startTime": 2110,
+      "endTime": 2155,
+      "dayPart": "EVENING"
+    }
+  ]
+}

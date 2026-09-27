@@ -1,0 +1,106 @@
+{
+  "code": 1,
+  "msg": "success",
+  "data": {
+    "nextWeek": [
+      {
+        "cxjc": 2,
+        "skrq": "2028-09-11",
+        "skjc": "1-2",
+        "jsxm": "样例教师 F2",
+        "xh": "9000000002",
+        "jxbdm": "FCLASS2",
+        "kch": "FCOURSE2",
+        "dayOfWeek": 1,
+        "skbm": "样例院系",
+        "kclx": "选修",
+        "kxh": "FSECTION2",
+        "jsgh": "9900000002",
+        "kcmc": "样例课程 F2",
+        "jxdd": "样例教室 F2"
+      },
+      {
+        "cxjc": 2,
+        "skrq": "2028-09-12",
+        "skjc": "5-6",
+        "jsxm": "样例教师 F3",
+        "xh": "9000000002",
+        "jxbdm": "FCLASS3",
+        "kch": "FCOURSE3",
+        "dayOfWeek": 2,
+        "skbm": "样例院系",
+        "kclx": "选修",
+        "kxh": "FSECTION3",
+        "jsgh": "9900000003",
+        "kcmc": "样例课程 F3",
+        "jxdd": "样例教室 F3"
+      },
+      {
+        "cxjc": 2,
+        "skrq": "2028-09-13",
+        "skjc": "1-2",
+        "jsxm": "样例教师 F1",
+        "xh": "9000000002",
+        "jxbdm": "FCLASS1",
+        "kch": "FCOURSE1",
+        "dayOfWeek": 3,
+        "skbm": "样例院系",
+        "kclx": "选修",
+        "kxh": "FSECTION1",
+        "jsgh": "9900000001",
+        "kcmc": "样例课程 F1",
+        "jxdd": "样例教室 F1"
+      },
+      {
+        "cxjc": 2,
+        "skrq": "2028-09-14",
+        "skjc": "5-6",
+        "jsxm": "样例教师 F2",
+        "xh": "9000000002",
+        "jxbdm": "FCLASS2",
+        "kch": "FCOURSE2",
+        "dayOfWeek": 4,
+        "skbm": "样例院系",
+        "kclx": "选修",
+        "kxh": "FSECTION2",
+        "jsgh": "9900000002",
+        "kcmc": "样例课程 F2",
+        "jxdd": "样例教室 F2"
+      }
+    ],
+    "currentWeek": [
+      {
+        "cxjc": 2,
+        "skrq": "2028-09-04",
+        "skjc": "1-2",
+        "jsxm": "样例教师 F1",
+        "xh": "9000000002",
+        "jxbdm": "FCLASS1",
+        "kch": "FCOURSE1",
+        "dayOfWeek": 1,
+        "skbm": "样例院系",
+        "kclx": "选修",
+        "kxh": "FSECTION1",
+        "jsgh": "9900000001",
+        "kcmc": "样例课程 F1",
+        "jxdd": "样例教室 F1"
+      },
+      {
+        "cxjc": 2,
+        "skrq": "2028-09-05",
+        "skjc": "5-6",
+        "jsxm": "样例教师 F2",
+        "xh": "9000000002",
+        "jxbdm": "FCLASS2",
+        "kch": "FCOURSE2",
+        "dayOfWeek": 2,
+        "skbm": "样例院系",
+        "kclx": "选修",
+        "kxh": "FSECTION2",
+        "jsgh": "9900000002",
+        "kcmc": "样例课程 F2",
+        "jxdd": "样例教室 F2"
+      }
+    ]
+  }
+}
