@@ -20,6 +20,9 @@ object AppIdentity {
     const val REPO_URL = "https://github.com/IMSX3D/Classy"
     const val REPO_SLUG = "IMSX3D/Classy"
 
+    
+    const val AUTHOR_QQ = "https://github.com/IMSX3D/Classy/issues"
+
     /** 上游项目与新版界面的设计体系来源（「特别鸣谢」的链接） */
     const val SLEEPY_URL = "https://github.com/lingion/sleepy"
     const val NEVOIT_URL = "https://github.com/Nevodev"
