@@ -667,6 +667,18 @@
   },
   {
     "sortKey": "G",
+    "name": "广西机电职业技术学院",
+    "url": "https://sec.gxcme.edu.cn/frontend_static/frontend/login/index.html#/login",
+    "type": "zf_new",
+    "aliases": [
+      "gxcme",
+      "广西机电",
+      "机电职院"
+    ],
+    "sortKeyFull": "guangxijidianzhiyejishuxueyuan"
+  },
+  {
+    "sortKey": "G",
     "name": "广西科技师范学院",
     "url": "http://jw.gxstnu.edu.cn/jsxsd/",
     "type": "qz",
