@@ -48,7 +48,17 @@ const val ZF_NEW_FETCH_JS = """(function(){
       if (!match) continue;
       add(match[1], match[2]+':'+match[3], match[4]+':'+match[5]);
     }
-    Object.keys(seen).forEach(function(n){if(!conflicts[n]) periods.push(seen[n]);});
+    // 移动端「按周次」页把节次与起止时间挤进同一格且没有分隔符：
+    // "108:00:0008:40:00" = 第1节 08:00:00–08:40:00（2026-12-04 gxcme 实锤）。
+    if (Object.keys(seen).length === 0) {
+      for (var h=0; h<headings.length; h++) {
+        var compact = (headings[h].innerText || headings[h].textContent || '').trim();
+        var cm = compact.match(/^(\d{1,2})(\d{2})[:：](\d{2})(?:[:：]\d{2})?(\d{2})[:：](\d{2})(?:[:：]\d{2})?$/);
+        if (cm) add(cm[1], cm[2]+':'+cm[3], cm[4]+':'+cm[5]);
+      }
+    }
+    var keys = Object.keys(seen);
+    for (var k=0; k<keys.length; k++) { if (!conflicts[keys[k]]) periods.push(seen[keys[k]]); }
     periods.sort(function(a,b){return a.node-b.node;});
     window.__sleepyBridge.onWiseduResult(JSON.stringify({
       ok:true, data:data, periods:periods, xnm:xnm, xqm:xqm, emptySemester:!!empty, format:'zf_new'
@@ -56,24 +66,29 @@ const val ZF_NEW_FETCH_JS = """(function(){
   }
   try {
     var path = location.pathname;
-    // T5+/2026-09 新版正方: 旧版路径前缀 /jwglxt/, 新版 (广东医科等) 直接 /kbcx/, WebVPN 改写为 /http/<hex>/
+    // 登录页/门户页直接放行：用户还要在里面登录并点「教务系统」，登录后会重新触发本脚本
+    if (path.indexOf('login_slogin') >= 0 || path.indexOf('/frontend_static/') >= 0) { return; }
+    // 新版正方: 旧版路径 /jwglxt/, 新版裸 /kbcx/, 木云 WebVPN 改写为 /webvpn/<b64>/[...]/jwglxt/
     var onJwglxt = path.indexOf('/jwglxt/') >= 0;
     var onKbcx = path.indexOf('/kbcx/') >= 0;
-    var onHttpHex = /\/http\/[0-9a-f]{4,8}\//.test(path);
-    if (!onJwglxt && !onKbcx && !onHttpHex) {
+    if (!onJwglxt && !onKbcx) {
       fail('NOT_ON_TIMETABLE', '请先导航到个人课表页(地址应含 /jwglxt/ 或 /kbcx/)');
       return;
     }
-    // 推导接口前缀: WebVPN/老 jwglxt = '/jwglxt'; 新版裸 /kbcx/ = '' (path 自带 /kbcx/)
-    var pathPrefix = onJwglxt || onHttpHex ? '/jwglxt' : '';
+    // 前缀必须带上 WebVPN 改写段（/webvpn/<b64>/.../jwglxt），否则请求会被网关挡掉；
+    // 新版裸 /kbcx/ 的前缀为空（path 自带 /kbcx/）。
+    var jwglxtAt = path.indexOf('/jwglxt/');
+    var pathPrefix = jwglxtAt >= 0 ? path.substring(0, jwglxtAt + '/jwglxt'.length) : '';
 
     var search = location.search.substring(1);
     var params = {};
-    search.split('&').forEach(function(p){
-      if (!p) return;
+    var pairs = search.split('&');
+    for (var pi = 0; pi < pairs.length; pi++) {
+      var p = pairs[pi];
+      if (!p) continue;
       var kv = p.split('=');
       params[kv[0]] = decodeURIComponent(kv[1] || '');
-    });
+    }
     var gnmkdm = params['gnmkdm'] || 'N2151';
 
     function pickTerm(){
@@ -85,22 +100,43 @@ const val ZF_NEW_FETCH_JS = """(function(){
           resolve({xnm:String(sel.value).trim(), xqm:String(sel2.value).trim()});
           return;
         }
+        function termFromHtml(html, id, missingMsg) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          var select = doc.getElementById(id);
+          if (!select) throw new Error(missingMsg);
+          // 木云 WebVPN 页面会改写 Array.prototype（filter/slice 等），这里一律用手写循环
+          var options = [];
+          for (var i = 0; i < select.options.length; i++) {
+            var o = select.options[i];
+            if (String(o.value).trim() !== '') options.push(o);
+          }
+          var chosen = [];
+          for (var j = 0; j < options.length; j++) {
+            if (options[j].hasAttribute('selected')) chosen.push(options[j]);
+          }
+          if (chosen.length === 1) return String(chosen[0].value).trim();
+          if (options.length === 1) return String(options[0].value).trim();
+          throw new Error('无法确认默认学期，请先在教务页面选择学期后导入');
+        }
+        function getHtml(url){
+          return fetch(url, {credentials:'include', headers:{'X-Requested-With':'XMLHttpRequest'}})
+            .then(function(r){ return r.text(); });
+        }
         var idxPath = pathPrefix + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=' + encodeURIComponent(gnmkdm) + '&layout=default';
-        fetch(idxPath, {credentials:'include', headers:{'X-Requested-With':'XMLHttpRequest'}})
-          .then(function(r){ return r.text(); })
+        getHtml(idxPath)
           .then(function(html){
-            function selectedTerm(id) {
-              var doc = new DOMParser().parseFromString(html, 'text/html');
-              var select = doc.getElementById(id);
-              if (!select) throw new Error('未找到学期，请先在教务页面选择学期');
-              var options = Array.prototype.filter.call(select.options, function(o){ return o.value.trim() !== ''; });
-              var chosen = options.filter(function(o){ return o.hasAttribute('selected'); });
-              if (chosen.length === 1) return chosen[0].value.trim();
-              if (options.length === 1) return options[0].value.trim();
-              throw new Error('无法确认默认学期，请先在教务页面选择学期后导入');
-            }
-            resolve({xnm:selectedTerm('xnm'), xqm:selectedTerm('xqm')});
+            try {
+              return {xnm: termFromHtml(html, 'xnm', 'desktop-no-xnm'), xqm: termFromHtml(html, 'xqm', 'desktop-no-xnm')};
+            } catch (e) { /* 桌面课表页被权限锁死的学校：走移动端「按周次」页取学期 */ }
+            var mobIndex = pathPrefix + '/kbcx/xskbcxZccx_cxXskbcxIndex.html?gnmkdm=N2154&layout=default';
+            return getHtml(mobIndex).then(function(mhtml){
+              return {
+                xnm: termFromHtml(mhtml, 'xnm', '未找到学期，请先在教务页面选择学期'),
+                xqm: termFromHtml(mhtml, 'xqm', '未找到学期，请先在教务页面选择学期')
+              };
+            });
           })
+          .then(resolve)
           .catch(function(e){ reject(e); });
       });
     }
@@ -120,10 +156,14 @@ const val ZF_NEW_FETCH_JS = """(function(){
 
     function readRoutine(t, kbList){
       var campuses = [];
-      kbList.forEach(function(course){
-        var id = String(course && course.xqh_id || '').trim();
-        if (id && campuses.indexOf(id) < 0) campuses.push(id);
-      });
+      // 同样避开被 WebVPN 改写的数组方法（forEach/indexOf）
+      for (var i = 0; i < kbList.length; i++) {
+        var id = String(kbList[i] && kbList[i].xqh_id || '').trim();
+        if (!id) continue;
+        var dup = false;
+        for (var j = 0; j < campuses.length; j++) { if (campuses[j] === id) { dup = true; break; } }
+        if (!dup) campuses.push(id);
+      }
       if (campuses.length !== 1) return Promise.resolve([]);
       var controller = new AbortController();
       var timer = setTimeout(function(){controller.abort();}, 8000);
@@ -134,6 +174,42 @@ const val ZF_NEW_FETCH_JS = """(function(){
       }).then(function(r){if (!r.ok) return []; return r.json();})
         .catch(function(){return [];})
         .then(function(rows){clearTimeout(timer);return Array.isArray(rows) ? rows : [];});
+    }
+
+    /**
+     * 移动端课表兜底 (gnmkdm=N2154)。
+     *
+     * 部分学校的桌面个人课表接口对学生关权限，body 直接返回 "没有访问权限!"，
+     * 但移动端「学生课表查询（按周次）」可用：GET /kbcx/xskbcxMobile_cxXsKb.html
+     * 不带 zs 参数时一次返回整学期 kbList（gxcme 实测 76 行 / 110 KB）。
+     * 其字段与桌面 kbList 同构（kcmc / xqj / jc / zcd / cdmc / xm），
+     * 因此直接喂现有 JwNewZfParser 即可，不需要新解析器。
+     */
+    function fetchMobileKbList(t){
+      var mobileGnmkdm = 'N2154';
+      var q = '?gnmkdm=' + encodeURIComponent(mobileGnmkdm) +
+              '&xnm=' + encodeURIComponent(t.xnm) +
+              '&xqm=' + encodeURIComponent(t.xqm);
+      return fetch(pathPrefix + '/kbcx/xskbcxMobile_cxXsKb.html' + q, {
+        credentials:'include',
+        headers:{'X-Requested-With':'XMLHttpRequest'}
+      }).then(function(r){ return r.ok ? r.text() : ''; })
+        .then(function(text){
+          if (!text) return null;
+          var payload;
+          try { payload = JSON.parse(text); } catch(e){ return null; }
+          var rows = payload && Array.isArray(payload.kbList) ? payload.kbList : null;
+          if (!rows || !rows.length) return null;
+          // 不用 rows.filter：木云 WebVPN 覆写了 Array.prototype.filter，
+          // 实测在校内 VPN 页面上它恒返回空数组（2026-12-04 gxcme 实锤）
+          var kept = [];
+          for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            if (row && row.kcmc && row.xqj) kept.push(row);
+          }
+          return kept;
+        })
+        .catch(function(){ return null; });
     }
 
     pickTerm().then(function(t){
@@ -168,8 +244,15 @@ const val ZF_NEW_FETCH_JS = """(function(){
       }
       var kbList = findKbList(data, 0);
       if (!kbList || kbList.length === 0) {
-        ok(JSON.stringify({kbList:[]}), t.xnm, t.xqm, true);
-        return;
+        // 桌面接口被权限锁死（如广西机电 body 为 "没有访问权限!"）时，
+        // 不能直接判空学期 —— 先降级到移动端课表接口再决定。
+        return fetchMobileKbList(t).then(function(mobile){
+          if (mobile && mobile.length) {
+            ok(JSON.stringify({kbList:mobile}), t.xnm, t.xqm, false);
+          } else {
+            ok(JSON.stringify({kbList:[]}), t.xnm, t.xqm, true);
+          }
+        });
       }
       return readRoutine(t, kbList).then(function(routine){
         ok(JSON.stringify({kbList:kbList}), t.xnm, t.xqm, false, routine);
