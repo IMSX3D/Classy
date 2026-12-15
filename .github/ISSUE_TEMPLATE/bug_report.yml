@@ -1,76 +1,48 @@
-name: Bug 报告
-description: 报告一个问题，帮助 Classy 变得更好
-title: "[Bug] "
+name: 报告应用故障
+description: 报告崩溃、界面异常或其他应用行为问题
+title: "[故障] "
 body:
   - type: markdown
     attributes:
       value: |
-        感谢反馈。信息越具体，定位越快。
-
-        提交前请勿附带账号、密码或任何登录凭据；截图请先遮住个人信息。
+        标题写出功能位置和具体现象。教务导入问题请使用「教务导入与适配」。安全漏洞请按[安全策略](https://github.com/IMSX3D/Classy/blob/HEAD/SECURITY.md)报告。
   - type: input
-    id: device
+    id: versions
     attributes:
-      label: 机型
-      placeholder: 例如 vivo X100、Pixel 8、小米平板 6
+      label: 应用和 Android 版本
+      description: 填写看到问题时使用的版本。问题与设备有关时补充设备型号。
+      placeholder: 应用 x.y.z，Android 15
     validations:
       required: true
-  - type: input
-    id: android
-    attributes:
-      label: Android 版本
-      placeholder: 例如 Android 15
-    validations:
-      required: true
-  - type: input
-    id: app-version
-    attributes:
-      label: Classy 版本
-      placeholder: 我的 → 关于 中的版本号，例如 v0.1.1
-    validations:
-      required: true
-  - type: dropdown
-    id: academic
-    attributes:
-      label: 是否与教务导入相关
-      options:
-        - 否
-        - 是
-    validations:
-      required: true
-  - type: input
-    id: school
-    attributes:
-      label: 学校与教务类型（仅教务导入问题时填写）
-      placeholder: 例如 某某大学 / 强智 zf_new
-    validations:
-      required: false
   - type: textarea
     id: steps
     attributes:
       label: 复现步骤
-      placeholder: |
-        1. 打开 ...
-        2. 点击 ...
-        3. 出现 ...
-    validations:
-      required: true
-  - type: textarea
-    id: expected
-    attributes:
-      label: 期望结果
+      description: 从哪个页面开始，做了什么，多久出现一次？偶发时写下观察到的触发条件。
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
       label: 实际结果
+      description: 描述看到的现象。相关报错可摘录在此，移除其中的个人信息。
     validations:
       required: true
   - type: textarea
-    id: extra
+    id: expected
     attributes:
-      label: 截图、录屏或日志
-      description: 可直接拖拽上传。请先遮住个人信息。
+      label: 预期结果
     validations:
-      required: false
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 补充证据
+      description: 需要时提供脱敏截图、录屏或最小日志片段。请移除姓名、学号、真实课表、账号、令牌和其他隐私信息。
+  - type: checkboxes
+    id: review
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已核对正文和附件，移除了个人信息。使用 AI 辅助时，我也检查了生成内容，没有把推测写成事实。
+          required: true

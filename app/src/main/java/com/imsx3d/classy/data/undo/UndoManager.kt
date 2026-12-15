@@ -33,7 +33,7 @@ data class UndoSnapshot(
  *
  * [restoring] 抑制恢复动作自身的捕获, 防止 undo 生成新的 undo。
  *
- * 调整: 单级 redo — 撤回后可"取消撤回"一次; 任何新写动作清空 redo,
+ * 单级 redo — 撤回后可"取消撤回"一次; 任何新写动作清空 redo,
  * 历史不分支。undo/redo 槽互斥有值: 撤回把 undo 槽搬到 redo 槽, 取消撤回反向搬运。
  */
 object UndoManager {

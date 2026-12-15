@@ -12,8 +12,8 @@ import org.junit.Test
  * 江苏海洋大学 (JOU, zf.jou.edu.cn) 适配回归 — 2026-09-09 jw-cross-verify-sop。
  *
  * 四个事实点:
- *  1. 真机未登录抓包 (jou_zf_expired_top.html): 老正方"登录态失效"是 HTTP 200 + 文档首行
- *     注入 `window.parent.location.href='logout.aspx'` 跳转脚本, 且同页携带真实
+ *  1. 合成过期页 (jou_zf_expired_top.html): 老正方"登录态失效"是 HTTP 200 + 文档首行
+ *     注入 `window.parent.location.href='logout.aspx'` 跳转脚本, 且同页携带
  *     id="Table1" 骨架 + __VIEWSTATE — 既有 2 分门槛 (仅 __viewstate 1 分) 永不可达,
  *     锚点反而先命中 Table1, 会把过期页误判 OK/EMPTY_SEMESTER。
  *     → 新硬指纹: 整段 script 只含 (window.)parent/top.location[.href]='logout.aspx'
@@ -65,14 +65,14 @@ class JwJouAdaptationTest {
             .toString()
     }
 
-    // ---- 1. 真机抓包: 过期页 (含 Table1 骨架) 必须 SESSION_EXPIRED ----
+    // ---- 1. 合成过期页 (含 Table1 骨架) 必须 SESSION_EXPIRED ----
 
     @Test
     fun `expired capture with Table1 skeleton is SESSION_EXPIRED`() {
         val html = res("jou_zf_expired_top.html")
-        assertTrue("抓包页首行即 logout 跳转脚本", html.lowercase().contains("parent.location.href='logout.aspx'"))
+        assertTrue("过期页首行即 logout 跳转脚本", html.lowercase().contains("parent.location.href='logout.aspx'"))
         assertTrue(
-            "抓包页携带真实 Table1 骨架",
+            "过期页携带 Table1 骨架",
             FrameTraversalTree.findAnchors(html).contains("Table1")
         )
         val snaps = FrameSnapshot.fromJson(

@@ -267,7 +267,7 @@ fun ScheduleDisplayScreen(onBack: () -> Unit, onOpenHoliday: () -> Unit = {}) {
                 )
             }
         }
-        // ── 分组⑤ 实验室 (调整): 实验性功能默认全关, 可能随版本调整 ──
+        // ── 分组⑤ 实验室: 实验性功能默认全关, 可能随版本调整 ──
         item {
             SectionHeader(
                 title = stringResource(R.string.settings_lab),

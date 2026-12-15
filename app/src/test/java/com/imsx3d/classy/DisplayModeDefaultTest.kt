@@ -37,7 +37,7 @@ class DisplayModeDefaultTest {
             """fun getDisplayMode\(ctx: Context\): String =\s*\n\s*sp\(ctx\)\.getString\(KEY_DISPLAY_MODE, "time"\) \?: "time""""
         )
         assertTrue(
-            "出厂默认必须是 \"time\" (用户指令: 默认显示时间段而非节次)。当前 AppPrefs.getDisplayMode 缺省值不是 time:\n$s",
+            "出厂默认必须是 \"time\" (默认显示时间段而非节次)。当前 AppPrefs.getDisplayMode 缺省值不是 time:\n$s",
             getter.containsMatchIn(s)
         )
     }

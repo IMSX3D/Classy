@@ -46,7 +46,7 @@ class UpdateInfoParseTest {
         assertEquals("", info.downloadUrl)
     }
 
-    // ─── 下载地址镜像改写(调整: api.github.com 可达 ≠ github.com 资产可达) ──
+    // ─── 下载地址镜像改写(api.github.com 可达 ≠ github.com 资产可达) ──
 
     private val githubAssetBody = """{"tag_name":"v1.0.47","body":"x","assets":[
         {"name":"app-arm64-v8a-release.apk","browser_download_url":"https://github.com/IMSX3D/Classy/releases/download/v1.0.47/app-arm64-v8a-release.apk"}]}"""

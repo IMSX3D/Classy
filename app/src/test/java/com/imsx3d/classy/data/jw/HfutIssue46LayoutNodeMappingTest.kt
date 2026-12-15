@@ -17,7 +17,7 @@ import org.junit.Test
  * 无 courseUnitList 时回退旧 heuristic (CUMTB/老包零回归)。
  *
  * fixture: jw/fixtures/eams5/hfut-xc-datum-with-layout.json
- * (真实采集包脱敏: 122 schedule + 13 lessons + 12 units, 课程/教师/教室为真实字段形态)
+ * (合成数据保留排课、课程及节次结构)
  */
 class HfutIssue46LayoutNodeMappingTest {
 
@@ -40,7 +40,7 @@ class HfutIssue46LayoutNodeMappingTest {
     @Test
     fun `layout present - 1550 slot maps to nodes 7-8 not morning fallback`() {
         // 修复前: sectionIndex(1550)=null → 兜底 node 1..2 (错到上午)
-        val rows = parse().filter { it.startWeek == 5 && it.day == 2 && it.name == "习近平新时代中国特色社会主义思想概论" }
+        val rows = parse().filter { it.startWeek == 5 && it.day == 2 && it.name == "样例课程 F10" }
         assertTrue("应存在 习概 周二 week5 行 (宣城 1550 时段)", rows.isNotEmpty())
         for (c in rows) {
             assertEquals("startNode (1550 → unit7)", 7, c.startNode)
@@ -51,8 +51,8 @@ class HfutIssue46LayoutNodeMappingTest {
     @Test
     fun `layout present - 1920 slot maps to nodes 10-11 not 9-10`() {
         // 修复前: sectionIndex(1920) 吸到 19:00 段 → node 9-10 (差 1)
-        val rows = parse().filter { it.name == "情景喜剧与美国文化" }
-        assertTrue("应存在 情景喜剧与美国文化 行 (1920 时段)", rows.isNotEmpty())
+        val rows = parse().filter { it.name == "样例课程 F12" }
+        assertTrue("应存在 样例课程 F12 行 (1920 时段)", rows.isNotEmpty())
         for (c in rows) {
             assertEquals("startNode (1920 → unit10)", 10, c.startNode)
             assertEquals("endNode (2100 → unit11)", 11, c.endNode)
@@ -61,12 +61,12 @@ class HfutIssue46LayoutNodeMappingTest {
 
     @Test
     fun `layout present - morning and afternoon slots unchanged`() {
-        val os = parse().filter { it.name == "操作系统" && it.day == 1 }
+        val os = parse().filter { it.name == "样例课程 F04" && it.day == 1 }
         assertTrue(os.isNotEmpty())
         // 1000-1140 → units 3-4 (旧行为已对, 布局查表不回归)
         assertEquals(3, os[0].startNode)
         assertEquals(4, os[0].endNode)
-        val dm = parse().filter { it.name == "数字媒体技术" }
+        val dm = parse().filter { it.name == "样例课程 F07" }
         assertTrue(dm.isNotEmpty())
         // 1400-1540 → units 5-6
         assertEquals(5, dm[0].startNode)

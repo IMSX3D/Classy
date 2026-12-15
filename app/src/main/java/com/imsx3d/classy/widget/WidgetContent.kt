@@ -167,7 +167,7 @@ data class WeekData(
     /** 学期状态（v1.0.37）: 学期外时列头加状态行 */
     val semesterStatus: DateUtils.SemesterStatus = DateUtils.SemesterStatus.IN_RANGE,
     /**
-     * 最小档三天窗口 (调整): 真实日期日列, 可跨上下周
+     * 最小档三天窗口: 真实日期日列, 可跨上下周
      * (周一「今日居第二位」= 上周日/周一/周二, 各按所在周周次过滤课程)。
      * 空 = 数据源未提供, compact 渲染回退旧 weekViewCompactColumns 口径。
      */

@@ -97,48 +97,39 @@ class JwWhutParserTest {
         assertEquals(3, courses[0].startNode)
     }
 
-    // ---- 2026-09-05 issue#15 用户采集包实锤通道 ----
-
-    private fun liveFixture(): String =
-        java.io.File("src/test/resources/jw/whut-live/whut_cxxszhxqkb_live.json")
-            .let { if (it.exists()) it.readText(Charsets.UTF_8) else "" }
+    // 合成响应覆盖 cxxszhxqkb 模块、节次映射及周次位图。
+    private fun scheduleFixture(): String =
+        checkNotNull(javaClass.classLoader.getResourceAsStream("jw/fixtures/whut/cxxszhxqkb.synthetic.json"))
+            .bufferedReader().use { it.readText() }
 
     @Test
-    fun `live cxxszhxqkb fixture - 27 rows expand to 31 course segments`() {
-        // 学生"我的课表"主通道 (wdkbby/cxxszhxqkb.do) 的真实响应结构。
-        // 27 行课元, SKZC bitmap 按 1-段拆开后共 31 条课程段 (同课不同周段分列)。
-        val src = liveFixture()
-        if (src.isEmpty()) return // fixture 不可达时跳过 (CI 无资源目录场景)
+    fun `cxxszhxqkb fixture - 27 rows expand to 31 course segments`() {
+        val src = scheduleFixture()
         val courses = JwWhutParser(src).generateCourseList()
         assertEquals(31, courses.size)
     }
 
     @Test
-    fun `live cxxszhxqkb fixture - evening DM14 maps to node 11`() {
-        // 世界美术欣赏: KSJC=14(JSJC=16) 是 DM 值 (DM表: 14=第十一节, 16=第十三节)
-        // → 映射到物理节 11..13
-        val src = liveFixture()
-        if (src.isEmpty()) return
+    fun `cxxszhxqkb fixture - evening DM14 maps to node 11`() {
+        val src = scheduleFixture()
         val courses = JwWhutParser(src).generateCourseList()
-        val art = courses.filter { it.name.startsWith("世界美术欣赏") }
-        assertTrue("应解析出世界美术欣赏课元", art.isNotEmpty())
-        assertEquals(11, art[0].startNode)
-        assertEquals(13, art[0].endNode)
+        val evening = courses.filter { it.name == "夜间观测" }
+        assertTrue(evening.isNotEmpty())
+        assertEquals(11, evening[0].startNode)
+        assertEquals(13, evening[0].endNode)
     }
 
     @Test
-    fun `live cxxszhxqkb fixture - SKZC 30-bit 6-15周`() {
-        // 模拟电子技术基础B 周二第1-2节行: SKZC="000001111111111000000000000000" → 6-15周连续
-        val src = liveFixture()
-        if (src.isEmpty()) return
+    fun `cxxszhxqkb fixture - SKZC 30-bit 6-15周`() {
+        val src = scheduleFixture()
         val courses = JwWhutParser(src).generateCourseList()
-        val analog = courses.filter {
-            it.name == "模拟电子技术基础B" && it.day == 2 && it.startNode == 1
+        val calibration = courses.filter {
+            it.name == "仪器校准" && it.day == 2 && it.startNode == 1
         }
-        assertTrue(analog.isNotEmpty())
-        assertEquals(6, analog[0].startWeek)
-        assertEquals(15, analog[0].endWeek)
-        assertEquals(0, analog[0].type) // 单连续段 → type=0 每周
+        assertTrue(calibration.isNotEmpty())
+        assertEquals(6, calibration[0].startWeek)
+        assertEquals(15, calibration[0].endWeek)
+        assertEquals(0, calibration[0].type) // 单连续段 → type=0 每周
     }
 
     @Test

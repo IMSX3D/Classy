@@ -25,7 +25,7 @@ class GridPinchZoomKeyTest {
 
     @Test
     fun default_off_constant_is_false() {
-        // 实验室功能默认全关(调整): 关 = 双指捏放不可用
+        // 实验室功能默认全关: 关 = 双指捏放不可用
         assertEquals(false, AppPrefs.DEFAULT_GRID_PINCH_ZOOM)
     }
 }

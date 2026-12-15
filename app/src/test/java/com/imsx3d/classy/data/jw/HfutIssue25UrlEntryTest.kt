@@ -113,7 +113,7 @@ class HfutIssue25UrlEntryTest {
         )
     }
 
-    // -------- 采集包实锤: 门户页 0 协议指纹 + 0 课 --------
+    // -------- 合成门户页不含 EAMS5 协议指纹或课表 --------
 
     private fun loadResource(path: String): String {
         val stream = javaClass.classLoader?.getResourceAsStream(path)
@@ -145,7 +145,7 @@ class HfutIssue25UrlEntryTest {
         val parser = JwEams5Parser(json)
         assertEquals("门户周切片 JSON 不得被 EAMS5 parser 解析出课 (防幻影导入)", 0, parser.generateCourseList().size)
         org.junit.Assert.assertTrue(
-            "fixture 必须保留门户 API 真实字段名 (kcmc/skjc/cxjc), 否则脱敏时丢了证据价值",
+            "合成响应保留门户接口字段名 (kcmc/skjc/cxjc)",
             json.contains("\"kcmc\"") && json.contains("\"skjc\"") && json.contains("\"cxjc\"")
         )
     }

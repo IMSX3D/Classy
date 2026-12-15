@@ -507,7 +507,7 @@ class ScheduleViewModel(
     }
 
     /**
-     * 调整: 取消最近一次撤回(单级 redo)。
+     * 取消最近一次撤回(单级 redo)。
      * 返回 false = 没有可取消的撤回(调用方 toast 提示)。
      */
     suspend fun redoLastUndo(): Boolean {

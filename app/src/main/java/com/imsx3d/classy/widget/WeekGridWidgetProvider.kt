@@ -146,7 +146,7 @@ open class WeekGridWidgetProvider : AppWidgetProvider() {
             }
             val day = data.days.firstOrNull { it.dayOfWeek == dow }
             val isToday = day != null && DateUtils.isDateToday(day.date)
-            // UI-6b（调整"照抄 wakeup 的节日名"）：wakeup 的组件把节日名直接写在日名那一行
+            // UI-6b：wakeup 的组件把节日名直接写在日名那一行
             //（9/30「烈士纪念日」、10/1「国庆节」），比只看"周X"信息量大。
             // 有节日名 → 用节日名替掉"周X"（列序本身就隐含星期几，日期在下一行）；
             // 休/补 标记拼在日期后面（"1休"），一眼知道那天放不放假。

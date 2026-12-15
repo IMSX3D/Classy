@@ -127,19 +127,6 @@ fun AppearanceScreen(
 
         item { com.imsx3d.classy.ui.component.ScheduleBackgroundSettings() }
 
-        if (com.imsx3d.classy.BuildConfig.DEBUG) {
-            item {
-                SettingsGroupCard {
-                    com.imsx3d.classy.ui.component.SettingsGroupRow(
-                        title = stringResource(R.string.glass_sample_entry),
-                        onClick = {
-                            context.startActivity(android.content.Intent().setClassName(context, "com.imsx3d.classy.debug.GlassSampleActivity"))
-                        }
-                    )
-                }
-            }
-        }
-
         // 主题选择
         item {
             // UI-25a：本页第一个分组标题 → 0（页头已带 12dp 底边距，避免叠成 40dp）
@@ -319,7 +306,7 @@ private sealed interface ThemeGridCell {
 @Composable
 private fun SystemThemeCard(selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    // 2026-08-25 用户指令: 全 app 纯色块禁描线 — 选中态只用色块层级+对勾表达
+    // 全 app 纯色块禁描线 — 选中态只用色块层级+对勾表达
     val bgColor = if (selected) colors.primaryContainer else colors.surfaceContainer
     Surface(
         modifier = Modifier.fillMaxWidth().clip(SleepyTheme.shapes.large).noRippleClickable(onClick),
@@ -344,7 +331,7 @@ private fun SystemThemeCard(selected: Boolean, onClick: () -> Unit) {
 private fun PresetThemeCard(preset: ThemePreset, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val scheme = if (colors.background.red < 0.5f) preset.light else preset.dark
-    // 2026-08-25 用户指令: 全 app 纯色块禁描线 — 选中态只用色块层级+对勾表达
+    // 全 app 纯色块禁描线 — 选中态只用色块层级+对勾表达
     val bgColor = if (selected) colors.primaryContainer else colors.surfaceContainer
     Surface(
         modifier = Modifier.fillMaxWidth().clip(SleepyTheme.shapes.large).noRippleClickable(onClick),

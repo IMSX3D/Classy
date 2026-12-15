@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
  * Receivers build RemoteViews asynchronously; sending the broadcast is not proof that an
  * OEM launcher displayed it. WorkManager periodic/midnight refresh is best-effort and can
  * be delayed by Doze or vendor background restrictions. Binding, sizing and rendered output
- * require separate device acceptance. Vendor notes: docs/widget-vendor-specs/INDEX.md.
+ * require separate device acceptance.
  */
 object WidgetUpdater {
 

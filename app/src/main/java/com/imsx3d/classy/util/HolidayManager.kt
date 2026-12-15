@@ -132,7 +132,7 @@ object HolidayManager {
     /**
      * 某天的**法定节日名**（如"国庆节"），非节日 / 无数据 → null。
      *
-     * UI-6b（调整"照抄 wakeup 的节日名"）：wakeup 的组件会在日名处直接标
+     * UI-6b：wakeup 的组件会在日名处直接标
      * 节日名（截图里 9/30「烈士纪念日」、10/1「国庆节」），比只有休/补一个字信息量大。
      * 取数走 [getYearEntries]（内存 → 磁盘 → 网络, 拉成功一次永久缓存），只认
      * [TYPE_PUBLIC_HOLIDAY]：补班日(type=transfer_workday)不出名字, 由 [dayMarker] 的"补"表达。

@@ -1755,7 +1755,7 @@ private const val EAMS5_AHU_FETCH_JS = """
       //   1) 302-399 redirect + Location 落到 CAS (/cas/login, one.ahu.edu.cn/cas)
       //   2) 200 OK + HTML 含 'name="lt"' AND 'name="execution"' 双字段 (CAS 登录页)
       //   3) URL 含 casloginform / 统一身份认证 / 请重新登录 (兜底)
-      // 5 仓 cross-verified 2026-09-06 (a999c385/aa707ac2033872402 agents)
+      // 5 仓 cross-verified 2026-09-06
       var status = r.status;
       var locHeader = r.headers.get('location') || '';
       var isCasRedirect = status >= 300 && status < 400
@@ -1786,7 +1786,7 @@ private const val EAMS5_AHU_FETCH_JS = """
         return null;
       }
       var html = ctx.html || '';
-      // 学期列表提取 — 5 仓共识 (a999c385 agent):
+      // 学期列表提取 — 5 仓共识:
       //   AHU 是 Thymeleaf/J2EE 模板渲染, 学期列表嵌入 HTML 内
       //   `<select id="allSemesters"><option value="112">2024-2025-2</option>...`
       //   qiqqqqq517 ahu.js:37 / abydym CourseRepository.kt:119-167 / Zeraora client.ts:480-489

@@ -268,7 +268,7 @@ class WidgetVariantRenderTest {
         assertEquals(WidgetVariant.REGULAR, com.imsx3d.classy.widget.WeekViewWidgetReceiver().variantHint)
     }
 
-    // ── 最小档三天窗口 (调整): 今日居第一位/第二位, 上下周打通 ──
+    // ── 最小档三天窗口: 今日居第一位/第二位, 上下周打通 ──
 
     @Test
     fun `compact window today first is today plus two`() {

@@ -1,0 +1,34 @@
+name: 提出功能建议
+description: 建议新增功能或改进现有体验
+title: "[建议] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        标题写清希望改进的功能或任务。请用示例数据说明场景，移除截图或附件中的个人信息。
+  - type: textarea
+    id: use_case
+    attributes:
+      label: 使用场景与困难
+      description: 你想完成什么？当前在哪一步遇到困难？
+    validations:
+      required: true
+  - type: textarea
+    id: desired_outcome
+    attributes:
+      label: 期望的结果
+      description: 希望能完成什么？如有具体交互想法，可以一起说明。
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: 现用办法或参考
+      description: 如有替代做法，说明仍有何限制。也可提供有助于理解需求的公开参考。
+  - type: checkboxes
+    id: review
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已核对正文和附件，移除了个人信息。使用 AI 辅助时，我也检查了生成内容，没有把推测写成事实。
+          required: true

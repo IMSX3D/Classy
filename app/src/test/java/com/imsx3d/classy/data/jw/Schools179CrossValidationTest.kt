@@ -8,7 +8,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * 179 校交叉验证回归测试 (2026-09-05, bucket 0-14 十五个 agent 报告落地)。
+ * 179 校交叉验证回归测试。
  *
  * 背景: WHUT "Welcome come to EMAP." 翻车后全量交叉验证, 修复 60 条/删 2 条/更名 3 条。
  * 本测试钉死最易回漂的几类事实:

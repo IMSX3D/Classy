@@ -88,7 +88,7 @@ class Eams5PathPrefixTest {
 
     @Test
     fun `AHU semester select extraction regex matches real Thymeleaf DOM`() {
-        // 5 仓 consensus (a999c385 agent): AHU 是 Thymeleaf/J2EE 模板渲染, 学期列表嵌入
+        // 5 仓 consensus: AHU 是 Thymeleaf/J2EE 模板渲染, 学期列表嵌入
         //   `<select id="allSemesters"><option value="112">2024-2025-2</option>...`
         // qiqqqqq517 ahu.js:37 + abydym CourseRepository.kt:119-167 + Zeraora client.ts:480-489
         // 锁契约: regex 必须匹配真实 HTML, 取 <option value="数字"> id, 按 id 倒序取首
@@ -115,7 +115,7 @@ class Eams5PathPrefixTest {
 
     @Test
     fun `AHU session expired detection matches CAS login page shape`() {
-        // Zeraora client.ts:608-617 (a999c385/aa707ac2033872402 agents consensus):
+        // Zeraora client.ts:608-617:
         //   1) 302-399 + Location 落 one.ahu.edu.cn/cas 或 /cas/login
         //   2) 200 + name="lt" AND name="execution" 双字段
         //   3) 兜底: 统一身份认证 / 请重新登录 / casloginform

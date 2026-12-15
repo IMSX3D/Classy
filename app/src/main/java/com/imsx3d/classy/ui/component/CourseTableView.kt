@@ -190,7 +190,7 @@ fun CardsGridView(
         }.collect { prefVersion++ }
     }
     val context = LocalContext.current
-    // 实验室开关 (调整): 自适应行高/晚间收起默认全关 —
+    // 实验室开关: 自适应行高/晚间收起默认全关 —
     // 默认行为回归原固定行高 + 完整时间轴; 晚间起始时间用户自定义, 不再机械 18:00
     val adaptiveHeight = AppPrefs.isGridAdaptiveHeight(context)
     val autoHideEmptyEvening = AppPrefs.isGridAutoHideEmptyEvening(context)
@@ -282,7 +282,7 @@ fun CardsGridView(
             val availableGridHeight = (maxHeight - headH - gapH - navExtra)
                 .value
                 .coerceAtLeast(0f)
-            // 行高基座 (调整): 实验室开自适应=拟合高度; 默认关=原固定 52dp×scale。
+            // 行高基座: 实验室开自适应=拟合高度; 默认关=原固定 52dp×scale。
             // 双指手势相对基座缩放, 上限 96dp 下限 36dp (×scale); 顶栏 tick 确认后长期生效, 撤回回退上次确认值。
             val baseRowHeight = TimetableViewportPolicy.baseRowHeightDp(
                 adaptive = adaptiveHeight,

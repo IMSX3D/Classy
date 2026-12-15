@@ -5,7 +5,7 @@ import com.imsx3d.classy.util.DateUtils
 import java.time.LocalDate
 
 /**
- * 最小档三天窗口数据构建 (调整) — 「本周课表（列表/周视图）· 小」专用。
+ * 最小档三天窗口数据构建 — 「本周课表（列表/周视图）· 小」专用。
  *
  * 窗口 = compactWindowDates 的三天真实日期; 每列按【该日期所在周】的周次过滤课程,
  * 因此窗口可以越出本周: 周一「今日居第二位」= 上周日(上周周次)/周一/周二(下周周次)。
