@@ -7,7 +7,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * 2026-09-21 用户令: 4 点行为契约 — 锁实现,以防后续重构破坏新行为。
+ * 4 点行为契约 — 锁实现,以防后续重构破坏新行为。
  *
  *  A. 管理页「当前课表摘要卡」整张可点 → 所有课表页(用户直觉:点开就有课表列表)
  *  B. 我的页六个任务入口；课程清单与作息表、导出等能力迁入课表管理。
@@ -216,7 +216,7 @@ class MineNavRedoCourseListContractTest {
                 m.contains("个上课安排") || m.contains("個上課安排")
             )
             assertFalse(
-                "locale=$loc table_info 仍含旧「门课」措辞 — 用户令要口径统一",
+                "locale=$loc table_info 仍含旧「门课」措辞 — 口径统一",
                 m.contains("%3\$d门课") || m.contains("%3\$d門課")
             )
         }

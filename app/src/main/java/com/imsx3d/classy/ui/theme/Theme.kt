@@ -384,7 +384,7 @@ object SleepyTheme {
     }
 
     /** 统一输入框配色 — 全 app 输入框唯一入口, 各屏禁止手搓 TextFieldDefaults.colors
-     *  filled 色块风格 (2026-08-25 用户指令: 全 app 统一色块, 禁描线):
+     *  filled 色块风格 (全 app 统一色块, 禁描线):
      *    组件换 TextField (原 OutlinedTextField), 底色 surfaceContainerHighest 色块,
      *    指示线透明化 → 无任何描线。
      *  disabled 系列与正常态同色: 点击穿透式字段(TimePickerField/下拉)用 enabled=false

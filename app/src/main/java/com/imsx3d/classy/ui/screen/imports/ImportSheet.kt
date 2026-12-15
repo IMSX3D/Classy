@@ -873,7 +873,7 @@ private fun FormatDetailDialog(format: ImportFormat, onDismiss: () -> Unit) {
                                 .background(colors.surfaceContainer)
                                 .padding(10.dp)
                         )
-                        // 2026-08-25 用户指令: 全 app 纯色块禁描线 — 用 surface 色块按钮, 非 OutlinedButton
+                        // 全 app 纯色块禁描线 — 用 surface 色块按钮, 非 OutlinedButton
                         Button(
                             onClick = {
                                 val cm = context.getSystemService(CLIPBOARD_SERVICE) as ClipboardManager

@@ -10,7 +10,7 @@ import org.junit.Test
 /**
  * 2026-09 用户反馈: 合工大 EAMS5 报"未取到 studentId" — 原正则
  * `studentId\s*[=:]\s*['"]([\d]+)['"]` 只覆盖单/双引号 + 纯数字形态,
- * supwisdom 把 studentId 嵌进对象字面量 (`studentId:'2024210001'`) 时漏匹配。
+ * supwisdom 把 studentId 嵌进对象字面量 (`studentId:'9000000001'`) 时漏匹配。
  *
  * 跨仓验证 (Chiu-xaH/HFUT-Schedule JxglstuRepository.kt + BoynChan/HfutOpenApi
  * CourseCrawler.java) 综合出 6 种 HTML <script> 段 studentId 形态。
@@ -29,39 +29,39 @@ class Eams5StudentIdExtractionTest {
 
     @Test
     fun `A var declaration with single quote spaces`() {
-        val html = """<script>var studentId = '2024210001';</script>"""
-        assertEquals("2024210001", extractEams5StudentId(html))
+        val html = """<script>var studentId = '9000000001';</script>"""
+        assertEquals("9000000001", extractEams5StudentId(html))
     }
 
     @Test
     fun `B var declaration with double quote no spaces`() {
-        val html = """<script>var studentId="2024210001";</script>"""
-        assertEquals("2024210001", extractEams5StudentId(html))
+        val html = """<script>var studentId="9000000001";</script>"""
+        assertEquals("9000000001", extractEams5StudentId(html))
     }
 
     @Test
     fun `C object literal single quote comma`() {
         // 这是原 regex 漏的形态 — 用户反馈的根因
-        val html = """<script>var data = {studentId:'2024210001', name:'张三'};</script>"""
-        assertEquals("2024210001", extractEams5StudentId(html))
+        val html = """<script>var data = {studentId:'9000000001', name:'张三'};</script>"""
+        assertEquals("9000000001", extractEams5StudentId(html))
     }
 
     @Test
     fun `D object literal double quote comma`() {
-        val html = """<script>var data = {studentId: "2024210001", name: "张三"};</script>"""
-        assertEquals("2024210001", extractEams5StudentId(html))
+        val html = """<script>var data = {studentId: "9000000001", name: "张三"};</script>"""
+        assertEquals("9000000001", extractEams5StudentId(html))
     }
 
     @Test
     fun `E bare number no quotes`() {
-        val html = """<script>studentId=2024210001;</script>"""
-        assertEquals("2024210001", extractEams5StudentId(html))
+        val html = """<script>studentId=9000000001;</script>"""
+        assertEquals("9000000001", extractEams5StudentId(html))
     }
 
     @Test
     fun `F inside query string`() {
-        val html = """<script>fetch('/api?studentId=2024210001&biz=23')</script>"""
-        assertEquals("2024210001", extractEams5StudentId(html))
+        val html = """<script>fetch('/api?studentId=9000000001&biz=23')</script>"""
+        assertEquals("9000000001", extractEams5StudentId(html))
     }
 
     // -------- 现实 fixture --------
@@ -70,7 +70,7 @@ class Eams5StudentIdExtractionTest {
     fun `real fixture course-table-info sample html extracts studentId`() {
         val html = loadFixture()
         val sid = extractEams5StudentId(html)
-        assertEquals("2024210001", sid)
+        assertEquals("9000000001", sid)
     }
 
     // -------- 反例 — 噪声里不误命中 --------
@@ -92,7 +92,7 @@ class Eams5StudentIdExtractionTest {
         // (因为 = 前面是 studentIdType, 但 studentId 是它前缀, 实际当前 regex 会命中
         // studentIdType… 验证此 case 文档化为"宽松 regex 的已知 trade-off")
         // 这里只断言我们能区分完全没键名 vs 有键名两种情况:
-        val htmlNoKey = """<script>var x = '2024210001';</script>"""
+        val htmlNoKey = """<script>var x = '9000000001';</script>"""
         assertNull("无 studentId 键名应返回 null", extractEams5StudentId(htmlNoKey))
     }
 
@@ -100,18 +100,18 @@ class Eams5StudentIdExtractionTest {
 
     @Test
     fun `old regex would have missed object-literal form regression anchor`() {
-        val html = """<script>var data = {studentId:'2024210001'};</script>"""
+        val html = """<script>var data = {studentId:'9000000001'};</script>"""
         val oldRegex = Regex("""studentId\s*[=:]\s*['"]([\d]+)['"]""")
         // 旧 regex 不要求 studentId 后无字符直接跟引号; 在 C 形态 (studentId:'...') 下
         // 因 : 后紧跟 'studentId:'... → 尝试 ['"]([\d]+)['"]: 引号 + 数字 + 引号
         // 实际命中 'studentId:' 中的 ':', 但 [^'"] 要求引号紧跟 [=:] 后; C 形态是 : 后紧跟 '
         // 即 ':' 后 ' → 应该能命中. 改为更严格的形式断言新 regex 至少同样能命中.
         val newMatch = extractEams5StudentId(html)
-        assertEquals("2024210001", newMatch)
+        assertEquals("9000000001", newMatch)
         assertNotNull("新 regex 必须命中 (旧 regex 在某种变形下漏)", newMatch)
         // 旧 regex 不限制 studentId 后面紧接分号/逗号 — 在 A/B/D 形态能命中
-        val htmlA = """<script>var studentId = '2024210001';</script>"""
-        assertEquals("2024210001", oldRegex.find(htmlA)?.groupValues?.get(1))
+        val htmlA = """<script>var studentId = '9000000001';</script>"""
+        assertEquals("9000000001", oldRegex.find(htmlA)?.groupValues?.get(1))
     }
 
     @Test
@@ -126,7 +126,7 @@ class Eams5StudentIdExtractionTest {
 
     @Test
     fun `login redirect detection - normal course table url not detected`() {
-        assertFalse(isEams5LoginRedirect("https://jxglstu.hfut.edu.cn/eams5-student/for-std/course-table/info/2024210001"))
+        assertFalse(isEams5LoginRedirect("https://jxglstu.hfut.edu.cn/eams5-student/for-std/course-table/info/9000000001"))
     }
 
     @Test

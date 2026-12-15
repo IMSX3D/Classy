@@ -212,7 +212,7 @@ open class WeekViewWidgetReceiver : AppWidgetProvider() {
                             val visible = source.coursesOn(date)
                             DayData(date = date, dayOfWeek = dayOfWeek, courses = visible, timeJson = table.timeJson)
                         }
-                        // 最小档三天窗口 (2026-09-15 用户令): 真实日期, 上下周打通
+                        // 最小档三天窗口: 真实日期, 上下周打通
                         val compactWindow = WidgetCompactWindow.build(
                             repo, table.id, table.timeJson, table.startDate, table.maxWeek,
                             today, WidgetCompactWindowStore.isTodayFirst(context, appWidgetId),

@@ -1,0 +1,50 @@
+name: 教务导入与适配
+description: 申请新增教务适配或报告已有导入问题
+title: "[教务] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        标题可写学校或教务系统和具体需求。请使用合成数据或脱敏片段。公开附件请勿包含原始采集包、完整网页、真实课表、账号、密码、学号、Cookie、令牌或带登录参数的链接。
+  - type: dropdown
+    id: request_type
+    attributes:
+      label: 请求类型
+      options:
+        - 申请新增教务适配
+        - 已有适配失败或导入结果错误
+    validations:
+      required: true
+  - type: input
+    id: school_system
+    attributes:
+      label: 学校或教务系统
+      description: 填写公开名称。已知系统名称或版本时也可以补充。
+    validations:
+      required: true
+  - type: input
+    id: import_method
+    attributes:
+      label: 导入方式
+      description: 写明使用或期望的方式，如教务直连、文件导入。暂不确定时可注明。
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: 需求或故障详情
+      description: 申请新增时说明可用的课表入口或导出格式。报告故障时写出应用版本、复现步骤、出错阶段，以及实际与预期结果。
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: 可公开的样例
+      description: 如有助于定位，可以附上脱敏字段、最小样例或报错片段。请先检查附件以及链接参数中是否有隐私信息。
+  - type: checkboxes
+    id: review
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已核对正文和附件，移除了个人信息。使用 AI 辅助时，我也检查了生成内容，没有把推测写成事实。
+          required: true

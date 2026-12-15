@@ -92,7 +92,7 @@ object TimetableViewportPolicy {
             .coerceIn(minRow, defaultRow)
     }
 
-    /** 行高基座 (2026-09-16 用户令): 实验室自适应开=拟合高度; 默认关=原固定 52dp×scale */
+    /** 行高基座: 实验室自适应开=拟合高度; 默认关=原固定 52dp×scale */
     fun baseRowHeightDp(
         adaptive: Boolean,
         fitRowHeightDp: Float,

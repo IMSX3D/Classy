@@ -246,19 +246,6 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" />
 
-        <!-- 组件实验室：有课状态下的组件版式预览（样例数据，不写库）。exported 便于 adb 启动 -->
-        <activity
-            android:name=".widget.WidgetLabActivity"
-            android:exported="true"
-            android:label="组件实验室"
-            android:theme="@style/Theme.Sleepy" />
-
-        <!-- 真实 widget bitmap 渲染验证 (debug only, 渲染 RemoteViews Canvas bitmap 用于截图) -->
-
-
-        <!-- debug 组件（DebugImportReceiver / DebugScheduleReceiver）已移至 src/debug 源集，
-             仅 debug 构建包含，release APK 完全不含这些测试入口。 -->
-
         <!-- Fluid cloud foreground service carrier -->
         <service
             android:name=".widget.notification.FluidCloudService"

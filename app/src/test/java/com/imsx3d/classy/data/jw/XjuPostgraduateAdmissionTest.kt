@@ -9,7 +9,6 @@ import org.junit.Test
  * 新疆大学（研究生）yjspy.xju.edu.cn 收录闸 — 2026-09-16 SOP 增量。
  *
  * 协议族 xju_post（WakeUp 兼容层）已在 main；本轮 = 学校收录 + 抓取通路锚点 + URL 判型。
- * 证据链: docs/xju-postgraduate-cross-verify-2026-09-16/
  *   - 实测探针: frameset(TopMenuFrame/MenuFrame/PageFrame) + App_Themes/Gwork + ReLogin 表单
  *   - 同族三仓: hrbust Pg (eduData-GoBack) / UPC+CUG (shiguang) / SCAU-Grad 旁证
  *
@@ -204,84 +203,82 @@ class XjuPostgraduateAdmissionTest {
         courses.forEach { assertEquals(1, it.day) }
     }
 
-    // ---------- ⑤ 真实"学期课表信息查询"页 — 2026-09-17 用户报修 ----------
+    // ---------- ⑤ 合成学期课表的页内解析和框架选择 ----------
     @Test
-    fun `real gwork 学期课表信息查询 page parses courses with time-band header and chinese node labels`() {
-        val html = javaClass.classLoader?.getResourceAsStream("jw_fixtures/xju-postgraduate-real-gwork.html")
+    fun `synthetic gwork 学期课表信息查询 page parses courses with time-band header and chinese node labels`() {
+        val html = javaClass.classLoader?.getResourceAsStream("jw_fixtures/xju-postgraduate-synthetic-gwork.html")
             ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
         assertNotNull("real-shape fixture 必须存在", html)
         val courses = JwXjuParser(html!!).generateCourseList()
-        assertTrue("真实 Gwork 课表页应至少解析出 3 门课, 实得 ${courses.size}", courses.size >= 3)
+        assertTrue(courses.size >= 3)
 
-        val gaoSuan = courses.first { it.name == "高级算法设计与分析1班" }
-        assertEquals("高级算法设计与分析1班 应在星期三", 3, gaoSuan.day)
-        assertEquals("节次三=第3节起(12行真实表头)", 3, gaoSuan.startNode)
-        assertEquals("rowspan=2 → 第3-4节连堂", 4, gaoSuan.endNode)
-        assertEquals("孙冬璞", gaoSuan.teacher)
-        assertEquals(12, gaoSuan.startWeek)
-        assertEquals(19, gaoSuan.endWeek)
+        val model = courses.first { it.name == "空间建模" }
+        assertEquals(1, model.day)
+        assertEquals(3, model.startNode)
+        assertEquals(4, model.endNode)
+        assertEquals("教师甲", model.teacher)
+        assertEquals(6, model.startWeek)
+        assertEquals(14, model.endWeek)
         // 高级算法同时出现在周一第5-6节 (下午第1段)
-        val gaoSuan2 = courses.filter { it.name == "高级算法设计与分析1班" }
-            .first { it.day == 1 && it.startNode == 5 }
-        assertEquals(6, gaoSuan2.endNode)
-        assertEquals("孙冬璞", gaoSuan2.teacher)
+        val model2 = courses.filter { it.name == "空间建模" }
+            .first { it.day == 2 && it.startNode == 5 }
+        assertEquals(6, model2.endNode)
+        assertEquals("教师甲", model2.teacher)
 
-        val ml = courses.first { it.name == "机器学习1班" }
-        assertEquals("机器学习1班 应在星期二", 2, ml.day)
-        assertEquals(5, ml.startNode)
-        assertEquals(6, ml.endNode)
-        assertEquals("陈晨", ml.teacher)
-        assertEquals(3, ml.startWeek)
-        assertEquals(10, ml.endWeek)
+        val measurement = courses.first { it.name == "学术测量" }
+        assertEquals(1, measurement.day)
+        assertEquals(5, measurement.startNode)
+        assertEquals(6, measurement.endNode)
+        assertEquals("教师乙", measurement.teacher)
+        assertEquals(5, measurement.startWeek)
+        assertEquals(12, measurement.endWeek)
         // 机器学习同时出现在周四第7-8节
-        val ml2 = courses.filter { it.name == "机器学习1班" }
-            .first { it.day == 4 && it.startNode == 7 }
-        assertEquals(8, ml2.endNode)
-        assertEquals("陈晨", ml2.teacher)
+        val measurement2 = courses.filter { it.name == "学术测量" }
+            .first { it.day == 2 && it.startNode == 7 }
+        assertEquals(8, measurement2.endNode)
+        assertEquals("教师乙", measurement2.teacher)
 
-        val cms = courses.first { it.name == "组合数学1班" }
-        assertEquals("组合数学1班 应在星期二", 2, cms.day)
-        assertEquals(7, cms.startNode)
-        assertEquals(8, cms.endNode)
-        assertEquals("高峻", cms.teacher)
-        assertEquals(4, cms.startWeek)
-        assertEquals(11, cms.endWeek)
+        val chart = courses.first { it.name == "数据制图" }
+        assertEquals(3, chart.day)
+        assertEquals(7, chart.startNode)
+        assertEquals(8, chart.endNode)
+        assertEquals("教师丙", chart.teacher)
+        assertEquals(7, chart.startWeek)
+        assertEquals(15, chart.endWeek)
         // 组合数学同时出现在周四第9-10节 (晚上段)
-        val cms2 = courses.filter { it.name == "组合数学1班" }
-            .first { it.day == 4 && it.startNode == 9 }
-        assertEquals(10, cms2.endNode)
-        assertEquals("高峻", cms2.teacher)
-        assertEquals(4, cms2.startWeek)
-        assertEquals(11, cms2.endWeek)
+        val chart2 = courses.filter { it.name == "数据制图" }
+            .first { it.day == 5 && it.startNode == 9 }
+        assertEquals(10, chart2.endNode)
+        assertEquals("教师丙", chart2.teacher)
+        assertEquals(7, chart2.startWeek)
+        assertEquals(15, chart2.endWeek)
 
-        // 真实页含 6 个独立课程位 (3 课 × 2 时段); 一格多课由 xju fullwidth semicolon 测试覆盖
-        assertTrue("解析数应包含 6 条 (3 课 × 2 时段)", courses.size >= 6)
+        assertTrue(courses.size >= 6)
     }
 
     @Test
-    fun `real form B page inside PageFrame iframe is selected and parsed end to end`() {
-        // 整链锁: 真实用户到达路径 = frameset(Default.aspx) + PageFrame(StuCourseQuery.aspx 形态 B)
+    fun `synthetic form B page inside PageFrame iframe is selected and parsed end to end`() {
         // 帧捕获 (_dgdata 尾子串锚) → selectBestFrame → JwXjuParser 形态 B 网格还原
-        val realHtml = javaClass.classLoader?.getResourceAsStream("jw_fixtures/xju-postgraduate-real-gwork.html")
+        val syntheticHtml = javaClass.classLoader?.getResourceAsStream("jw_fixtures/xju-postgraduate-synthetic-gwork.html")
             ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-        assertNotNull("real-shape fixture 必须存在", realHtml)
+        assertNotNull("real-shape fixture 必须存在", syntheticHtml)
         val top = """<html><head><title>新疆大学研究生培养管理信息系统</title></head><body>
             <iframe id="PageFrame" name="PageFrame"></iframe></body></html>"""
         val snapshots = com.imsx3d.classy.ui.screen.imports.FrameSnapshot.fromJson(
             """{"ok":true,"url":"https://yjspy.xju.edu.cn/Gstudent/Default.aspx","depth":8,"frames":[
                 {"name":"(top)","src":"https://yjspy.xju.edu.cn/Gstudent/Default.aspx","depth":0,"path":[],"html":${org.json.JSONObject.quote(top)},"blocked":""},
-                {"name":"PageFrame","src":"https://yjspy.xju.edu.cn/Gstudent/Course/StuCourseQuery.aspx","depth":1,"path":["PageFrame"],"html":${org.json.JSONObject.quote(realHtml!!)},"blocked":""}
+                {"name":"PageFrame","src":"https://yjspy.xju.edu.cn/Gstudent/Course/StuCourseQuery.aspx","depth":1,"path":["PageFrame"],"html":${org.json.JSONObject.quote(syntheticHtml!!)},"blocked":""}
             ]}"""
         )
         val r = com.imsx3d.classy.ui.screen.imports.FrameTraversalTree.selectBestFrame(snapshots)
         assertEquals("形态 B 真实页必须被 dgData 锚选中", com.imsx3d.classy.ui.screen.imports.FrameCaptureStatus.OK, r.status)
         assertTrue(r.matchedAnchors.isNotEmpty())
         val courses = JwXjuParser(r.html).generateCourseList()
-        assertTrue("抓到的形态 B frame HTML 必须解析出 ≥6 条课, 实得 ${courses.size}", courses.size >= 6)
+        assertTrue(courses.size >= 6)
         // 抽验端到端不换样: 帧捕获送进 parser 后 位置/教师 仍准确
-        val gaoSuan = courses.first { it.name == "高级算法设计与分析1班" }
-        assertEquals(3, gaoSuan.day)
-        assertEquals(3, gaoSuan.startNode)
-        assertEquals("孙冬璞", gaoSuan.teacher)
+        val model = courses.first { it.name == "空间建模" }
+        assertEquals(1, model.day)
+        assertEquals(3, model.startNode)
+        assertEquals("教师甲", model.teacher)
     }
 }

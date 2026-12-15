@@ -314,35 +314,27 @@ class JwUcasParserTest {
         assertEquals(7 to 7, courses[1].startWeek to courses[1].endWeek)
     }
 
-    // ---- issue #18 报告人真实采集包回放 (0906 v1.1 / 0908 v1.2) ----
+    // 合成网格与课程详情组合回归。
 
-    private fun readRealGrid(name: String): String =
+    private fun readSyntheticGrid(name: String): String =
         javaClass.classLoader!!.getResourceAsStream("jw/fixtures/ucas/$name")!!
             .bufferedReader().use { it.readText() }
 
-    private fun readRealDetail(id: String): String =
-        javaClass.classLoader!!.getResourceAsStream("jw/fixtures/ucas/real-detail-0908/coursetime_$id.html")!!
+    private fun readSyntheticDetail(id: String): String =
+        javaClass.classLoader!!.getResourceAsStream("jw/fixtures/ucas/synthetic-details/coursetime_$id.html")!!
             .bufferedReader().use { it.readText() }
 
-    /** 0908 包 11 个详情页的课程号 (与网格页 coursetime 链接一一对应) */
-    private val realDetailIds = listOf(
-        "313613", "313853", "314215", "315574", "315601",
-        "315625", "315663", "315751", "315821", "316019", "319037"
-    )
+    @Test fun `12-course grid page hits UCAS confidence gate and yields courses`() {
 
-    @Test fun `real 0906 grid page hits UCAS confidence gate and yields courses`() {
-        // v1.1 采集器包: 无详情页, 网格页必须能被认出 (>=90 才会被 registry 选中)
-        val html = readRealGrid("person-schedule.real-0906.html")
+        val html = readSyntheticGrid("person-schedule.synthetic-12.html")
         val parser = JwUcasParser(html)
-        assertTrue("confidence 应 >=90, got ${parser.confidence()}", parser.confidence() >= 90)
+        assertTrue(parser.confidence() >= 90)
         val courses = parser.generateCourseList()
-        // 0906 网格页实有 13 门课 (含 AI for Science 方法与磐石平台应用 / 网络攻防基础)
-        assertTrue("课程数应 >=13, got ${courses.size}", courses.size >= 13)
+        assertTrue(courses.size >= 13)
     }
 
-    @Test fun `real 0908 grid plus 11 real detail pages gives exact weeks`() {
-        // v1.2 采集器包: 网格 + 11 真实详情页 → 组合源, exact-week
-        val grid = readRealGrid("person-schedule.real-0908.html")
+    @Test fun `11-course grid plus 11 synthetic detail pages gives exact weeks`() {
+        val grid = readSyntheticGrid("person-schedule.synthetic-11.html")
         val urls = JwUcasParser.extractDetailUrls(grid)
         assertEquals(11, urls.size)
         val combined = buildString {
@@ -351,59 +343,53 @@ class JwUcasParserTest {
                 val id = url.substringAfterLast('/')
                 append("\n")
                 append(JwUcasParser.DETAIL_MARKER_OPEN + url + "-->\n")
-                append(readRealDetail(id))
+                append(readSyntheticDetail(id))
                 append("\n")
                 append(JwUcasParser.DETAIL_MARKER_CLOSE)
                 append("\n")
             }
         }
         val parser = JwUcasParser(combined)
-        assertTrue("confidence 应 >=90, got ${parser.confidence()}", parser.confidence() >= 90)
+        assertTrue(parser.confidence() >= 90)
         val courses = parser.generateCourseList()
-        // 0908 网格页 11 门课; 每门课的周次必须来自详情页 (非 1..16 占位)
-        assertTrue("课程数应 >=11, got ${courses.size}", courses.size >= 11)
-        // 抽查真实边界 (取自 coursetime_313613 Web安全技术):
-        // 周二第3、4节 周次 2、3、4、5、7、8、9、10、11、12 → 第6周空缺 → splitWeekRuns 拆 [2-5, 7-12]
-        val webSec = courses.filter { it.name == "Web安全技术" }
-        assertTrue("Web安全技术 应有多段: ${webSec.size}", webSec.size >= 4)
-        val tueRuns = webSec.filter { it.day == 2 }
+        assertTrue(courses.size >= 11)
+
+        val navigation = courses.filter { it.name == "导航模拟" }
+        assertTrue(navigation.size >= 4)
+        val tueRuns = navigation.filter { it.day == 2 }
             .map { it.startWeek * 100 + it.endWeek }.sorted()
         assertEquals(listOf(205, 712), tueRuns)
-        // 周四第3、4节 周次 2、3、4、6、7、8、9、10、11 → 第5周空缺 → [2-4, 6-11]
-        val thuRuns = webSec.filter { it.day == 4 }
+
+        val thuRuns = navigation.filter { it.day == 4 }
             .map { it.startWeek * 100 + it.endWeek }.sorted()
         assertEquals(listOf(204, 611), thuRuns)
-        val sun = webSec.first { it.day == 7 }
+        val sun = navigation.first { it.day == 7 }
         assertEquals(3, sun.startWeek)
         assertEquals(3, sun.endWeek)
-        // 抽查 coursetime_314215 计算机体系结构: 周一 10,11,12 节, 2..20 周
-        val arch = courses.first { it.name == "计算机体系结构" }
-        assertEquals(1, arch.day)
-        assertEquals(2, arch.startWeek)
-        assertEquals(20, arch.endWeek)
-        // 所有课都不得是占位周次 (详情页可用的组合源里 fallback 不应触发)
+        val signal = courses.first { it.name == "信号仿真" }
+        assertEquals(1, signal.day)
+        assertEquals(2, signal.startWeek)
+        assertEquals(20, signal.endWeek)
+
         val provisional = courses.filter { it.startWeek == 1 && it.endWeek == 16 }
-        assertTrue("不应有占位周次课: ${provisional.map { it.name }}", provisional.isEmpty())
+        assertTrue(provisional.isEmpty())
     }
 
-    @Test fun `real 0908 grid alone still falls back to provisional weeks`() {
-        // 只有网格页 (无详情) 时走 fallback 占位 1..16 — 报告人 0906 采集器场景
-        val html = readRealGrid("person-schedule.real-0908.html")
+    @Test fun `11-course grid alone still falls back to provisional weeks`() {
+        val html = readSyntheticGrid("person-schedule.synthetic-11.html")
         val parser = JwUcasParser(html)
         val courses = parser.generateCourseList()
         assertTrue(courses.isNotEmpty())
         assertTrue(
-            "无详情时全部应为 1..16 占位: ${courses.filter { it.startWeek != 1 || it.endWeek != 16 }.map { it.name }}",
             courses.all { it.startWeek == 1 && it.endWeek == 16 }
         )
     }
 
-    @Test fun `real 0906 grid detail urls match expected course ids`() {
-        val html = readRealGrid("person-schedule.real-0906.html")
+    @Test fun `12-course grid detail urls match expected course ids`() {
+        val html = readSyntheticGrid("person-schedule.synthetic-12.html")
         val urls = JwUcasParser.extractDetailUrls(html)
-        // 0906 网格页 12 个链接, 含 313611 (0908 包没有此课)
-        assertEquals(12, urls.size)
-        assertTrue(urls.any { it.endsWith("/coursetime/313611") })
-        assertTrue(urls.all { it.startsWith("https://xkcts.ucas.ac.cn:8443/course/coursetime/") })
+        val expected = (9001..9012).map { "https://xkcts.ucas.ac.cn:8443/course/coursetime/$it" }.toSet()
+        assertEquals(expected, urls.toSet())
+        assertEquals(expected.size, urls.size)
     }
 }

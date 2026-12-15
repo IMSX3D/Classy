@@ -715,7 +715,7 @@ fun AddCourseScreen(
                         shape = fieldShape,
                         colors = fieldColors
                     )
-                    // 组色 — 前置课程级色源 (2026-09-15 用户令二次修正): 基础信息卡
+                    // 组色 — 前置课程级色源: 基础信息卡
                     // 只放整组组色编辑; 各时段卡保留自己的颜色行(见 ColorSection)
                     if (meetingBlocks.isNotEmpty()) {
                         GroupColorSection(
@@ -1868,7 +1868,7 @@ private fun SlotEditDialog(
 
 /** 组色 — 课程级色源(基础信息卡): 整组统一色的唯一编辑入口
  *  (弹调色盘+全组确认, 只写组色源; 跟随组色的节次渲染随之更新)。
- *  2026-09-15 用户令二次修正: 前面放组色一档, 各节次卡保留自己的颜色行。 */
+ *  前面放组色一档, 各节次卡保留自己的颜色行。 */
 @Composable
 private fun GroupColorSection(
     groupSourceColorHex: String,
@@ -1912,7 +1912,7 @@ private fun GroupColorSection(
  *  - GROUP(默认): colorState 留空,渲染按组色源取统一色
  *  - AUTO: 同 GROUP 但色相按块序号 + 黄金角(137.508°)发散,自动换色
  *  - CUSTOM: 用户在 ColorPickerDialog 里挑的固定 hex
- *  2026-09-15 用户令二次修正: 每张节次卡保留自己的颜色行; 改组色入口
+ *  每张节次卡保留自己的颜色行; 改组色入口
  *  上移基础信息卡 GroupColorSection, OFF 态仅显示组色色块+hex。
  *  开关左侧文案固定「自定义颜色」(只描述开=什么, 不随开关态变)。 */
 @Composable

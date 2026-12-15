@@ -1,4 +1,4 @@
-# Generated from unminified runtime profiles; see docs/engineering/PERFORMANCE_20261014.md.
+# Generated from unminified runtime profiles.
 HPLcom/imsx3d/classy/MainActivity$Companion;->getPendingImportToken()Ljava/lang/String;
 HPLcom/imsx3d/classy/SleepyApp$Companion;->get()Lcom/imsx3d/classy/SleepyApp;
 HPLcom/imsx3d/classy/SleepyApp$onCreate$2$onStart$1;-><init>(Lcom/imsx3d/classy/SleepyApp;Lkotlin/coroutines/Continuation;)V

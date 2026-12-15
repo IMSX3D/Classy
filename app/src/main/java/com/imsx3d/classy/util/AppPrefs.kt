@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 /**
  * App 级别轻量设置 — 避免引入 DataStore 依赖。
  * 进程内 mutableStateOf 同步给 UI，磁盘做持久化。
- * 默认值以 docs/engineering/DEFAULT_SETTINGS_20261014.md 的手机配置为准。
  * 首次安装与 resetSettings 清除偏好后使用同一组 getter 默认值；勿另建重置专用参数。
  */
 object AppPrefs {

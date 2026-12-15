@@ -63,7 +63,7 @@ class InteractionClosureContractTest {
     @Test fun eachNavigationRouteHasAnInteractionContract() {
         val routes = source("nav/SleepyRoutes.kt").substringBefore("companion object")
         val names = Regex("""data (?:object|class) (\w+)""").findAll(routes).map { it.groupValues[1] }.toSet()
-        val report = File("../docs/design/INTERACTION_STAGE1_CLOSURE.md").readText()
+        val report = File("../DESIGN.md").readText()
         assertEquals(24, names.size)
         names.forEach { assertTrue("Missing route contract: $it", report.contains("`$it`")) }
     }

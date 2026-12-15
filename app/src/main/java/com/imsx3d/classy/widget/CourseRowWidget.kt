@@ -97,7 +97,7 @@ class CourseRowTwoDayWidgetReceiver : CourseRowWidgetReceiver() {
 /**
  * 真实行布局组件的推送实现（今日 / 近日 / 列表 共用一条）。
  *
- * UI-4c（2026-09-26 用户令「重新做组件、对着 wakeup 复刻」）：
+ * UI-4c：
  * 「今日课程」「最近两天」原先走 Canvas 位图（文字手写排版 → 形变），现改为与本类
  * 同一个容器 + 同一个适配器 + 同一份 scheme —— 文字交给 TextView 排版，
  * 行高按内容定，超出由 launcher 原生滚动，不再有任何"手写截断"。

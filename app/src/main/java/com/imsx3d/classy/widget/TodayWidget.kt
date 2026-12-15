@@ -49,7 +49,7 @@ open class TodayWidgetReceiver : AppWidgetProvider() {
 
     // suspend: 转发给 CourseRowPusher（内部要读课表名给顶行），调用点都在 ioScope.launch 里
     private suspend fun push(context: Context, awm: AppWidgetManager, id: Int) {
-        // UI-4c（2026-09-26 用户令）：改走真实行布局（与「今日课程 · 列表」同一容器/适配器/取色）
+        // UI-4c：改走真实行布局（与「今日课程 · 列表」同一容器/适配器/取色）
         // —— 文字交给 TextView 排版，彻底告别位图手写排版的"1 个字 + …"。
         CourseRowPusher.push(context, awm, id, CourseRowWidgetService.CourseRowFactory.SCOPE_TODAY)
     }

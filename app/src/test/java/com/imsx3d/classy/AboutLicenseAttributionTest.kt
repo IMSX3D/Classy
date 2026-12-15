@@ -12,7 +12,7 @@ import java.io.File
  * (避免 HFUT 那次 en 漏写的历史漂移)。致谢条目用上游项目名 + author/license
  * 三元组作为最小识别单位, 实际文案与语序由 strings.xml 维护者负责。
  *
- * v1.0.50 用户令: 致谢按"跨校普适项目 / 单校项目"两类组织, 单校卡展开看明细。
+ * v1.0.50 致谢按"跨校普适项目 / 单校项目"两类组织, 单校卡展开看明细。
  * 测试闸门覆盖每条 token 必须出现在每语 about_license_body 中 (与 LicenseScreen.kt
  * 的 attributionEntries + perSchoolEntries 同源)。"宁可错谢不可放过" = 一旦调研
  * 触达仓库, 必入 strings.xml 6 语 + LicenseScreen.kt + 本测试, 三处一致。
@@ -291,7 +291,7 @@ class AboutLicenseAttributionTest {
     )
 
     // ----- 贡献者 (Contributors) token 集: 直接提交代码并合入的开发者, 与上游参考仓库致谢区分 -----
-    // v1.0.53 用户令: 收录 PR #29 作者 jim139129 (NEU 教务导入修复, 已随 v1.0.52 发布)。
+    // v1.0.53 收录 PR #29 作者 jim139129 (NEU 教务导入修复, 已随 v1.0.52 发布)。
     // 2026-09-09 定稿: 区块**不枚举**具体 PR/issue 编号 (贡献者提交到 1000 条时静态文案必漏,
     // 也没有读者价值) — 只放姓名 + GitHub 主页链接, GitHub 即永远完整的清单; 条目实体在
     // LicenseScreen.kt 的 contributorEntries。本测试锁两点: 6 语 header 齐全 + 源码含主页链接。
@@ -338,7 +338,7 @@ class AboutLicenseAttributionTest {
         }
     }
 
-    // ----- 贡献者区块闸门 (v1.0.53 用户令: PR #29 作者 jim139129 入贡献者) -----
+    // ----- 贡献者区块闸门 (v1.0.53 PR #29 作者 jim139129 入贡献者) -----
 
     /** 贡献者条目实体在 LicenseScreen.kt, 源码 token 断言; 6 语 header 齐全闸门。 */
     @Test

@@ -36,7 +36,7 @@ import com.imsx3d.classy.ui.component.sleepyExpandExit
 import com.imsx3d.classy.ui.component.GlasenseIconButton
 
 /**
- * 开源许可与致谢子页 (v1.0.46 用户令: 从关于页长卡分离; v1.0.50 用户令:
+ * 开源许可与致谢子页 (v1.0.46 从关于页长卡分离; v1.0.50
  * 致谢按"学校 / 跨校项目"两类组织, 单校卡展开看明细)。
  *
  * 关于页原样塞 GPL 正文 + 全部教务适配致谢, B 档 + 179 校 audit 落地后
@@ -415,7 +415,7 @@ private val perSchoolEntries: List<PerSchoolEntry> = listOf(
     ),
     PerSchoolEntry(
         "school-gdmu", "广东医科大学 GDMU",
-        "用户采集包实锤 zf_new 协议形态 (新正方 zftal-ui-v5 裸 /kbcx/ 路径), 参见 docs/release-notes-v1.0.49.md"
+        "用户采集包实锤 zf_new 协议形态 (新正方 zftal-ui-v5 裸 /kbcx/ 路径)"
     ),
     PerSchoolEntry(
         "school-csust", "长沙理工大学 CSUST",
@@ -539,8 +539,8 @@ private val perSchoolEntries: List<PerSchoolEntry> = listOf(
 
 /**
  * 贡献者: 直接向本项目提交代码并合入的开发者 (与"上游参考仓库"致谢是两回事)。
- * v1.0.53 用户令: 收录 PR #29 作者 jim139129 (NEU 教务导入修复)。
- * v1.0.57 用户令: 收录 YYiChen (PR #43 课表自适应高度 + PR #48 前一晚明日预告)、
+ * v1.0.53 收录 PR #29 作者 jim139129 (NEU 教务导入修复)。
+ * v1.0.57 收录 YYiChen (PR #43 课表自适应高度 + PR #48 前一晚明日预告)、
  *                  LzBsA (PR #30 燕山大学研究生 boya_pp 协议,虽 PR 已 CLOSED 但 commit
  *                  `1a0b78d4` 走 contributor-preserving merge `2b0a9119` 保留作者落 main)。
  * 姓名/handle 是通用标识不翻译; 贡献描述沿用本页硬编码中文说明的既有模式。

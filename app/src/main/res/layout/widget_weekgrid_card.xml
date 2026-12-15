@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 网格组件（真实布局版）· 容器
-     UI-4k（2026-09-26 用户令）：网格组件不再用 Canvas 位图，改为**按 App 课表页 1:1 的 RemoteViews 版式**
+     UI-4k：网格组件不再用 Canvas 位图，改为**按 App 课表页 1:1 的 RemoteViews 版式**
      —— 表头两行（周X / 日期，今天用主色胶囊）、左侧时间栏、行 = 节次、行内 7 个真实格子。
      真实 TextView → 自动换行、行高按内容 → 彻底消除"字扁 / 胶囊被拉长 / 手写排版"三类问题。
      ⚠️ 只允许 RemoteViews 白名单视图（禁 View / Space / 自定义 View）。 -->
