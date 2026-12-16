@@ -27,6 +27,8 @@ enum class FrameCaptureStatus {
     SESSION_EXPIRED,
     /** iframe src 仍是 about:blank/空 且 body 空壳, 重试耗尽 — 课表框架还没开始导航 */
     IFRAME_NAV_PENDING,
+    /** 课表接口请求失败，保留抓取脚本返回的错误。 */
+    FETCH_FAILED,
     /** JS 回传解析失败等兜底 */
     UNKNOWN
 }

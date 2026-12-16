@@ -778,6 +778,8 @@ error = confirmError ?: importActions.error
                                         FrameCaptureStatus.WRONG_PAGE ->
                                             hint.ifBlank { getString(R.string.jw_err_wrong_page) }
                                         FrameCaptureStatus.SESSION_EXPIRED             -> getString(R.string.jw_err_session_expired)
+                                        FrameCaptureStatus.FETCH_FAILED                 -> hint.ifBlank { getString(R.string.jw_parse_empty) }
+                                        FrameCaptureStatus.EMPTY_SEMESTER               -> getString(R.string.jw_diag_empty_semester, school.name)
                                         else                                           -> getString(R.string.jw_parse_empty)
                                     }
                                     // 保留 FrameCaptureResult 给 JwErrorDialog 导出按钮
@@ -961,13 +963,7 @@ internal object DiagMapper {
             JwParseDiagnostics.Category.WRONG_PROTOCOL -> R.string.jw_diag_wrong_protocol
             JwParseDiagnostics.Category.UNKNOWN_EMPTY -> R.string.jw_diag_unknown_empty
         }
-        // jw_diag_unknown_empty 带 %1$s/%2$s 两个占位符；只传 school.name 会抛
-        // "Format specifier '%2$s'"（2026-12-04 gxcme 实测），这里把诊断特征补上。
-        val base = str(
-            catResId,
-            school.name,
-            diag.matchedFeatures.take(5).joinToString("/").ifBlank { "none" },
-        )
+        val base = str(catResId, school.name)
         // 特殊学校 hint: 临沂大学(校园网限制) / 强智系(会话踢下线) / B 档 985 校(校外多须 VPN/WebVPN)
         val schoolHint = when {
             school.url.contains("jwgl.lyu.edu.cn") ||

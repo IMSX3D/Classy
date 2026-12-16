@@ -88,8 +88,58 @@ async function test(name, fn) {await fn();passed++;console.log('PASS '+name);}
       class DOMParser {parseFromString(){return {getElementById:id=>({options:(id==='xnm'?options:[['3',true]]).map(([value,selected])=>({value,hasAttribute:()=>selected}))})};}}
       const {result,calls}=await run(zf,{DOMParser,location:{pathname:'/jwglxt/kbcx/',search:''},fetch:async url=>response(url.includes('Index')?'<html/>':{kbList:[{kcmc:'数学'}]})});
       assert.equal(result.ok,ok);
-      if(ok) assert.match(calls[1].options.body,/xnm=2026&xqm=3/);else assert.equal(calls.length,1);
+      if (ok) {
+        assert.match(calls[1].options.body,/xnm=2026&xqm=3/);
+        assert.equal(calls.length,2);
+      } else {
+        assert.equal(calls.length,2);
+        assert.match(calls[1].url,/xskbcxZccx_cxXskbcxIndex\.html/);
+        assert.ok(calls.every(call=>call.options.method !== 'POST'));
+      }
     });
   }
+  function runZfMobile(mobileResponse, desktop = {kbList:[]}) {
+    return run(zf, {
+      location:{pathname:'/jwglxt/kbcx/',search:'?xnm=2026&xqm=3'},
+      fetch:async url=>{
+        if (url.includes('xskbcx_cxXsgrkb.html')) return response(desktop);
+        assert.equal(url,'/jwglxt/kbcx/xskbcxMobile_cxXsKb.html?gnmkdm=N2154&xnm=2026&xqm=3');
+        return mobileResponse();
+      }
+    });
+  }
+  await test('ZF mobile fallback preserves a successful empty timetable',async()=>{
+    const {result,calls}=await runZfMobile(()=>response({kbList:[]}));
+    assert.equal(calls.length,2);
+    assert.equal(result.ok,true);
+    assert.equal(result.emptySemester,true);
+    assert.deepEqual(JSON.parse(result.data),{kbList:[]});
+  });
+  for (const [name,mobileResponse,error] of [
+    ['network failure',()=>{throw new Error('network failure');},/network failure/],
+    ['HTTP failure',()=>response({kbList:[]},503),/HTTP 503/],
+    ['empty body',()=>response(''),/返回为空/],
+    ['non-JSON body',()=>response('<html>Login</html>'),/JSON/],
+    ['missing kbList',()=>response({}),/kbList/],
+    ['non-array kbList',()=>response({kbList:{}}),/kbList/],
+    ['invalid rows',()=>response({kbList:[{}]}),/有效课程/],
+  ]) {
+    await test('ZF mobile fallback reports '+name,async()=>{
+      const {result,calls}=await runZfMobile(mobileResponse);
+      assert.equal(calls.length,2);
+      assert.equal(result.ok,false);
+      assert.equal(result.kind,'FORMAT_ERROR');
+      assert.equal(result.emptySemester,undefined);
+      assert.match(result.err,error);
+    });
+  }
+  await test('ZF mobile fallback imports courses when desktop access is denied',async()=>{
+    const course={kcmc:'数学',xqj:'1'};
+    const {result,calls}=await runZfMobile(()=>response({kbList:[{},course]}),JSON.stringify('没有访问权限!'));
+    assert.equal(calls.length,2);
+    assert.equal(result.ok,true);
+    assert.equal(result.emptySemester,false);
+    assert.deepEqual(JSON.parse(result.data),{kbList:[course]});
+  });
   console.log(`${passed} collector behavior tests passed`);
 })().catch(e=>{console.error(e);process.exitCode=1;});

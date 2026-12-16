@@ -143,9 +143,15 @@ fun JwWebViewLoginScreen(
     val handleWiseduResult: (String) -> Unit = { json ->
         try {
             val obj = org.json.JSONObject(json)
+            val isZfNew = obj.optString("format") == JwProtocol.TYPE_ZF_NEW
             if (obj.optBoolean("ok", false)) {
                 val data = obj.optString("data", "")
-                if (data.isBlank()) {
+                if (isZfNew && obj.optBoolean("emptySemester", false)) {
+                    onCaptureError(
+                        FrameCaptureResult(null, "", emptyList(), status = FrameCaptureStatus.EMPTY_SEMESTER),
+                        "",
+                    )
+                } else if (data.isBlank()) {
                     onCaptureError(
                         FrameCaptureResult(null, "", emptyList(),
                             status = FrameCaptureStatus.UNKNOWN,
@@ -212,7 +218,7 @@ fun JwWebViewLoginScreen(
                 val msg = fetchFailedFmt.format(err.ifBlank { pageNotLoadedMsg })
                 onCaptureError(
                     FrameCaptureResult(null, "", emptyList(),
-                        status = FrameCaptureStatus.UNKNOWN,
+                        status = if (isZfNew) FrameCaptureStatus.FETCH_FAILED else FrameCaptureStatus.UNKNOWN,
                         diagnosticHint = msg),
                     msg,
                 )
@@ -440,6 +446,7 @@ fun JwWebViewLoginScreen(
                             FrameCaptureStatus.CONTAINER_EMPTY_AFTER_DELAY,
                             FrameCaptureStatus.IFRAME_NAV_PENDING,
                             FrameCaptureStatus.WRONG_PAGE,
+                            FrameCaptureStatus.FETCH_FAILED,
                             FrameCaptureStatus.UNKNOWN ->
                                 onCaptureError(r, hint)    // 不走 onHtmlCaptured, 避免伪"0 课"
                         }

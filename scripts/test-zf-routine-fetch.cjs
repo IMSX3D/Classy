@@ -19,6 +19,9 @@ async function run(options = {}) {
     AbortController, setTimeout, clearTimeout,
     fetch: async (url, request) => {
       calls.push({url,request});
+      if (url.includes('xskbcxMobile_cxXsKb.html')) {
+        return {ok:true, status:200, text:async()=>JSON.stringify({kbList:[]})};
+      }
       if (url.includes('cxRjc')) {
         if (options.timeout) return new Promise((resolve,reject)=>request.signal.addEventListener('abort',()=>reject(Error('timeout'))));
         if (options.failed) throw Error('network failure');
@@ -59,7 +62,12 @@ async function run(options = {}) {
   for(const courses of [[{xqh_id:'1'},{xqh_id:'2'}],[{}]]) {
     ({result,calls}=await run({courses}));assert.equal(calls.length,1);assert.deepEqual(result.periods,[]);
   }
-  ({result,calls}=await run({courses:[]}));assert.equal(result.emptySemester,true);assert.equal(calls.length,1);
+  ({result,calls}=await run({courses:[]}));
+  assert.equal(result.ok,true);
+  assert.equal(result.emptySemester,true);
+  assert.deepEqual(JSON.parse(result.data),{kbList:[]});
+  assert.equal(calls.length,2);
+  assert.match(calls[1].url,/xskbcxMobile_cxXsKb\.html\?/);
   ({result,calls}=await run({login:true}));assert.equal(result.kind,'SESSION_EXPIRED');assert.equal(calls.length,1);
   for(const n of [8,10,11,12,13]) {
     const rows=Array.from({length:n},(_,i)=>({jcmc:String(i+1),qssj:`${String(i+6).padStart(2,'0')}:00`,jssj:`${String(i+6).padStart(2,'0')}:45`}));

@@ -193,13 +193,19 @@ const val ZF_NEW_FETCH_JS = """(function(){
       return fetch(pathPrefix + '/kbcx/xskbcxMobile_cxXsKb.html' + q, {
         credentials:'include',
         headers:{'X-Requested-With':'XMLHttpRequest'}
-      }).then(function(r){ return r.ok ? r.text() : ''; })
+      }).then(function(r){
+          if (!r.ok) throw new Error('移动端课表接口 HTTP ' + r.status);
+          return r.text();
+        })
         .then(function(text){
-          if (!text) return null;
+          if (!text) throw new Error('移动端课表接口返回为空');
           var payload;
-          try { payload = JSON.parse(text); } catch(e){ return null; }
-          var rows = payload && Array.isArray(payload.kbList) ? payload.kbList : null;
-          if (!rows || !rows.length) return null;
+          try { payload = JSON.parse(text); }
+          catch (e) { throw new Error('移动端课表接口返回非 JSON'); }
+          if (!payload || !Array.isArray(payload.kbList)) {
+            throw new Error('移动端课表接口缺少有效的 kbList 数组');
+          }
+          var rows = payload.kbList;
           // 不用 rows.filter：木云 WebVPN 覆写了 Array.prototype.filter，
           // 实测在校内 VPN 页面上它恒返回空数组（2026-12-04 gxcme 实锤）
           var kept = [];
@@ -207,9 +213,11 @@ const val ZF_NEW_FETCH_JS = """(function(){
             var row = rows[i];
             if (row && row.kcmc && row.xqj) kept.push(row);
           }
+          if (rows.length && !kept.length) {
+            throw new Error('移动端课表接口未返回有效课程行');
+          }
           return kept;
-        })
-        .catch(function(){ return null; });
+        });
     }
 
     pickTerm().then(function(t){
@@ -247,11 +255,7 @@ const val ZF_NEW_FETCH_JS = """(function(){
         // 桌面接口被权限锁死（如广西机电 body 为 "没有访问权限!"）时，
         // 不能直接判空学期 —— 先降级到移动端课表接口再决定。
         return fetchMobileKbList(t).then(function(mobile){
-          if (mobile && mobile.length) {
-            ok(JSON.stringify({kbList:mobile}), t.xnm, t.xqm, false);
-          } else {
-            ok(JSON.stringify({kbList:[]}), t.xnm, t.xqm, true);
-          }
+          ok(JSON.stringify({kbList:mobile}), t.xnm, t.xqm, mobile.length === 0);
         });
       }
       return readRoutine(t, kbList).then(function(routine){

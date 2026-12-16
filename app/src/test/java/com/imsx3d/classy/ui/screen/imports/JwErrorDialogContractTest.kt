@@ -54,6 +54,24 @@ class JwErrorDialogContractTest {
     }
 
     @Test
+    fun zf_fetch_errors_and_empty_semesters_have_distinct_messages() {
+        val webView = sequenceOf(
+            File("app/src/main/java/com/imsx3d/classy/ui/screen/imports/JwWebViewLoginScreen.kt"),
+            File("src/main/java/com/imsx3d/classy/ui/screen/imports/JwWebViewLoginScreen.kt"),
+        ).first { it.isFile }.readText()
+        val handler = webView.substringAfter("val handleWiseduResult:").substringBefore("fun evaluateFetchWithTimeout")
+        assertTrue(handler.contains("isZfNew && obj.optBoolean(\"emptySemester\", false)"))
+        assertTrue(handler.contains("status = FrameCaptureStatus.EMPTY_SEMESTER"))
+        assertTrue(handler.contains("if (isZfNew) FrameCaptureStatus.FETCH_FAILED"))
+
+        val errorMapping = source.substringAfter("onCaptureError = { result, hint ->")
+            .substringBefore("lastCaptureResult = result")
+        assertTrue(Regex("""FrameCaptureStatus\.FETCH_FAILED\s*->\s*hint""").containsMatchIn(errorMapping))
+        assertTrue(Regex("""FrameCaptureStatus\.EMPTY_SEMESTER\s*->\s*getString\(R\.string\.jw_diag_empty_semester""").containsMatchIn(errorMapping))
+        assertTrue(errorDialogBlock().contains("onConfirm = { errorMsg = null }"))
+    }
+
+    @Test
     fun export_button_wires_dom_inventory_capture_dump_share_chain() {
         assertTrue(
             "导出必须现抓 DOM 清单(DOM_INVENTORY_JS)",
