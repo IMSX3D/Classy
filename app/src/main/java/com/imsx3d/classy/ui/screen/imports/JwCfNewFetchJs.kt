@@ -107,7 +107,7 @@ const val CF_NEW_FETCH_JS = """(function(){
         })
         .catch(function(){ return ''; })
         .then(function(base){
-          // 3a. 单请求全量: zc 空时服务端返回整学期, 行 zc 为各行所属周 (2026-09-16 用户实测)
+          // 3a. 单请求全量: zc 空时服务端返回整学期, 行 zc 为各行所属周
           var params = {xnxqdm: xnxqdm, zc: ''};
           if (base) {
             params.d1 = base + ' 00:00:00';

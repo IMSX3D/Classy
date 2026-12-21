@@ -64,7 +64,7 @@ class JwYethanWebViewContractTest {
             js.contains("/yethan/common/course-schedule/student-course-schedule")
         )
         assertTrue(
-            "must GET /yethan/common-config (2026-09-15 采集包实锤端点)",
+            "must GET /yethan/common-config",
             js.contains("/yethan/common-config")
         )
         assertTrue(

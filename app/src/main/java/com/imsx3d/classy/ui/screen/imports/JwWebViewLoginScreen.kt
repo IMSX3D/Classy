@@ -996,7 +996,7 @@ const val NEU_FETCH_JS = """
     }
 
     // BUAA byxt.buaa.edu.cn: campusCode='' 直接 POST, 不取 getMyScheduledCampus
-    //   9 仓实锤 (fontlos/buaa-api + BUAASubnet/UBAA + CoolwindHF/buaa2wakeup +
+    //   接口参考 (fontlos/buaa-api + BUAASubnet/UBAA + CoolwindHF/buaa2wakeup +
     //   cantBeFoundGroup/OpenBUAA + el-ev/BUAA-ics-gen + Krignd/KAgenda +
     //   Yiki21/iclass_buaa_tui + Lidozs55/BUAAer + Alyssumira/BUAA-Schedule),
     //   该端点在 byxt 未公开/不返回有效 campus 列表。
@@ -1460,7 +1460,7 @@ private const val WHUT_FETCH_JS = """
       var xnxq = (d.welcomeInfo && d.welcomeInfo.xnxqdm) || '';
       if (!xnxq) throw new Error('未取到当前学期, 请确认已登录本科教务');
       // 2) 节次 DM→物理节映射: jcjcx.do 按名称含"节"计数 (中课1/晚课等不带"节"的跳过)。
-      //    2026-09 采集包实锤: DM 表 = 1..5,8..12,14..16, 与 fallback 一致。
+      //    回退映射跳过非授课时段的 DM 编号。
       var fallbackMap = {"1":1,"2":2,"3":3,"4":4,"5":5,"8":6,"9":7,"10":8,"11":9,"12":10,"14":11,"15":12,"16":13};
       var sectionMap = {};
       var mapReady = post('/jwapp/sys/wdkbby/modules/dzkz/jcjcx.do', '').then(function(j){
@@ -1482,9 +1482,9 @@ private const val WHUT_FETCH_JS = """
         }
       };
       return mapReady.then(function(){
-        // 3) 主通道: wdkbby/学生课程表 cxxszhxqkb.do (2026-09 用户采集包实锤 —
+        // 3) 主通道: wdkbby/学生课程表 cxxszhxqkb.do
         //    学生"我的课表"页面走这条: POST XNXQDM → datas.cxxszhxqkb.rows[],
-        //    字段 KCM/SKXQ/KSJC/JSJC/SKZC 与解析内核同构, KSJC 为 DM 值)。
+        //    字段 KCM/SKXQ/KSJC/JSJC/SKZC 与解析内核同构, KSJC 为 DM 值。
         //    旧 kcbcxby/cxxskcb.do 是"教室课表"(教师端)微应用, 学生账号常 403/空。
         return post('/jwapp/sys/wdkbby/modules/xskcb/cxxszhxqkb.do', 'XNXQDM=' + encodeURIComponent(xnxq))
         .then(function(k){
@@ -1577,8 +1577,8 @@ private const val EAMS5_FETCH_JS = """
       var m = html.match(/studentId\s*[=:]\s*['"]?([A-Za-z0-9]+)['"]?/);
       var sid = m ? m[1] : null;
       if (!sid) {
-        // 参考仓 dev 分支实测口径: course-table 302 Location =
-        // /eams5-student/for-std/course-table/info/<studentId>, 其直接截断该路径取学号。
+        // course-table 的 302 响应会重定向到
+        // /eams5-student/for-std/course-table/info/<studentId>, 可从路径中提取学号。
         // fetch 已自动跟随重定向, r.url (ctx.finalUrl) 即 Location 的等价物。
         m = /for-std\/course-table\/info\/(\d+)/.exec(ctx.finalUrl);
         if (m) sid = m[1];
@@ -1620,7 +1620,7 @@ private const val EAMS5_FETCH_JS = """
             var j = JSON.parse(txt);
             var got = j && (j.lessonIds || (j.result && j.result.lessonIds));
             if (got && got.length) ids = got;
-            // issue #46: get-data 顶层带 timeTableLayoutId (采集包实锤 122),
+            // issue #46: get-data 顶层带 timeTableLayoutId,
             // 供第 3.5 段拉服务端权威节次表
             if (j && typeof j.timeTableLayoutId === 'number') layoutId = j.timeTableLayoutId;
           } catch (e) { /* get-data 异常 → 空数组兜底 */ }

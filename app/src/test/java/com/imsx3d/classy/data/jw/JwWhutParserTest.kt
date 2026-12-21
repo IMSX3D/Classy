@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 武汉理工大学 (WHUT) wisedu 变体取数/解析测试 (2026-09-05 调研落地)。
+ * 武汉理工大学 (WHUT) wisedu 变体取数/解析测试。
  *
  * WHUT 是金智 jwapp 家族但走 kcbcxby 微应用:
  *   课表: datas.cxxskcb.rows[] (HEU 是 datas.xskcb.rows[])
@@ -159,7 +159,7 @@ class JwWhutParserTest {
 
     @Test
     fun `WHUT login entry must be forceCas not EMAP root`() {
-        // 2026-09-05 用户实测回归: jwapp/ 框架根返回纯文本 "Welcome come to EMAP."
+        // jwapp/ 框架根返回纯文本 "Welcome come to EMAP."
         // 不触发登录, WebView 卡死。入口必须是 homeapp/index.do?forceCas=1 → CAS。
         val url = whutEntry().optString("url", "")
         assertTrue(

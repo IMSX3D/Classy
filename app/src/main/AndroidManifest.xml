@@ -43,12 +43,7 @@
         android:theme="@style/Theme.Sleepy"
         tools:targetApi="34">
 
-        <!-- 刻意不声明任何厂商组件元数据（vivo_widget / miuiWidget* / miuiWidgetVersion 等）：
-             OriginOS 会把带 vivo「原子组件」标记、却没有 vivo 侧注册资源的应用按原子组件校验，
-             校验不过 → **整个应用的组件都不出现在桌面组件列表里**。
-             这不是推测，是 2026-09-25 与官方包/Cresto 逐项 diff 后实测的结论（详见 后续方案_课表App.md
-             「M1 装包排查」三轮）。2026-09-28 又踩了一次（我把这些元数据当"误删"补回来），
-             现由 WidgetInfoXmlContractTest 反向守住：**必须不声明**。 -->
+        <!-- 缺少配套注册资源时，声明原子组件元数据会导致 OriginOS 隐藏应用的所有桌面组件。 -->
 
         <activity
             android:name=".MainActivity"

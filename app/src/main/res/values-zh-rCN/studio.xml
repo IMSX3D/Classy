@@ -35,7 +35,6 @@
     <string name="studio_glass">玻璃</string>
     <string name="studio_more_colors">更多颜色</string>
     <string name="studio_scheme_actions">“%1$s”的方案操作</string>
-    <string name="studio_course_placeholder">现有课程配色控件；完整页面将在第二批迁入。</string>
     <string name="studio_library_placeholder">另存为我的方案</string>
     <string name="studio_save_scheme">另存为我的方案</string>
     <string name="studio_apply_scheme">套用</string>

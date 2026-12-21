@@ -23,7 +23,7 @@ import kotlinx.serialization.json.jsonPrimitive
  *        body: {"lessonIds":[…], "studentId":…, "weekIndex":""}
  *        resp: {"result":{"lessonList":[…],"scheduleList":[…],"scheduleGroupList":[…]}}
  *
- *   **AHU 形态** (JwWebViewLoginScreen.EAMS5_AHU_FETCH_JS, 2026-09-06 加):
+ *   **AHU 形态** (JwWebViewLoginScreen.EAMS5_AHU_FETCH_JS):
  *     1) GET /student/for-std/course-table                       → HTML 含 allSemesters
  *     2) 从 HTML 提取 allSemesters, 取首个 semesterId
  *     3) GET /student/for-std/course-table/semester/<semesterId>/print-data

@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * issue #46 (2026-09-16 采集包 cysxun): 合工大宣城校区 12 节次布局下,
+ * issue #46: 合工大宣城校区 12 节次布局下,
  * 旧 inferNodes 硬编码 985 五段表把 (1550,1730) 10 行错到上午第 1 节、
  * (1920,2100) 8 行错成 9-10 节 — 共 18/122 行 (15%) 节次错位。
  *

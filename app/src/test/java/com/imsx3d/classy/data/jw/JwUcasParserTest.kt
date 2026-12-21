@@ -118,7 +118,7 @@ class JwUcasParserTest {
         assertEquals(0, courses.size)
     }
 
-    // ---- HTML 详情路径 (v1.2 采集包, exact-week) ----
+    // ---- HTML 详情路径 (exact-week) ----
 
     private fun readDetailFixture(name: String): String =
         javaClass.classLoader!!.getResourceAsStream("jw/fixtures/ucas/$name")!!

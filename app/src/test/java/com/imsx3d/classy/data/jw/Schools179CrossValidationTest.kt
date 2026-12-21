@@ -152,7 +152,7 @@ class Schools179CrossValidationTest {
         val e = entryOf("吉林工商学院")
         assertTrue("吉林工商学院 条目缺失", e != null)
         assertTrue("入口应为 jwxt.jlbtc.edu.cn", e!!.optString("url").contains("jwxt.jlbtc.edu.cn"))
-        assertEquals("应为 chaoxing (Powered by ChaoXing 采集包实锤)", "chaoxing", e.optString("type"))
+        assertEquals("应为 chaoxing (Powered by ChaoXing)", "chaoxing", e.optString("type"))
     }
 
     @Test
@@ -162,7 +162,7 @@ class Schools179CrossValidationTest {
         val url = e!!.optString("url")
         assertTrue("入口应为 cer.ysu.edu.cn 统一身份认证", url.contains("cer.ysu.edu.cn/authserver/login"))
         assertTrue("service 应回调 yjsxt casLogin", url.contains("yjsxt.ysu.edu.cn%2Fapi%2FcasLogin%2Fysu"))
-        assertEquals("应为 boya_pp (博雅研究生平台实锤)", "boya_pp", e.optString("type"))
+        assertEquals("应为 boya_pp (博雅研究生平台)", "boya_pp", e.optString("type"))
         assertEquals("应为 grad_supported (研究生入口)", "grad_supported", e.optString("status"))
     }
 
@@ -172,7 +172,7 @@ class Schools179CrossValidationTest {
         val e = entryOf("广东医科大学")
         assertTrue("广东医科大学 条目缺失", e != null)
         assertTrue("广东医科大学 入口应为 jw.gdmu.edu.cn", e!!.optString("url").contains("jw.gdmu.edu.cn"))
-        assertEquals("广东医科大学 应为 zf_new (zftal-ui-v5 + /kbcx/ 菜单实锤)", "zf_new", e.optString("type"))
+        assertEquals("广东医科大学 应为 zf_new (zftal-ui-v5 + /kbcx/ 菜单)", "zf_new", e.optString("type"))
     }
 
     @Test

@@ -35,7 +35,6 @@
     <string name="studio_glass">Liquid Glass</string>
     <string name="studio_more_colors">More colors</string>
     <string name="studio_scheme_actions">Actions for %1$s</string>
-    <string name="studio_course_placeholder">Existing course color controls. The full page follows in batch 2.</string>
     <string name="studio_library_placeholder">Save as My Scheme</string>
     <string name="studio_save_scheme">Save as my scheme</string>
     <string name="studio_apply_scheme">Apply</string>
