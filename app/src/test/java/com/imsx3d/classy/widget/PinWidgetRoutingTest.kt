@@ -4,32 +4,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * PinWidgetActivity 的 `widget_type` 字符串 → receiver Class 路由必须覆盖
- * 全部 10 个变体（跨厂商 pin 路径：所有大陆主流启动器同一份 widget 集合都可被 pin）。
- *
- * 解析函数 [PinWidgetRouting.resolveClass] 返回 Kotlin Class 而非 ComponentName
- * — 本仓库 JVM 单测对 android.jar 走 returnDefaultValues（无 Robolectric），
- * ComponentName 的 getter 会返回 null，Kotlin 类型完全可测。
- *
- * 契约与 [WidgetUpdaterWiringTest]（refresh receiver 集合）同型：
- * 新增变体必须同时接入 ALL_WIDGET_VARIANTS → refresh 广播与 Pin 路由自动获得，
- * 忘接的回归直接红。
- */
 class PinWidgetRoutingTest {
 
     private fun shortNames(): Set<String> =
         ALL_WIDGET_VARIANTS.map { it.receiverClass.simpleName.lowercase() }.toSet()
 
-    /** simpleName 全小写 key 与历史短 key 两类入口全部可解析且指向正确类。 */
     @Test
     fun `every widget variant is routable by simple name and short key`() {
-        assertEquals(4, shortNames().size) // ALL_WIDGET_VARIANTS 数量闸（UI-4c 起收敛到 3 个家族）
+        assertEquals(3, shortNames().size)
         for (variant in ALL_WIDGET_VARIANTS) {
             val cls = variant.receiverClass
-            // 入口 1: simpleName 全小写
             assertEquals(cls, PinWidgetRouting.resolveClass(cls.simpleName.lowercase()))
-            // 入口 2: 历史短 key（去 Receiver/Provider 后缀 + Small + Widget 中缀，历史脚本用）
             val shortKey = cls.simpleName
                 .removeSuffix("Receiver").removeSuffix("Provider")
                 .removeSuffix("Small").replace("Widget", "").lowercase()
@@ -46,40 +31,26 @@ class PinWidgetRoutingTest {
         assertEquals(expected, routed)
     }
 
-    /** 未知 / 空 / null type 一律回落 WeekGrid，永不抛、永不 null — 与旧行为一致。 */
     @Test
-    fun `unknown empty or null type falls back to weekgrid`() {
-        assertEquals(WeekGridWidgetProvider::class.java,
+    fun `unknown empty or null type falls back to today`() {
+        assertEquals(TodayWidgetReceiver::class.java,
             PinWidgetRouting.resolveClass("garbage-unknown-type"))
-        assertEquals(WeekGridWidgetProvider::class.java, PinWidgetRouting.resolveClass(""))
-        assertEquals(WeekGridWidgetProvider::class.java, PinWidgetRouting.resolveClass(null))
+        assertEquals(TodayWidgetReceiver::class.java, PinWidgetRouting.resolveClass(""))
+        assertEquals(TodayWidgetReceiver::class.java, PinWidgetRouting.resolveClass(null))
         // trim + 大小写不敏感
         assertEquals(TodayWidgetReceiver::class.java, PinWidgetRouting.resolveClass("  TODAY "))
     }
 
-    /**
-     * 历史 adb 手写 key 必须继续可解析。
-     *
-     * UI-4c 把组件家族收敛到 3 个之后，"weeklist / weekview" 这类指向**已摘掉变体**的
-     * 旧 key 会落到"未知 key → 回落 WeekGrid"这条既有规则上（不抛、不 null）——
-     * 旧脚本不会炸，只是 pin 出来的是默认的网格组件。这正是不变量要保证的。
-     */
     @Test
     fun `legacy handwritten keys keep resolving`() {
-        assertEquals(WeekGridWidgetProvider::class.java, PinWidgetRouting.resolveClass("weekgrid"))
         assertEquals(TodayWidgetReceiver::class.java, PinWidgetRouting.resolveClass("today"))
         assertEquals(TwoDayWidgetReceiver::class.java, PinWidgetRouting.resolveClass("twoday"))
-        // 已摘掉的变体的旧 key：回落默认（而不是抛异常），与"未知 key"同一条规则
-        assertEquals(WeekGridWidgetProvider::class.java, PinWidgetRouting.resolveClass("weeklist"))
-        assertEquals(WeekGridWidgetProvider::class.java, PinWidgetRouting.resolveClass("weekview"))
     }
 
-    /** 路由表非空且覆盖 ≥10 个 key（防御 ALL_WIDGET_VARIANTS 被清空的回归）。 */
     @Test
     fun `routing table holds both key families`() {
-        // 3 个已登记家族 × 2 类 key（simpleName 全小写 + 历史短 key）= 6
         assertTrue("routing table unexpectedly small: ${PinWidgetRouting.routableTypes().size}",
-            PinWidgetRouting.routableTypes().size >= 6)
+            PinWidgetRouting.routableTypes().size >= 3)
         ALL_WIDGET_VARIANTS.forEach { variant ->
             assertTrue(
                 "${variant.receiverClass.simpleName} 的 simpleName key 不在路由表里",

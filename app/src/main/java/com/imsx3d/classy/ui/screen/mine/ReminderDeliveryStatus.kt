@@ -23,10 +23,12 @@ import com.imsx3d.classy.R
 import com.imsx3d.classy.SleepyApp
 import com.imsx3d.classy.ui.component.SettingsGroupCard
 import com.imsx3d.classy.ui.component.SettingsNoteRow
+import com.imsx3d.classy.ui.component.SettingsRowDivider
+import com.imsx3d.classy.ui.theme.LocalDefaultUiPalette
 import com.imsx3d.classy.util.AppPrefs
 import com.imsx3d.classy.widget.notification.CourseNotificationScheduler
+import com.imsx3d.classy.widget.notification.BeforeClassNotificationPolicy
 
-/** Report system gates separately from the user's saved reminder preferences. */
 @Composable
 internal fun ReminderDeliveryStatus() {
     val context = LocalContext.current
@@ -40,7 +42,8 @@ internal fun ReminderDeliveryStatus() {
         fun refresh() {
             notifications = NotificationManagerCompat.from(context).areNotificationsEnabled()
             val manager = context.getSystemService(NotificationManager::class.java)
-            promotionBlocked = Build.VERSION.SDK_INT >= 36 && AppPrefs.isBeforeClassFluidEnabled(context) && !manager.canPostPromotedNotifications()
+            promotionBlocked = BeforeClassNotificationPolicy.enabled(context) && BeforeClassNotificationPolicy.showPromotionWarning(
+                Build.VERSION.SDK_INT, BeforeClassNotificationPolicy.liveEnabled(context), BeforeClassNotificationPolicy.promotionAllowed(context))
             quietMode = manager.currentInterruptionFilter in listOf(
                 NotificationManager.INTERRUPTION_FILTER_PRIORITY,
                 NotificationManager.INTERRUPTION_FILTER_NONE,
@@ -48,9 +51,9 @@ internal fun ReminderDeliveryStatus() {
             )
             val channels = buildList {
                 if (AppPrefs.isDailyReminderEnabled(context) && (AppPrefs.isTodayReminderEnabled(context) || AppPrefs.isTomorrowReminderEnabled(context))) add(CourseNotificationScheduler.CHANNEL_DAILY)
-                if (AppPrefs.isBeforeClassEnabled(context)) {
-                    if (AppPrefs.isBeforeClassBannerEnabled(context)) add(CourseNotificationScheduler.CHANNEL_BEFORE_CLASS)
-                    if (AppPrefs.isBeforeClassFluidEnabled(context)) add(CourseNotificationScheduler.CHANNEL_FLUID)
+                if (BeforeClassNotificationPolicy.enabled(context)) {
+                    add(if (BeforeClassNotificationPolicy.surface(context) == BeforeClassNotificationPolicy.Surface.LiveCard)
+                        CourseNotificationScheduler.CHANNEL_FLUID else CourseNotificationScheduler.CHANNEL_BEFORE_CLASS)
                 }
             }
             blockedChannels = channels.any { manager.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE }
@@ -72,8 +75,10 @@ internal fun ReminderDeliveryStatus() {
             prefs.unregisterOnSharedPreferenceChangeListener(listener)
         }
     }
+    val separateActions = LocalDefaultUiPalette.current != null
     SettingsGroupCard {
         Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
+            VivoReminderBackgroundNotice()
             SettingsNoteRow(stringResource(when {
                 !notifications -> R.string.reminder_notifications_blocked
                 blockedChannels -> R.string.reminder_channels_blocked
@@ -84,7 +89,8 @@ internal fun ReminderDeliveryStatus() {
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
             }) { Text(stringResource(R.string.reminder_system_notifications)) }
             if (promotionBlocked) {
-                SettingsNoteRow(stringResource(R.string.reminder_promotion_blocked))
+                if (separateActions) SettingsRowDivider()
+                SettingsNoteRow(stringResource(R.string.notification_promotion_blocked), topPadding = if (separateActions) 8.dp else 0.dp)
                 TextButton(onClick = {
                     if (Build.VERSION.SDK_INT >= 36) {
                         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
@@ -93,11 +99,12 @@ internal fun ReminderDeliveryStatus() {
                         else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                     }
-                }) { Text(stringResource(R.string.reminder_promotion_settings)) }
+                }) { Text(stringResource(R.string.notification_promotion_settings)) }
             }
             if (quietMode) SettingsNoteRow(stringResource(R.string.reminder_quiet_mode))
             if (!exact) {
-                SettingsNoteRow(stringResource(R.string.reminder_exact_needed))
+                if (separateActions) SettingsRowDivider()
+                SettingsNoteRow(stringResource(R.string.reminder_exact_needed), topPadding = if (separateActions) 8.dp else 0.dp)
                 TextButton(onClick = {
                     if (Build.VERSION.SDK_INT >= 31) {
                         val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
@@ -106,14 +113,13 @@ internal fun ReminderDeliveryStatus() {
                     }
                 }) { Text(stringResource(R.string.reminder_allow_exact)) }
             }
-            SettingsNoteRow(stringResource(
-                if (Build.MANUFACTURER.lowercase() in listOf("vivo", "iqoo"))
-                    R.string.reminder_background_vivo else R.string.reminder_background_help
-            ), topPadding = 8.dp, bottomPadding = 0.dp)
-            TextButton(onClick = {
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:${context.packageName}")))
-            }) { Text(stringResource(R.string.reminder_background_settings)) }
+            if (!com.imsx3d.classy.widget.notification.ReminderDeliveryPolicy.isVivo(Build.MANUFACTURER, Build.BRAND)) {
+                if (separateActions) SettingsRowDivider()
+                SettingsNoteRow(stringResource(R.string.reminder_background_help), topPadding = 8.dp, bottomPadding = 0.dp)
+                TextButton(onClick = { openReminderAppSettings(context) }) {
+                    Text(stringResource(R.string.reminder_background_settings))
+                }
+            }
         }
     }
 }

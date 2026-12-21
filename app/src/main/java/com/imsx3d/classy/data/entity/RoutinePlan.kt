@@ -1,6 +1,5 @@
 package com.imsx3d.classy.data.entity
 
-/** UI model; persisted through the existing SmartPeriodConfig format. */
 data class RoutineSection(
     val start: String,
     val count: Int,
@@ -17,7 +16,6 @@ data class RoutinePlan(
         require(minutes in 1..240) { "每节时长需为 1–240 分钟" }
         require(gap in 0..180) { "普通课间需为 0–180 分钟" }
         require(sections.isNotEmpty() && sections.sumOf { it.count } in 1..48) { "总节数需为 1–48 节" }
-        // Keep the base rule even for a one-lesson timetable or all-special gaps.
         val breaks = mutableListOf(BreakOption(gap, false, DEFAULT_GAP_LABEL))
         val assignments = mutableListOf<Int?>()
         val durations = mutableListOf<DurationOption>()
@@ -65,7 +63,6 @@ data class RoutinePlan(
             return h * 60 + m
         }
 
-        /** Inference never changes existing start/end times, including zero-length gaps. */
         fun from(config: SmartPeriodConfig): RoutinePlan {
             val rows = config.derive()
             require(rows.isNotEmpty())
@@ -74,7 +71,6 @@ data class RoutinePlan(
             val explicit = gaps.indices.filter {
                 config.breaks.getOrNull(assignments[it] ?: -1)?.label == SECTION_LABEL
             }.toSet()
-            // Long rests in old configurations suggest a new segment; retain every exact time.
             val savedGap = config.breaks.firstOrNull { it.label == DEFAULT_GAP_LABEL }?.minutes
             val boundaries = if (savedGap != null || explicit.isNotEmpty()) explicit else gaps.indices.filter { gaps[it] >= 40 }.toSet()
             val ordinary = gaps.filterIndexed { i, _ -> i !in boundaries }

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="edit_add_course_title">添加课程</string>
+    <string name="edit_mixed_colors">多种颜色</string>
+    <string name="edit_color_auto_short">自动</string>
+    <string name="editor_moved">已调课</string>
+    <string name="editor_saved">已保存</string>
+    <string name="editor_deleted">已删除“%1$s”</string>
+    <string name="editor_deleted_week">已删除“%1$s”第 %2$d 周的课</string>
+    <string name="editor_undo">撤销</string>
+    <string name="editor_undone">已撤销</string>
+    <string name="editor_undo_unavailable">这项改动已无法撤销</string>
+    <string name="edit_week_invalid">请选择有效的周次范围</string>
+    <string name="edit_custom_color">自定颜色</string>
+    <string name="edit_meeting_title">上课时间</string>
+    <string name="edit_meetings">上课时间</string>
+    <string name="edit_add_meeting">+ 添加上课时间</string>
+    <string name="edit_all_weeks">全部改周次</string>
+    <string name="edit_periods">节次</string>
+    <string name="edit_period_range">%1$d–%2$d 节</string>
+    <string name="edit_period_number">第 %1$d 节</string>
+    <string name="edit_period_count">连上 %1$d 节</string>
+    <string name="edit_week_range">%1$d–%2$d 周</string>
+    <string name="edit_custom_time">自定时间</string>
+    <string name="edit_delete_meeting">删除这个时间</string>
+    <string name="edit_select_period">选节次</string>
+    <string name="edit_before_first">第一节之前</string>
+    <string name="edit_after_last">最后一节之后</string>
+    <string name="edit_name_required">请填课名</string>
+    <string name="edit_color_auto">自动（按课名）</string>
+    <string name="edit_palette_color">课程色 %1$d</string>
+    <string name="edit_more_colors">更多颜色…</string>
+    <string name="edit_change_color">换颜色</string>
+    <string name="edit_color_all_times">这门课的所有上课时间都会换成这个颜色</string>
+</resources>

@@ -1,5 +1,11 @@
 package com.imsx3d.classy.ui.screen.imports
 
+import com.imsx3d.classy.ui.classy.ClassyShapes
+import com.imsx3d.classy.ui.classy.ClassyHaptic
+import com.imsx3d.classy.ui.classy.ClassyMotion
+import com.imsx3d.classy.ui.classy.ClassySheetAction
+import com.imsx3d.classy.ui.classy.ClassySheetActionGroup
+import com.imsx3d.classy.ui.classy.rememberClassyHaptics
 import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -8,6 +14,9 @@ import android.net.Uri
 import com.imsx3d.classy.BuildConfig
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +29,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -31,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Inventory2
@@ -48,24 +59,32 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.imsx3d.classy.ui.component.ImportReviewPage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.imsx3d.classy.R
@@ -81,25 +100,17 @@ import com.imsx3d.classy.ui.component.DatePickerField
 import com.imsx3d.classy.ui.component.TimeSlotEditor
 import com.imsx3d.classy.ui.component.resolveAutoPeriodConfig
 import com.imsx3d.classy.ui.screen.schedule.ScheduleViewModel
+import com.imsx3d.classy.ui.theme.LocalDefaultUiPalette
 import com.imsx3d.classy.ui.theme.SleepyTheme
 import com.imsx3d.classy.ui.theme.noRippleClickable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import com.imsx3d.classy.ui.component.GlasenseSnackbarHost
 import com.imsx3d.classy.ui.theme.primaryFilledButtonColors
 import com.imsx3d.classy.ui.component.settingsCard
 import com.imsx3d.classy.ui.component.DialogActionButtons
 import com.imsx3d.classy.ui.component.GlasenseButton
 
-/**
- * 导入课表弹窗 — 取代原 ImportScreen 整页
- *
- * 结构（自上而下）：
- *  - 标题栏 "导入课表"
- *  - 教务直连（一行可点）
- *  - 从文本导入（进入独立输入页）
- *  - 从文件导入（一行可点，触发系统选择器）
- *  - 支持的导入类型（按需打开说明页）
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImportSheet(
@@ -110,43 +121,174 @@ fun ImportSheet(
     drafts: List<ImportDraft> = emptyList(),
     onRestoreDraft: (String) -> Unit = {},
     onDeleteDraft: suspend (String) -> Unit = {},
-    viewModel: ScheduleViewModel = viewModel()
+    viewModel: ScheduleViewModel = viewModel(),
+    repository: com.imsx3d.classy.data.repository.ScheduleRepository = SleepyApp.get().repository,
+    onTaskCanvasVisibility: (Boolean) -> Unit = {},
+    acceptsExternalSource: Boolean = true,
+    onExternalCanvasPlaced: () -> Unit = {},
+    onExternalCanvasEligibility: (Boolean) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
-    val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val haptics = rememberClassyHaptics()
     val scope = rememberCoroutineScope()
     val cannotReadFileMessage = stringResource(R.string.cannot_read_file)
     val readFailedFormat = stringResource(R.string.read_failed)
-    val importSuccessMessage = stringResource(R.string.import_success)
     val defaultTableName = stringResource(R.string.default_table_name)
 
     var showTextEntry by rememberSaveable { mutableStateOf(false) }
+    var scanRequested by rememberSaveable { mutableStateOf(false) }
+    var scannedText by rememberSaveable { mutableStateOf<String?>(null) }
+    var scanNotice by rememberSaveable { mutableStateOf<Int?>(null) }
+    var pasteSelected by rememberSaveable { mutableStateOf(false) }
+    var documentTaskStarted by rememberSaveable { mutableStateOf(false) }
+    var returningToSource by rememberSaveable { mutableStateOf(false) }
+    var returningFromPaste by rememberSaveable { mutableStateOf(false) }
+    var returningFromDocument by rememberSaveable { mutableStateOf(false) }
+    var returningFromExternalReview by remember { mutableStateOf(false) }
+    var returningFromPasteReview by remember { mutableStateOf(false) }
+    var documentPanelActive by rememberSaveable { mutableStateOf(false) }
+    var pastePlaced by remember { mutableStateOf(false) }
+    var documentDestinationOpened by remember { mutableStateOf(false) }
     var showFormats by rememberSaveable { mutableStateOf(false) }
     var inputText by rememberSaveable { mutableStateOf("") }
     var detailFormat by remember { mutableStateOf<ImportFormat?>(null) }
     var isLoading by remember { mutableStateOf(false) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var showParsingProgress by remember { mutableStateOf(false) }
+    LaunchedEffect(isLoading) {
+        showParsingProgress = false
+        if (isLoading) { kotlinx.coroutines.delay(1_000); showParsingProgress = true }
+    }
+    var errorMsg by rememberSaveable { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<ImportPreview?>(null) }
-    var reviewError by remember { mutableStateOf<String?>(null) }
-    var pendingMode by remember { mutableStateOf<ImportApplyMode?>(null) }
-    var confirmedTableName by remember { mutableStateOf("") }
-    var confirmedStartDate by remember { mutableStateOf("") }
-    var confirmedTimeJson by remember { mutableStateOf("") }
-    // v1.0.56 T6: 第三 Tab「作息表」— 绑定选择; 确认导入时传给 applyImportPreview 落绑定
-    var confirmedBindPeriodTableId by remember { mutableStateOf<Long?>(null) }
-    // v1.0.56 T9: 纯作息导入 — 解析结果只有作息表没课程时, 走独立确认框(只建作息表)
-    var purePeriodName by remember { mutableStateOf("") }
+    var reviewToken by rememberSaveable { mutableStateOf<String?>(null) }
+    var reviewInitialized by rememberSaveable { mutableStateOf(false) }
+    var reviewError by rememberSaveable { mutableStateOf<String?>(null) }
+    var reimporting by rememberSaveable { mutableStateOf(false) }
+    val reimportProcess by rememberSaveable { mutableStateOf(android.os.Process.myPid()) }
+    var pendingMode by rememberSaveable { mutableStateOf<ImportApplyMode?>(null) }
+    var confirmedTableName by rememberSaveable { mutableStateOf("") }
+    var confirmedStartDate by rememberSaveable { mutableStateOf("") }
+    var confirmedTimeJson by rememberSaveable { mutableStateOf("") }
+    var confirmedBindPeriodTableId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var purePeriodName by rememberSaveable { mutableStateOf("") }
+    var purePeriodReady by rememberSaveable { mutableStateOf(false) }
     val allPeriodTables by viewModel.allPeriodTables.collectAsState(initial = emptyList())
     var closing by remember { mutableStateOf(false) }
-    var showDrafts by remember { mutableStateOf(false) }
-    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val externalToken = if (acceptsExternalSource) com.imsx3d.classy.MainActivity.pendingImportToken else null
+    val externalText = if (acceptsExternalSource) com.imsx3d.classy.MainActivity.pendingImportText else null
+    val hasExternalSource = externalToken != null || !externalText.isNullOrBlank()
+    var inDocumentPicker by rememberSaveable { mutableStateOf(false) }
+    var pendingDocumentUri by rememberSaveable { mutableStateOf<String?>(null) }
+    val debugPrefs = remember(context) { context.getSharedPreferences("debug_import", Context.MODE_PRIVATE) }
+    val debugSource = remember { if (BuildConfig.DEBUG && acceptsExternalSource) debugPrefs.getString("pending_text", null) else null }
+    var waitForDebugSource by remember { mutableStateOf(!debugSource.isNullOrBlank()) }
+    val sourcePanel = com.imsx3d.classy.ui.classy.rememberClassyOverlayState(initiallyOpen =
+        !hasExternalSource && !waitForDebugSource && reviewToken == null && !showTextEntry && !inDocumentPicker &&
+            !pasteSelected && pendingDocumentUri == null && errorMsg == null)
+    var sourceMounted by remember { mutableStateOf(sourcePanel.isOpen && !documentPanelActive) }
+    var sourceActionTaken by remember { mutableStateOf(false) }
+    var incomingCheck by remember { mutableIntStateOf(0) }
+    var activeExternalToken by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeLegacySource by remember { mutableStateOf(externalText.takeIf { reviewToken != null }) }
+    var showDrafts by rememberSaveable { mutableStateOf(false) }
+    val incomingTask = !showTextEntry && !pasteSelected && !showDrafts && !inDocumentPicker &&
+        (hasExternalSource || waitForDebugSource)
+    val taskAnchor = pasteSelected || showTextEntry || documentTaskStarted || incomingTask || reviewToken != null
+
+    fun returnToSource() {
+        if (!acceptsExternalSource || (com.imsx3d.classy.MainActivity.pendingImportToken == null &&
+            com.imsx3d.classy.MainActivity.pendingImportText.isNullOrBlank() && !waitForDebugSource)) {
+            returningToSource = taskAnchor
+            documentTaskStarted = false
+            documentDestinationOpened = false
+            sourceMounted = true
+            sourcePanel.open()
+        } else {
+            returningFromPaste = false
+            incomingCheck++
+        }
+    }
+
+    fun reportImportFailure(message: String, review: Boolean = false) {
+        haptics.emit(ClassyHaptic.Failure)
+        if (review) reviewError = message else errorMsg = message
+    }
+
+    suspend fun prepareReview(text: String, fromQr: Boolean = false): ImportPreview? {
+        val result = buildImportPreview(text, state, context, fromQr) {
+            reportImportFailure(if (fromQr) context.getString(R.string.import_qr_invalid) else it)
+        }
+        if (result != null) {
+            val previous = reviewToken
+            try {
+                reviewToken = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.imsx3d.classy.util.ImportReviewStore.save(context, text)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                reportImportFailure(context.getString(R.string.read_failed, e.localizedMessage.orEmpty()))
+                return null
+            }
+            previous?.let { token -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.imsx3d.classy.util.ImportReviewStore.discard(context, token)
+            } }
+            reviewInitialized = false
+        }
+        return result
+    }
+    fun discardReview() {
+        val token = reviewToken
+        reviewToken = null
+        reviewInitialized = false
+        pendingMode = null
+        reimporting = false
+        preview = null
+        purePeriodName = ""
+        purePeriodReady = false
+        if (token != null) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            com.imsx3d.classy.util.ImportReviewStore.discard(context, token)
+        }
+    }
+    LaunchedEffect(Unit) {
+        startLastImportTracking(context, repository)
+        if(reimporting && reimportProcess!=android.os.Process.myPid()) {
+            discardReview();showTextEntry=false;returnToSource()
+        } else if (pasteSelected && !sourceMounted) {
+            showTextEntry = true
+            pasteSelected = false
+        } else if (reviewToken == null && !pasteSelected && !showTextEntry && !showDrafts && !inDocumentPicker &&
+            pendingDocumentUri == null && errorMsg == null) {
+            returnToSource()
+        }
+    }
+    LaunchedEffect(reviewToken, state.loading, returningFromDocument) {
+        val token = reviewToken ?: return@LaunchedEffect
+        if (preview != null || state.loading || returningFromDocument) return@LaunchedEffect
+        isLoading = true
+        try {
+            val source = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.imsx3d.classy.util.ImportReviewStore.read(context, token)
+            }
+            preview = buildImportPreview(source, state, context) { reportImportFailure(it) }
+            if (preview == null) discardReview()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) {
+            discardReview()
+            reportImportFailure(e.message ?: context.getString(R.string.cannot_read_file))
+        }
+        finally { isLoading = false }
+    }
 
     fun clearExternalImport() {
-        val token = com.imsx3d.classy.MainActivity.pendingImportToken
-        com.imsx3d.classy.MainActivity.pendingImportToken = null
-        com.imsx3d.classy.MainActivity.pendingImportText = null
-        // Application scope survives dismissing the sheet immediately after confirmation.
+        val token = activeExternalToken
+        val legacy = activeLegacySource
+        activeExternalToken = null
+        activeLegacySource = null
+        if (token != null && com.imsx3d.classy.MainActivity.pendingImportToken == token)
+            com.imsx3d.classy.MainActivity.pendingImportToken = null
+        if (legacy != null && com.imsx3d.classy.MainActivity.pendingImportText == legacy)
+            com.imsx3d.classy.MainActivity.pendingImportText = null
         if (token != null) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try { com.imsx3d.classy.util.PendingImportStore.discard(context.applicationContext, token) }
             catch (e: Exception) { android.util.Log.w("Classy", "Unable to remove completed import draft", e) }
@@ -155,203 +297,429 @@ fun ImportSheet(
     fun closeThen(action: () -> Unit) {
         if (closing) return
         closing = true
-        scope.launch {
-            try {
-                sheetState.hide()
-                if (!sheetState.isVisible) {
-                    onDismiss()
-                    action()
-                }
-            } finally { closing = false }
-        }
+        onDismiss()
+        action()
     }
+
     val importCompleted: () -> Unit = {
+        if (!closing) haptics.emit(ClassyHaptic.Success)
         clearExternalImport()
-        // Keep the confirmed preview alive until the host exits; no flash back to source choices.
         closeThen {
-            android.widget.Toast.makeText(context, importSuccessMessage, android.widget.Toast.LENGTH_SHORT).show()
+            discardReview()
             onImported()
         }
     }
-    androidx.compose.runtime.LaunchedEffect(com.imsx3d.classy.MainActivity.pendingImportToken, com.imsx3d.classy.MainActivity.pendingImportText) {
-        val token = com.imsx3d.classy.MainActivity.pendingImportToken
-        val legacyText = com.imsx3d.classy.MainActivity.pendingImportText
-        if (token != null || !legacyText.isNullOrBlank()) {
-            isLoading = true
-            try {
-                val text = if (token != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    com.imsx3d.classy.util.PendingImportStore.read(context, token)
-                } else legacyText.orEmpty()
-                preview = buildImportPreview(text, state, context) { errorMsg = it }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                errorMsg = e.message ?: "无法读取导入文件，请重新选择"
-            } finally { isLoading = false }
+    LaunchedEffect(externalToken, externalText, sourceMounted, showTextEntry, showDrafts, pasteSelected,
+        inDocumentPicker, pendingDocumentUri, closing, state.loading, incomingCheck, returningFromDocument) {
+        val canLoadIncoming = !showTextEntry && !pasteSelected && !showDrafts && !inDocumentPicker && !closing &&
+            !returningFromDocument && pendingDocumentUri == null && reviewToken == null && preview == null &&
+            errorMsg == null && !state.loading
+        if ((!hasExternalSource && !waitForDebugSource) || !canLoadIncoming || isLoading) return@LaunchedEffect
+        if (sourceMounted) {
+            if (sourcePanel.isOpen) {
+                sourcePanel.requestClose(com.imsx3d.classy.ui.classy.ClassyCloseSource.Cancel)
+            }
+            return@LaunchedEffect
         }
-    }
-
-    // 仅 debug: 监听 SharedPreferences 里 "debug_import_text" key, 若非空则自动触发 paste 路径 buildImportPreview
-    // 用于 adb 自动化验证 (不需要 UI 点击): run-as com.imsx3d.classy.debug sh -c 'cat > shared_prefs/debug_import.xml <<EOF ... EOF'
-    if (BuildConfig.DEBUG) {
-        LaunchedEffect(Unit) {
-            val ctx = context.applicationContext
-            val prefs = ctx.getSharedPreferences("debug_import", Context.MODE_PRIVATE)
-            val text = prefs.getString("pending_text", null)
-            if (!text.isNullOrBlank()) {
-                prefs.edit().remove("pending_text").apply()
-                isLoading = true
-                try {
-                    val p = buildImportPreview(text, state, context) { msg -> errorMsg = msg }
-                    if (p != null) preview = p
-                } finally {
-                    isLoading = false
-                }
+        activeExternalToken = externalToken
+        activeLegacySource = externalText
+        isLoading = true
+        scope.launch {
+            try {
+                val text = if (externalToken != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.imsx3d.classy.util.PendingImportStore.read(context, externalToken)
+                } else if (!externalText.isNullOrBlank()) externalText else debugSource.orEmpty()
+                if (!hasExternalSource) debugPrefs.edit().remove("pending_text").apply()
+                preview = prepareReview(text)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { reportImportFailure(e.message ?: cannotReadFileMessage) }
+            finally {
+                if (!hasExternalSource) waitForDebugSource = false
+                isLoading = false
             }
         }
     }
 
-    val fieldColors = SleepyTheme.fieldColors()
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        uri?.let {
-            scope.launch {
-                isLoading = true
-                try {
-                    val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        context.contentResolver.openInputStream(it)?.use { input ->
-                            com.imsx3d.classy.util.BoundedImportReader.read(input)
-                        } ?: throw Exception(cannotReadFileMessage)
+        pendingDocumentUri = uri?.toString()
+        documentTaskStarted = uri != null
+        inDocumentPicker = false
+        if (uri == null) returnToSource()
+    }
+    LaunchedEffect(pendingDocumentUri, state.loading) {
+        val uri = pendingDocumentUri?.let(Uri::parse) ?: return@LaunchedEffect
+        if (state.loading) return@LaunchedEffect
+        isLoading = true
+        try {
+            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    com.imsx3d.classy.util.BoundedImportReader.read(input)
+                } ?: throw Exception(cannotReadFileMessage)
+            }
+            preview = prepareReview(text)
+            pendingDocumentUri = null
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) {
+            reportImportFailure(readFailedFormat.format(e.message))
+            pendingDocumentUri = null
+        } finally {
+            isLoading = false
+        }
+    }
+
+    val renderPurePeriod: @Composable () -> Unit = {
+        preview?.takeIf { it.parseResult.courses.isEmpty() && it.parseResult.periodTable != null }?.let { currentPreview ->
+            val pt = currentPreview.parseResult.periodTable!!
+            androidx.compose.runtime.LaunchedEffect(currentPreview) {
+                if (!purePeriodReady) {
+                    val courseNames = viewModel.getAllTableNamesOnce()
+                    val periodNames = viewModel.getAllPeriodTableNamesOnce()
+                    purePeriodName = TimeTableUtils.suggestUniqueName(pt.name, courseNames, periodNames)
+                    purePeriodReady = true
+                }
+            }
+            if (!purePeriodReady) {
+                ImportReviewPage(onDismissRequest = {}, title = { Text(stringResource(R.string.period_table_import_title)) },
+                    text = { Text(stringResource(R.string.loading)) }, confirmButton = {}, busy = true)
+                return@let
+            }
+            val naming = com.imsx3d.classy.ui.classy.rememberClassyOverlayState(purePeriodName, initiallyOpen = true)
+            var imported by rememberSaveable { mutableStateOf(false) }
+            val candidate = naming.draft.trim()
+            val nameTaken = candidate.isNotBlank() && TimeTableUtils.isTableNameTaken(candidate,
+                state.tables.map { it.name }, allPeriodTables.map { it.name })
+            com.imsx3d.classy.ui.classy.ClassyDialog(naming,
+                title = stringResource(R.string.period_table_import_title),
+                body = stringResource(R.string.period_table_import_body),
+                confirmLabel = stringResource(R.string.period_table_import_confirm),
+                confirmEnabled = candidate.isNotBlank() && !nameTaken,
+                onConfirm = { draft ->
+                    applyPurePeriodImport(draft.trim(), pt, onImported = { imported = true }, onError = { error(it) })
+                }, onClosed = {
+                    if (imported) importCompleted()
+                    else { discardReview(); clearExternalImport(); if (!showTextEntry) returnToSource() }
+                }) {
+                TextField(value = naming.draft, onValueChange = { naming.edit(it); purePeriodName = it },
+                    label = { Text(stringResource(R.string.period_table_name_label)) }, singleLine = true,
+                    enabled = !naming.busy, isError = nameTaken,
+                    supportingText = if (nameTaken) ({ Text(stringResource(R.string.period_table_name_taken)) }) else null,
+                    modifier = Modifier.fillMaxWidth(), shape = SleepyTheme.fieldShape, colors = SleepyTheme.fieldColors())
+            }
+        }
+    }
+
+    fun initializeConfirmation(currentPreview: ImportPreview, mode: ImportApplyMode) {
+        val existing = state.effectiveCurrentTable
+        if (!reviewInitialized) {
+            val sourceDate = currentPreview.parseResult.startDate.ifBlank {
+                existing?.startDate ?: java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).toString()
+            }
+            confirmedStartDate = runCatching { java.time.LocalDate.parse(sourceDate)
+                .with(java.time.DayOfWeek.MONDAY).toString() }.getOrDefault(sourceDate)
+            confirmedTableName = currentPreview.parseResult.tableName.ifBlank { existing?.name ?: defaultTableName }
+            confirmedTimeJson = importConfirmationTimeJson(existing?.timeJson.orEmpty(),
+                currentPreview.parseResult.timeJson, currentPreview.parseResult.nodesPerDay)
+            confirmedBindPeriodTableId = null
+            reviewError = null
+            reviewInitialized = true
+        }
+        pendingMode = mode
+    }
+
+    val renderCourseReview: @Composable () -> Unit = {
+        preview?.let { currentPreview ->
+            val isPurePeriod = currentPreview.parseResult.courses.isEmpty() &&
+                currentPreview.parseResult.periodTable != null
+            if (isPurePeriod) {
+                if (!showTextEntry) renderPurePeriod()
+                return@let
+            }
+            if (state.tables.isEmpty()) {
+                LaunchedEffect(currentPreview) {
+                    if (pendingMode == null) initializeConfirmation(currentPreview, ImportApplyMode.ImportAsNew)
+                }
+            } else if (pendingMode == null) {
+                if(reimporting) ReimportTask(currentPreview.targetTableId,
+                    LastImport(currentPreview.parseResult.courses,currentPreview.parseResult.timeJson,
+                        currentPreview.parseResult.nodesPerDay,currentPreview.parseResult.groupIdsAuthoritative),
+                    onBack={reimporting=false},onImported=importCompleted,repo=repository,
+                    warnings=currentPreview.parseResult.warnings+currentPreview.multiLocationWarnings,
+                    droppedLines=currentPreview.parseResult.droppedLines)
+                else if (showTextEntry) ReimportDestination(currentPreview.targetTableName,
+                    onBack={discardReview();clearExternalImport()},
+                    onNew={initializeConfirmation(currentPreview, ImportApplyMode.ImportAsNew)},onUpdate={reimporting=true})
+            }
+        }
+
+        if (preview != null && pendingMode != null) {
+            ImportConfirmDialog(
+                busy = isLoading,
+                summary = preview!!.parseResult,
+                firstImport = state.tables.isEmpty(),
+                revealSourceOnWindowExit = returningFromExternalReview || returningFromPasteReview,
+                onWindowExitPrepared = if (returningFromPasteReview) ({
+                    discardReview()
+                    clearExternalImport()
+                    returningFromPasteReview = false
+                }) else null,
+                submitError = reviewError,
+                startDate = confirmedStartDate,
+                tableName = confirmedTableName,
+                timeJson = confirmedTimeJson,
+                usesDefaultRoutine = preview!!.parseResult.timeJson.isBlank() && state.currentTable?.timeJson.isNullOrBlank(),
+                usesCurrentRoutine = preview!!.parseResult.timeJson.isBlank() && !state.currentTable?.timeJson.isNullOrBlank(),
+                showTableName = true,
+                onTableNameChange = { confirmedTableName = it },
+                onStartDateChange = { confirmedStartDate = it },
+                onTimeJsonChange = { confirmedTimeJson = it },
+                onDiscardDraft = { reviewInitialized = false },
+                onDismiss = {
+                    if (!isLoading && !returningFromExternalReview && !returningFromPasteReview) {
+                        if (state.tables.isNotEmpty()) pendingMode = null
+                        else if (showTextEntry) returningFromPasteReview = true
+                        else if (hasExternalSource) {
+                            returningFromExternalReview = true
+                            sourceMounted = true
+                            sourcePanel.open()
+                        } else {
+                            discardReview()
+                            clearExternalImport()
+                            if (!showTextEntry) returnToSource()
+                        }
                     }
-                    preview = buildImportPreview(text, state, context) { msg -> errorMsg = msg }
-                    // 注意: 不要在这里 onDismiss() —— sheet 关掉后 preview state 会随之销毁, dialog 永远不弹。
-                    // preview != null 时 ImportPreviewDialog 会在 sheet 之上显示; 用户点确认/取消后再清 state。
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    errorMsg = readFailedFormat.format(e.message)
-                } finally {
-                    isLoading = false
+                },
+                periodTableOptions = allPeriodTables.map {
+                    com.imsx3d.classy.ui.component.PeriodTableOption(it.id, it.name, it.nodesPerDay)
+                },
+                selectedPeriodTableId = confirmedBindPeriodTableId,
+                onSelectPeriodTable = { confirmedBindPeriodTableId = it },
+                periodTableTimeJsonById = allPeriodTables.associate { it.id to it.timeJson },
+                onConfirm = {
+                    if (isLoading || returningFromExternalReview || returningFromPasteReview) return@ImportConfirmDialog
+                    if(pendingMode==null)return@ImportConfirmDialog
+                    val currentPreview = preview ?: return@ImportConfirmDialog
+                    reviewError = null
+                    isLoading = true
+                    scope.launch {
+                        isLoading = true
+                        try {
+                            applyImportPreview(
+                                repo = repository,
+                                preview = currentPreview,
+                                confirmedStartDateRaw = confirmedStartDate,
+                                confirmedTableName = confirmedTableName,
+                                confirmedTimeJson = confirmedTimeJson,
+                                context = context,
+                                onImported = importCompleted,
+                                onError = { msg -> reportImportFailure(msg, review = true) },
+                                bindPeriodTableId = confirmedBindPeriodTableId
+                            )
+                        } finally {
+                            isLoading = false
+                        }
+                    }
                 }
-            }
+            )
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = { if (!isLoading && !closing) { clearExternalImport(); onDismiss() } },
-        sheetState = sheetState,
-        // Keep the top safe area outside the measured sheet. Material3 alpha28 consumes
-        // top insets from the animated offset; padding them inside a tall scrollable sheet
-        // feeds back into its height/Expanded anchor, making the surface creep upward
-        // after its content has stopped moving. A fixed outer inset breaks that loop.
-        modifier = Modifier.windowInsetsPadding(
-            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-        ),
-        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("import-source-choices")
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            // 标题与草稿入口
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.import_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(
-                    onClick = { if (!isLoading && !closing) showDrafts = true },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(colors.primaryContainer)
-                ) {
-                    // 2026-09-16 用户: 书签不像草稿箱 — 换带盖收纳箱 Inventory2
-                    Icon(
-                        imageVector = Icons.Outlined.Inventory2,
-                        contentDescription = stringResource(R.string.import_drafts),
-                        tint = colors.onPrimaryContainer
-                    )
-                }
-            }
-            // 行 1：教务直连
-            ImportMethodRow(
-                icon = Icons.Outlined.School,
-                label = stringResource(R.string.import_jw),
-                onClick = {
-                    if (!isLoading && !closing) closeThen(onJwImportRequested)
-                }
-            )
-
-            ImportMethodRow(
-                icon = Icons.Outlined.Description,
-                label = stringResource(R.string.import_paste),
-                trailing = Icons.Outlined.ChevronRight,
-                onClick = { if (!isLoading && !closing) showTextEntry = true }
-            )
-
-            // 行 3：从文件导入
-            ImportMethodRow(
-                icon = Icons.Outlined.FileUpload,
-                label = stringResource(R.string.import_file),
-                onClick = {
-                    // OpenDocument() 接受 MIME 数组, 让 picker 只显示 json / 文本文件
-                    if (!isLoading && !closing) filePicker.launch(arrayOf("application/json", "text/plain", "text/csv", "text/html", "*/*"))
-                }
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            TextButton(
-                onClick = { if (!isLoading && !closing) showFormats = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.import_supported_formats))
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
+    val pasteVisible = pasteSelected || showTextEntry || returningFromPaste
+    val pasteReady = showTextEntry && !sourceMounted && !returningFromPaste && !closing
+    val pasteInteractive = pasteReady && scannedText == null && !scanRequested
+    val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (!showTextEntry || returningFromPaste || closing) return@rememberLauncherForActivityResult
+        if (result.resultCode != android.app.Activity.RESULT_OK) {
+            scanNotice = R.string.import_qr_cancelled
+        } else {
+            scannedText = scheduleQrText(result.data?.getStringExtra("SCAN_RESULT"),
+                result.data?.getStringExtra("SCAN_RESULT_FORMAT"))
+            if (scannedText == null) scanNotice = R.string.import_qr_invalid
         }
-
-        // 错误反馈通道: 上面 errorMsg → snackbar.showSnackbar 依赖此 host,
-        // 之前 sheet 内无 host → 导入失败提示被静默吞掉。默认 M3 配色, 与其余 5 处一致。
-        // (原 BoxWithConstraints 包裹层已删: scope 内 maxWidth/maxHeight 从未被消费, lint UnusedBoxWithConstraintsScope)
-        GlasenseSnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
-
+    }
+    LaunchedEffect(pasteReady, scanRequested) {
+        if (!pasteReady || !scanRequested) return@LaunchedEffect
+        scanRequested = false
+        try {
+            scanner.launch(android.content.Intent("com.google.zxing.client.android.SCAN")
+                .putExtra("SCAN_MODE", "QR_CODE_MODE"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            scanNotice = R.string.import_qr_missing
+        } catch (_: SecurityException) {
+            scanNotice = R.string.import_qr_missing
+        }
+    }
+    LaunchedEffect(scannedText, pasteReady, state.loading) {
+        val text = scannedText ?: return@LaunchedEffect
+        if (!pasteReady || state.loading) return@LaunchedEffect
+        isLoading = true
+        try {
+            prepareReview(text, fromQr = true)?.let {
+                inputText = text
+                preview = it
+            }
+            scannedText = null
+        } finally { isLoading = false }
+    }
+    val handingOffDocument = incomingTask && sourceMounted && !documentPanelActive
+    val retainTaskCanvas = (taskAnchor && !handingOffDocument) || returningToSource
+    val documentDestination = preview?.takeIf { !showTextEntry && state.tables.isNotEmpty() && pendingMode == null &&
+        !reimporting && (it.parseResult.courses.isNotEmpty() || it.parseResult.periodTable == null) }
+    val documentTitle = stringResource(R.string.reimport_destination)
+    val documentActions = documentDestination?.let {
+        ClassySheetActionGroup(documentTitle, listOf(
+            ClassySheetAction("document-update", stringResource(R.string.reimport_update_named, it.targetTableName),
+                stringResource(R.string.reimport_preview_hint)),
+            ClassySheetAction("document-new", stringResource(R.string.reimport_as_new))))
+    }
+    val panelPresentation = updateTransition(documentPanelActive && !returningFromDocument, label = "import sheet content")
+    val reducedMotion = com.imsx3d.classy.ui.classy.glass.LocalClassyGlass.current?.reducedMotion == true ||
+        !android.animation.ValueAnimator.areAnimatorsEnabled()
+    val releasePaste = returningFromPaste && !returningToSource
+    val taskExit = remember { Animatable(0f) }
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    SideEffect { onTaskCanvasVisibility(retainTaskCanvas || returningFromPaste || returningFromDocument) }
+    LaunchedEffect(documentDestination, sourceMounted, documentPanelActive) {
+        if (documentDestination != null && !sourceMounted && !documentPanelActive) {
+            documentPanelActive = true
+            sourcePanel.open()
+        }
+    }
+    LaunchedEffect(pasteSelected, pastePlaced, sourceMounted) {
+        if (pasteSelected && pastePlaced && sourceMounted) {
+            sourcePanel.requestClose(com.imsx3d.classy.ui.classy.ClassyCloseSource.Cancel)
+        }
+    }
+    LaunchedEffect(releasePaste, returningFromDocument) {
+        if (!releasePaste && !returningFromDocument) {
+            taskExit.snapTo(0f)
+            return@LaunchedEffect
+        }
+        if (reducedMotion) taskExit.snapTo(1f)
+        else taskExit.animateTo(1f, tween(ClassyMotion.fadeMillis))
+        if (returningFromDocument) {
+            snapshotFlow { !panelPresentation.currentState && !panelPresentation.isRunning }.first { it }
+            discardReview()
+            clearExternalImport()
+            documentTaskStarted = false
+            documentPanelActive = false
+            documentDestinationOpened = false
+            sourceMounted = true
+            returningFromDocument = false
+        } else returningFromPaste = false
     }
 
-    // Source selection stays compact; keyboard input and long help are full-page tasks.
-    // Keep this session alive beneath the task so cancelling a preview restores the input.
-    if (showTextEntry) {
+    val sourceBusy = isLoading || closing || pasteSelected || returningFromDocument || returningFromPaste ||
+        (incomingTask && !documentPanelActive)
+    com.imsx3d.classy.ui.classy.ClassyTaskDrawingLayer(active = true, onDismiss = {
+        if (sourcePanel.isOpen && !sourceBusy) {
+            if (documentPanelActive) returningFromDocument = true
+            else sourcePanel.requestClose(com.imsx3d.classy.ui.classy.ClassyCloseSource.Back)
+        }
+    }) {
+    val taskView = androidx.compose.ui.platform.LocalView.current
+    SideEffect {
+        val sameWindow = (context as? com.imsx3d.classy.MainActivity)?.window?.decorView === taskView.rootView
+        onExternalCanvasEligibility(sameWindow && sourceMounted && sourcePanel.isOpen && !sourceActionTaken &&
+            !taskAnchor && errorMsg == null && !showDrafts && !inDocumentPicker)
+    }
+    Box(Modifier.fillMaxSize()) {
+    com.imsx3d.classy.ui.classy.ClassySheet.Actions(sourcePanel,
+        busy = sourceBusy,
+        title = stringResource(R.string.import_title), actions = buildList {
+            add(com.imsx3d.classy.ui.classy.ClassySheetAction("jw", stringResource(R.string.import_jw), stringResource(R.string.tc_import_jw_help), Icons.Outlined.School))
+            add(com.imsx3d.classy.ui.classy.ClassySheetAction("paste", stringResource(R.string.import_paste), stringResource(R.string.tc_import_paste_help), Icons.Outlined.Description))
+            add(ClassySheetAction("qr", stringResource(R.string.import_qr), stringResource(R.string.import_qr_help), Icons.Outlined.QrCodeScanner))
+            add(com.imsx3d.classy.ui.classy.ClassySheetAction("file", stringResource(R.string.import_file), stringResource(R.string.tc_import_file_help), Icons.Outlined.FileUpload))
+            if (drafts.isNotEmpty()) add(com.imsx3d.classy.ui.classy.ClassySheetAction("drafts", stringResource(R.string.tc_import_resume), icon = Icons.Outlined.Inventory2))
+        }, onAction = { action ->
+            sourceActionTaken = true
+            when (action) {
+                "document-new" -> documentDestination?.let { initializeConfirmation(it, ImportApplyMode.ImportAsNew) }
+                "document-update" -> reimporting = true
+                "jw" -> closeThen(onJwImportRequested)
+                "paste", "qr" -> { showTextEntry = true; pasteSelected = false }
+                "file" -> {
+                    inDocumentPicker = true
+                    try { filePicker.launch(arrayOf("application/json", "text/plain", "text/csv", "text/html", "*/*")) }
+                    catch (_: android.content.ActivityNotFoundException) {
+                        inDocumentPicker = false
+                        reportImportFailure(cannotReadFileMessage)
+                    }
+                }
+                "drafts" -> showDrafts = true
+            }
+        }, requestActionExit = {
+            if (it == "paste" || it == "qr") {
+                scanRequested = it == "qr"
+                scanNotice = null
+                errorMsg = null
+                pastePlaced = false
+                pasteSelected = true
+                false
+            } else true
+        },
+        alternate = documentActions,
+        presentation = panelPresentation,
+        inline = true,
+        handoffOnExit = handingOffDocument,
+        visible = !documentPanelActive || documentActions != null || returningFromDocument,
+        onDismissRequest = {
+            if (documentPanelActive) { returningFromDocument = true; true } else false
+        },
+        onOpened = {
+            if (documentPanelActive) documentDestinationOpened = true
+            else {
+                if (returningFromExternalReview) {
+                    discardReview()
+                    clearExternalImport()
+                    returningFromExternalReview = false
+                }
+                returningToSource = false
+            }
+        }, onClosed = {
+            if (documentPanelActive) documentPanelActive = false
+            else {
+                sourceMounted = false
+                if (!sourceActionTaken && !hasExternalSource && !waitForDebugSource) onDismiss()
+            }
+            sourceActionTaken = false
+        })
+
+    if (retainTaskCanvas || returningFromPaste || returningFromDocument) Box(Modifier.fillMaxSize().clipToBounds()) {
+    Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * direction * taskExit.value }
+        .testTag("import-task-handoff")) {
+    if (pasteVisible) {
         ImportReviewPage(
-            onDismissRequest = { showTextEntry = false },
-            title = { Text(stringResource(R.string.import_paste)) },
-            busy = isLoading || closing,
+            onDismissRequest = { returningFromPaste = true; showTextEntry = false; returnToSource() },
+            title = { Text(stringResource(R.string.import_paste), Modifier.testTag("import-paste-title")) },
+            busy = isLoading || !pasteInteractive,
+            backEnabled = (pasteInteractive || returningFromPaste) && !showFormats && preview == null,
+            useWindow = false,
+            onPlaced = { pastePlaced = true },
+            showBusyIndicator = false,
             text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(scanNotice ?: R.string.tc_import_paste_help), style = com.imsx3d.classy.ui.classy.ClassyType.callout)
+                TextButton(onClick = { showFormats = true }, enabled = !isLoading && pasteInteractive) {
+                    Text(stringResource(R.string.import_supported_formats))
+                }
                 TextField(
                     value = inputText,
-                    onValueChange = { inputText = it },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
+                    onValueChange = { if (pasteInteractive && !isLoading) { inputText = it; errorMsg = null; scanNotice = null } },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp).testTag("import-paste-field"),
                     minLines = 6,
                     placeholder = { Text(stringResource(R.string.import_paste_hint)) },
-                    enabled = !isLoading && !closing,
+                    enabled = !isLoading,
+                    readOnly = !pasteInteractive,
                     shape = SleepyTheme.fieldShape,
-                    colors = fieldColors
+                    colors = SleepyTheme.fieldColors()
                 )
+                errorMsg?.let { Text(it, Modifier.testTag("import-paste-error"), color = MaterialTheme.colorScheme.error,
+                    style = com.imsx3d.classy.ui.classy.ClassyType.callout) }
+                }
             },
             confirmButton = {
                 Button(
@@ -359,19 +727,30 @@ fun ImportSheet(
                         scope.launch {
                             isLoading = true
                             try {
-                                buildImportPreview(inputText, state, context) { errorMsg = it }
+                                prepareReview(inputText)
                                     ?.let { preview = it }
                             } finally { isLoading = false }
                         }
                     },
-                    enabled = !isLoading && !closing && inputText.isNotBlank(),
+                    enabled = !isLoading && pasteInteractive && inputText.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                     colors = primaryFilledButtonColors()
-                ) { Text(stringResource(if (isLoading) R.string.import_parsing else R.string.import_preview)) }
-                TextButton(onClick = { showTextEntry = false }, enabled = !isLoading && !closing,
-                    modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
+                ) { Text(stringResource(if (showParsingProgress) R.string.import_parsing else R.string.guide_next)) }
+                if (showTextEntry) { renderPurePeriod(); renderCourseReview() }
             }
         )
+    } else {
+        val showLoading = !returningToSource && !returningFromDocument && !documentDestinationOpened && errorMsg == null
+        ImportReviewPage(
+            onDismissRequest = {}, busy = true, backEnabled = !sourceMounted && preview == null,
+            useWindow = false, showBusyIndicator = false,
+            onPlaced = { if (hasExternalSource && !sourceMounted) onExternalCanvasPlaced() },
+            title = { Text(stringResource(R.string.import_confirm_title), Modifier.testTag("import-document-title")) },
+            text = { if (showLoading) Text(stringResource(R.string.loading), Modifier.testTag("import-document-loading")) },
+            confirmButton = {}
+        )
+    }
+    }
     }
 
     if (showFormats) {
@@ -379,11 +758,10 @@ fun ImportSheet(
             onDismissRequest = { showFormats = false },
             title = { Text(stringResource(R.string.import_supported_formats)) },
             text = {
-            // 支持的导入类型
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .settingsCard(colors.surfaceContainer)
+                    .settingsCard(LocalDefaultUiPalette.current?.surfaces?.card ?: MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 FormatRow(
                     name = stringResource(R.string.format_wakeup_share),
@@ -415,11 +793,6 @@ fun ImportSheet(
                     desc = stringResource(R.string.format_plain_desc),
                     onDetail = { detailFormat = ImportFormat.PLAIN }
                 )
-                // UI-27b（用户 2026-09-27 令）：把"旧 sleepy 格式也能导入"摆进列表 ——
-                // 读取端本来就兼容（`SleepyNativeFormat.MAGIC_REGEX` 是 `(?:sleepy|classy)`），
-                // 但没有入口告诉用户，拿着旧 sleepy 导出的文本会以为不能用。
-                // 与「纯文本」是**同一套格式**（只差首行的 magic 词），所以弹窗正文复用同一份规格
-                // （PLAIN_LEGACY 只换标题），规格里已注明两种首行都识别。
                 FormatRow(
                     name = stringResource(R.string.format_sleepy_plain),
                     desc = stringResource(R.string.format_sleepy_plain_desc),
@@ -427,11 +800,6 @@ fun ImportSheet(
                 )
             }
 
-            },
-            confirmButton = {
-                TextButton(onClick = { showFormats = false }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.back))
-                }
             }
         )
     }
@@ -439,7 +807,7 @@ fun ImportSheet(
     if (showDrafts) {
         ImportDraftSheet(
             drafts = drafts,
-            onDismiss = { showDrafts = false },
+            onDismiss = { showDrafts = false; returnToSource() },
             onRestore = { id ->
                 closeThen { onRestoreDraft(id) }
             },
@@ -447,16 +815,14 @@ fun ImportSheet(
         )
     }
 
-    // 格式详情弹窗 ("支持格式"每行 ⓘ 点开)
     detailFormat?.let { fmt ->
         FormatDetailDialog(format = fmt, onDismiss = { detailFormat = null })
     }
 
-    // 2026-09-18 用户: 报错必须统一弹窗(不再是 Snackbar 一闪即逝) — 文件导入场景
-    // 无 WebView/dump 可导, 单确定按钮。成功/状态类提示仍走 snackbar 不动。
-    if (errorMsg != null) {
+    if (errorMsg != null && !showTextEntry) {
+        fun dismissError() { errorMsg = null; clearExternalImport(); returnToSource() }
         AlertDialog(
-            onDismissRequest = { errorMsg = null },
+            onDismissRequest = { dismissError() },
             title = { Text(stringResource(R.string.jw_error_dialog_title)) },
             text = {
                 Column {
@@ -470,7 +836,7 @@ fun ImportSheet(
                     Spacer(Modifier.height(8.dp))
                     DialogActionButtons(
                         confirmText = stringResource(R.string.jw_err_dismiss),
-                        onConfirm = { errorMsg = null }
+                        onConfirm = { dismissError() }
                     )
                 }
             },
@@ -480,197 +846,17 @@ fun ImportSheet(
     }
 
 
-    // 预览对话框
-    preview?.let { currentPreview ->
-        // v1.0.56 T9: 纯作息导入(只有 P 区块/节次, 零课程) — 不进课程确认框,
-        // 弹独立命名框(预填全局唯一名, 用户可改), 确认只建作息表不建空课表。
-        val isPurePeriod = currentPreview.parseResult.courses.isEmpty() &&
-            currentPreview.parseResult.periodTable != null
-        if (isPurePeriod) {
-            val pt = currentPreview.parseResult.periodTable!!
-            androidx.compose.runtime.LaunchedEffect(currentPreview) {
-                // 预填名 = 源名参与全局唯一名顺延(课程表∪作息表), 后缀 2/3 预览即可见
-                val courseNames = viewModel.getAllTableNamesOnce()
-                val periodNames = viewModel.getAllPeriodTableNamesOnce()
-                purePeriodName = TimeTableUtils.suggestUniqueName(pt.name, courseNames, periodNames)
-            }
-            val candidate = purePeriodName.trim()
-            val nameTaken = candidate.isNotBlank() && TimeTableUtils.isTableNameTaken(
-                candidate,
-                state.tables.map { it.name },
-                allPeriodTables.map { it.name }
-            )
-            AlertDialog(
-                onDismissRequest = { if (!isLoading) { preview = null; clearExternalImport() } },
-                title = { Text(stringResource(R.string.period_table_import_title), color = colors.onSurface) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = stringResource(R.string.period_table_import_body),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant
-                        )
-                        TextField(
-                            value = purePeriodName,
-                            onValueChange = { purePeriodName = it },
-                            label = { Text(stringResource(R.string.period_table_name_label)) },
-                            singleLine = true,
-                            isError = nameTaken,
-                            supportingText = if (nameTaken) {
-                                { Text(stringResource(R.string.period_table_name_taken)) }
-                            } else null,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = SleepyTheme.fieldShape,
-                            colors = SleepyTheme.fieldColors()
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 统一色块按钮行
-                        com.imsx3d.classy.ui.component.DialogActionButtons(
-                            confirmText = stringResource(R.string.period_table_import_confirm),
-                            onConfirm = {
-                                if (isLoading) return@DialogActionButtons
-                                isLoading = true
-                                scope.launch {
-                                    isLoading = true
-                                    try {
-                                        applyPurePeriodImport(
-                                            name = candidate,
-                                            parsed = pt,
-                                            onImported = importCompleted,
-                                            onError = { msg -> errorMsg = msg; pendingMode = null }
-                                        )
-                                    } finally {
-                                        isLoading = false
-                                    }
-                                }
-                            },
-                            dismissText = stringResource(R.string.cancel),
-                            onDismiss = { if (!isLoading) { preview = null; clearExternalImport() } },
-                            confirmEnabled = !isLoading && candidate.isNotBlank() && !nameTaken
-                        )
-                    }
-                },
-                confirmButton = {},
-                dismissButton = {}
-            )
-            return@let
-        }
-        ImportPreviewDialog(
-            preview = currentPreview,
-            busy = isLoading || closing,
-            onDismiss = { if (!isLoading) { preview = null; clearExternalImport() } },
-            onApply = { mode ->
-                if (isLoading) return@ImportPreviewDialog
-                val existingTable = state.currentTable
-                confirmedStartDate = currentPreview.parseResult.startDate.ifBlank {
-                    existingTable?.startDate ?: java.time.LocalDate.now().toString()
-                }
-                confirmedTableName = currentPreview.parseResult.tableName.ifBlank {
-                    existingTable?.name ?: defaultTableName
-                }
-                // v7.10.16k 无损合并(用户 2026-09-03「哪个大用哪个, 最完整优先」):
-                // 不再 ifBlank 单选 — 老表作息与导入作息逐节合并, 节次数取双方最大,
-                // 并拓到导入课程实际到达的最大节。导入源 13 节绝不被老表 10 节压小。
-                confirmedTimeJson = TimeTableUtils.mergeMostComplete(
-                    currentJson = existingTable?.timeJson ?: "",
-                    incomingJson = currentPreview.parseResult.timeJson,
-                    requiredNodeCount = currentPreview.parseResult.nodesPerDay
-                )
-                reviewError = null
-                confirmedBindPeriodTableId = null
-                pendingMode = mode
-            }
-        )
+    if (!showTextEntry && (!sourceMounted || returningFromExternalReview)) renderCourseReview()
+    }
     }
 
-    if (preview != null && pendingMode != null) {
-        // 追加模式: 追加到已存在的课表, 命名由目标课表自带, 不需要再问用户
-        // 直接走 applyImportPreview, 跳过 ImportConfirmDialog
-        val pending = pendingMode!!
-        if (pending == ImportApplyMode.AppendNonConflict || pending == ImportApplyMode.AppendAll) {
-            LaunchedEffect(Unit) {
-                scope.launch {
-                    isLoading = true
-                    try {
-                        applyImportPreview(
-                            preview = preview!!,
-                            mode = pending,
-                            confirmedStartDateRaw = preview!!.parseResult.startDate.ifBlank {
-                                state.currentTable?.startDate ?: java.time.LocalDate.now().toString()
-                            },
-                            confirmedTableName = state.currentTable?.name ?: "",
-                            // v7.10.16k: 与确认框路径同一无损合并 — 老表∪导入, 节次取最大
-                            confirmedTimeJson = TimeTableUtils.mergeMostComplete(
-                                currentJson = state.currentTable?.timeJson ?: "",
-                                incomingJson = preview!!.parseResult.timeJson,
-                                requiredNodeCount = preview!!.parseResult.nodesPerDay
-                            ),
-                            context = context,
-                            onImported = importCompleted,
-                            onError = { msg -> errorMsg = msg; pendingMode = null }
-                        )
-                    } finally {
-                        isLoading = false
-                    }
-                }
-            }
-        } else {
-            ImportConfirmDialog(
-                busy = isLoading,
-                submitError = reviewError,
-                startDate = confirmedStartDate,
-                tableName = confirmedTableName,
-                timeJson = confirmedTimeJson,
-                // 仅"创建新课表"或"追加为新课表"需要命名; 覆盖课表用户已在用同一个, 不强制重命名
-                showTableName = pending == ImportApplyMode.ImportAsNew || pending == ImportApplyMode.AppendAsNew,
-                onTableNameChange = { confirmedTableName = it },
-                onStartDateChange = { confirmedStartDate = it },
-                onTimeJsonChange = { confirmedTimeJson = it },
-                onDismiss = { if (!isLoading) pendingMode = null },
-                // v1.0.56 T6: 第三 Tab「作息表」
-                periodTableOptions = allPeriodTables.map {
-                    com.imsx3d.classy.ui.component.PeriodTableOption(it.id, it.name, it.nodesPerDay)
-                },
-                selectedPeriodTableId = confirmedBindPeriodTableId,
-                onSelectPeriodTable = { confirmedBindPeriodTableId = it },
-                periodTableTimeJsonById = allPeriodTables.associate { it.id to it.timeJson },
-                onConfirm = {
-                    if (isLoading) return@ImportConfirmDialog
-                    val mode = pendingMode ?: return@ImportConfirmDialog
-                    val currentPreview = preview ?: return@ImportConfirmDialog
-                    reviewError = null
-                    isLoading = true
-                    scope.launch {
-                        isLoading = true
-                        try {
-                            // 「确认导入」= 唯一写库点, 点下即落库。
-                            // 之后不再跳编辑课表页 — 那个页面有「保存」按钮, 会造成
-                            // "没点保存数据也在"的假保存闸误导(用户以为还有反悔机会, 实际已提交)。
-                            applyImportPreview(
-                                preview = currentPreview,
-                                mode = mode,
-                                confirmedStartDateRaw = confirmedStartDate,
-                                confirmedTableName = confirmedTableName,
-                                confirmedTimeJson = confirmedTimeJson,
-                                context = context,
-                                onImported = importCompleted,
-                                onError = { msg -> reviewError = msg },
-                                bindPeriodTableId = confirmedBindPeriodTableId
-                            )
-                        } finally {
-                            isLoading = false
-                        }
-                    }
-                }
-            )
-        }
-    }
 }
 
 @Composable
 private fun ImportMethodRow(
     icon: ImageVector,
     label: String,
+    supporting: String? = null,
     trailing: ImageVector? = null,
     onClick: () -> Unit
 ) {
@@ -697,14 +883,11 @@ private fun ImportMethodRow(
                 modifier = Modifier.size(20.dp)
             )
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onSurface,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 14.dp)
-        )
+        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = com.imsx3d.classy.ui.classy.ClassyType.body, color = colors.onSurface)
+            supporting?.let { Text(it, style = com.imsx3d.classy.ui.classy.ClassyType.callout,
+                color = colors.onSurfaceVariant) }
+        }
         if (trailing != null) {
             Icon(
                 imageVector = trailing,
@@ -728,27 +911,12 @@ private fun FormatRow(name: String, desc: String, onDetail: () -> Unit) {
     )
 }
 
-/**
- * 导入格式标识 — 对应"支持格式"列表的每一行, 详情弹窗按它取 strings。
- * `PLAIN_LEGACY`（UI-27b）与 `PLAIN` 是**同一套格式**，只是首行 magic 是旧的 `#sleepy-v1`；
- * 单独一个枚举值只为了弹窗标题跟着用户点的那一行走，正文（when/spec/example）复用同一份。
- */
 private enum class ImportFormat {
     WAKEUP_SHARE, WAKEUP_JSON, ICS, CSV, HTML, PLAIN, PLAIN_LEGACY
 }
 
-/**
- * 格式详情弹窗 — "支持格式"每行 ⓘ 点开。
- *
- * 文案全部来自 strings.xml (与 ScheduleParser 实际行为一一对应, 改解析器必须同步改文案):
- *  - 什么时候用: format_*_when
- *  - 识别要求:   format_*_spec (string-array, 逐条)
- *  - 示例:       format_*_example (monospace 块)
- * 纯文本格式额外带 "AI 截图转换" 区: 可复制 Prompt, 让豆包等识图生成纯文本。
- */
 @Composable
 private fun FormatDetailDialog(format: ImportFormat, onDismiss: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val aiPromptText = stringResource(R.string.ai_prompt_text)
 
@@ -788,10 +956,10 @@ private fun FormatDetailDialog(format: ImportFormat, onDismiss: () -> Unit) {
 
     com.imsx3d.classy.ui.component.ImportReviewPage(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(titleRes), style = MaterialTheme.typography.titleLarge) },
+        title = { Text(stringResource(titleRes)) },
         text = {
-            // UI-31d：外层 Column 包住「可滚动正文 + 色块按钮行」——
-            // M3 弹窗的 text 槽是 Box，直接放两个兄弟会叠在一起。
+            val colors = MaterialTheme.colorScheme
+            val sampleSurface = LocalDefaultUiPalette.current?.surfaces?.card ?: colors.surfaceContainer
             Column {
             Column(
                 modifier = Modifier
@@ -830,8 +998,6 @@ private fun FormatDetailDialog(format: ImportFormat, onDismiss: () -> Unit) {
                     color = colors.onSurface
                 )
                 Text(
-                    // strings.xml 里 \n/\t 是字面两字符(formatted="false"), 渲染前手动还原 —
-                    // 与下方 ai_prompt_text 同一约定; 否则示例挤成一行, 用户没法照着写
                     text = stringResource(exampleRes)
                         .replace("\\n", "\n")
                         .replace("\\t", "\t"),
@@ -840,10 +1006,9 @@ private fun FormatDetailDialog(format: ImportFormat, onDismiss: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(SleepyTheme.shapes.medium)
-                        .background(colors.surfaceContainer)
+                        .background(sampleSurface)
                         .padding(12.dp)
                 )
-                // 纯文本独有: AI 截图转换 Prompt (可复制)
                 if (format == ImportFormat.PLAIN) {
                     Column(
                         modifier = Modifier
@@ -870,10 +1035,9 @@ private fun FormatDetailDialog(format: ImportFormat, onDismiss: () -> Unit) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(SleepyTheme.shapes.medium)
-                                .background(colors.surfaceContainer)
+                                .background(sampleSurface)
                                 .padding(10.dp)
                         )
-                        // 全 app 纯色块禁描线 — 用 surface 色块按钮, 非 OutlinedButton
                         Button(
                             onClick = {
                                 val cm = context.getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
@@ -892,7 +1056,6 @@ private fun FormatDetailDialog(format: ImportFormat, onDismiss: () -> Unit) {
                             modifier = Modifier.fillMaxWidth().height(SleepyTheme.Buttons.regularHeight),
                             shape = SleepyTheme.Buttons.shape,
                             colors = ButtonDefaults.buttonColors(
-                                // 纯文字伪按钮不可接受：用 primaryContainer 色块和背景拉开层级，仍不加描边
                                 containerColor = colors.primaryContainer,
                                 contentColor = colors.onPrimaryContainer
                             )
@@ -917,17 +1080,8 @@ private fun FormatDetailDialog(format: ImportFormat, onDismiss: () -> Unit) {
     )
 }
 
-// --- shared types / dialogs (copied from ImportScreen to keep sheet self-contained) ---
 
-private enum class ImportApplyMode {
-    ReplaceCurrent,
-    ImportAsNew,
-    AppendNonConflict,
-    /** 当前课表 + 导入数据合并, 创建新课表保存, 用户命名 */
-    AppendAsNew,
-    /** 连冲突课一起追加进当前课表(红标: 会形成同格多层) */
-    AppendAll
-}
+private enum class ImportApplyMode { ImportAsNew }
 
 private data class CourseConflict(
     val incoming: CourseEntity,
@@ -940,7 +1094,6 @@ private data class ImportPreview(
     val parseResult: ScheduleParser.ParseResult,
     val existingCourses: List<CourseEntity>,
     val conflicts: List<CourseConflict>,
-    // issue#22: 同 groupId 多地点提示 — 不阻塞导入,只让用户心里有数
     val multiLocationWarnings: List<String> = emptyList()
 ) {
     val incomingCount: Int get() = parseResult.courses.size
@@ -949,299 +1102,31 @@ private data class ImportPreview(
 }
 
 @Composable
-private fun ImportPreviewDialog(
-    preview: ImportPreview,
-    busy: Boolean,
-    onDismiss: () -> Unit,
-    onApply: (ImportApplyMode) -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    ImportReviewPage(
-        onDismissRequest = onDismiss,
-        busy = busy,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.import_preview_title), style = MaterialTheme.typography.titleLarge)
-                if (preview.targetTableId == 0L) {
-                    Text(
-                        text = stringResource(R.string.import_new_table_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.primary
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.import_target_table, preview.targetTableName),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant
-                    )
-                }
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PreviewMetricCard(
-                        label = stringResource(R.string.import_courses),
-                        value = preview.incomingCount.toString(),
-                        bg = colors.primaryContainer,
-                        fg = colors.onPrimaryContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (preview.targetTableId != 0L) {
-                        PreviewMetricCard(
-                            label = stringResource(R.string.import_conflicts),
-                            value = preview.conflictCount.toString(),
-                            bg = if (preview.conflictCount > 0) colors.errorContainer else colors.secondaryContainer,
-                            fg = if (preview.conflictCount > 0) colors.onErrorContainer else colors.onSecondaryContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                        PreviewMetricCard(
-                            label = stringResource(R.string.import_appendable),
-                            value = preview.cleanCount.toString(),
-                            bg = colors.tertiaryContainer,
-                            fg = colors.onTertiaryContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .settingsCard(colors.surfaceContainer)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PreviewInfoRow(stringResource(R.string.import_table_name), preview.parseResult.tableName)
-                    PreviewInfoRow(stringResource(R.string.import_start_date), preview.parseResult.startDate)
-                    if (preview.targetTableId != 0L) {
-                        PreviewInfoRow(
-                            stringResource(R.string.import_suggestion),
-                            when {
-                                preview.conflictCount == 0 -> stringResource(R.string.import_no_conflict)
-                                else -> stringResource(R.string.import_conflict_count, preview.conflictCount)
-                            }
-                        )
-                    }
-                }
-                if (preview.multiLocationWarnings.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(SleepyTheme.shapes.large)
-                            .background(colors.secondaryContainer)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.import_multi_location_warning),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.onSecondaryContainer
-                        )
-                        preview.multiLocationWarnings.take(5).forEach { warning ->
-                            Text(
-                                text = "• $warning",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSecondaryContainer
-                            )
-                        }
-                        if (preview.multiLocationWarnings.size > 5) {
-                            Text(
-                                text = stringResource(
-                                    R.string.more_unexpanded,
-                                    preview.multiLocationWarnings.size - 5
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSecondaryContainer
-                            )
-                        }
-                    }
-                }
-                if (preview.conflicts.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .settingsCard(colors.surfaceContainer)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.import_conflicts),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.onSurface
-                        )
-                        preview.conflicts.take(3).forEach { conflict ->
-                            Text(
-                                text = "• ${conflict.incoming.courseName} ↔ ${conflict.existing.courseName}（${DateUtils.localizedDay(conflict.incoming.day, LocalContext.current)} ${conflict.incoming.shortNodeString(LocalContext.current)}）",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant
-                            )
-                        }
-                        if (preview.conflicts.size > 3) {
-                            Text(
-                                text = stringResource(R.string.import_conflict_more, preview.conflicts.size - 3),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                // 防呆: 输入里有行没解析成功 → 明确告诉用户哪些行被跳过, 不静默丢
-                val dropped = preview.parseResult.droppedLines
-                if (dropped.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(SleepyTheme.shapes.large)
-                            .background(colors.errorContainer)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.import_dropped_title, dropped.size),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.onErrorContainer
-                        )
-                        Text(
-                            text = stringResource(R.string.import_dropped_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onErrorContainer
-                        )
-                        dropped.take(3).forEach { line ->
-                            Text(
-                                text = "• $line",
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                color = colors.onErrorContainer
-                            )
-                        }
-                        if (dropped.size > 3) {
-                            Text(
-                                text = stringResource(R.string.import_conflict_more, dropped.size - 3),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onErrorContainer
-                            )
-                        }
-                    }
-                }
-                // sleepy-v1 (§7.3): 表级提示(非行级) — T行钳制/节点抬升/chk不符/n=不符/二次表头
-                val warnings = preview.parseResult.warnings
-                if (warnings.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(SleepyTheme.shapes.large)
-                            .background(colors.secondaryContainer)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.import_warnings_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.onSecondaryContainer
-                        )
-                        warnings.take(4).forEach { line ->
-                            Text(
-                                text = "• $line",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSecondaryContainer
-                            )
-                        }
-                        if (warnings.size > 4) {
-                            Text(
-                                text = stringResource(R.string.import_conflict_more, warnings.size - 4),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSecondaryContainer
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Column(Modifier.fillMaxWidth().settingsCard(colors.surfaceContainer)) {
-                val choices = if (preview.targetTableId == 0L) {
-                    listOf(ImportApplyMode.ImportAsNew to R.string.import_as_new)
-                } else listOf(
-                    ImportApplyMode.ImportAsNew to R.string.import_as_new,
-                    ImportApplyMode.AppendNonConflict to R.string.import_append_only,
-                    ImportApplyMode.AppendAsNew to R.string.import_append_as_new,
-                    ImportApplyMode.AppendAll to R.string.import_append_conflict,
-                    ImportApplyMode.ReplaceCurrent to R.string.import_overwrite
-                )
-                choices.forEach { (mode, label) ->
-                    com.imsx3d.classy.ui.component.SettingsGroupRow(
-                        title = stringResource(label),
-                        titleColor = if (mode == ImportApplyMode.ReplaceCurrent || mode == ImportApplyMode.AppendAll)
-                            colors.error else colors.onSurface,
-                        onClick = if (busy) null else ({ onApply(mode) }),
-                        trailing = if (mode == ImportApplyMode.AppendAll || mode == ImportApplyMode.AppendNonConflict) null
-                            else { { Icon(Icons.Outlined.ChevronRight, contentDescription = null) } }
-                    )
-                }
-            }
-
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
-}
-
-@Composable
-private fun PreviewMetricCard(
-    label: String,
-    value: String,
-    bg: Color,
-    fg: Color,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .clip(SleepyTheme.shapes.large)
-            .background(bg)
-            .padding(vertical = 12.dp, horizontal = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = SleepyTheme.Alpha.highContent))
-        Text(text = value, style = MaterialTheme.typography.titleLarge, color = fg)
-    }
-}
-
-@Composable
-private fun PreviewInfoRow(label: String, value: String) {
-    val colors = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-        Text(text = value, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
-    }
-}
-
-@Composable
 private fun ImportConfirmDialog(
     busy: Boolean,
+    summary: ScheduleParser.ParseResult,
+    firstImport: Boolean,
+    revealSourceOnWindowExit: Boolean,
+    onWindowExitPrepared: (() -> Unit)?,
     submitError: String?,
     startDate: String,
     tableName: String,
     timeJson: String,
+    usesDefaultRoutine: Boolean = false,
+    usesCurrentRoutine: Boolean = false,
     showTableName: Boolean,
     onTableNameChange: (String) -> Unit,
     onStartDateChange: (String) -> Unit,
     onTimeJsonChange: (String) -> Unit,
+    onDiscardDraft: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
-    // v1.0.56 T6: 第三 Tab「作息表」— 绑定现有作息表直接用; null=未绑定(用解析出的节次)
     periodTableOptions: List<com.imsx3d.classy.ui.component.PeriodTableOption> = emptyList(),
     selectedPeriodTableId: Long? = null,
     onSelectPeriodTable: (Long?) -> Unit = {},
-    // id -> timeJson, 绑表时确认校验/落库以表 timeJson 为真源 (用户反馈 2026-09-20 误报修复)
     periodTableTimeJsonById: Map<Long, String> = emptyMap()
 ) {
-    val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val fieldColors = SleepyTheme.fieldColors()
     val startDateRequiredMessage = stringResource(R.string.import_start_date_required)
     val startDateFormatMessage = stringResource(R.string.start_date_format)
     val slotTimeRequiredFormat = stringResource(R.string.slot_time_required)
@@ -1249,11 +1134,6 @@ private fun ImportConfirmDialog(
     var rows by remember(timeJson) {
         mutableStateOf(TimeTableUtils.parseTimeSlotRows(timeJson))
     }
-    // issue#28 P2: 自动模式状态必须真实持有并回传 — 旧代码没传 smartConfig/
-    // onSmartConfigChange, 落到默认 no-op, "添加课间"点了没有任何反应。
-    // issue#23 T5: 初值 = 共享推断从导入解析出的行播种(45 分钟主时长 + 混合时长组
-    // 一并识别, 与 EditTableScreen/PeriodTableEditScreen 同规); 行不可推断
-    // (缺时间/畸形/断号) → 最简默认兜底, TimeSlotEditor 保持手动模式 + 既有校验。
     var smartConfig by remember {
         mutableStateOf(
             resolveAutoPeriodConfig(rows.toList(), null)
@@ -1269,7 +1149,7 @@ private fun ImportConfirmDialog(
     }
     var showDiscard by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val back: () -> Unit = {
-        if (!busy) {
+        if (!busy && onWindowExitPrepared == null) {
             if (baseline != listOf(tableName, startDate, timeJson, selectedPeriodTableId.toString())) showDiscard = true
             else onDismiss()
         }
@@ -1277,36 +1157,41 @@ private fun ImportConfirmDialog(
     com.imsx3d.classy.ui.component.ImportReviewPage(
         onDismissRequest = back,
         busy = busy,
-        title = { Text(stringResource(R.string.import_confirm_title), color = colors.onSurface) },
+        revealSourceOnWindowExit = revealSourceOnWindowExit,
+        onWindowExitPrepared = onWindowExitPrepared,
+        title = { Text(stringResource(if (firstImport) R.string.import_confirm else R.string.import_confirm_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = stringResource(R.string.import_confirm_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant
-                )
-                if (showTableName) {
-                    TextField(
-                        value = tableName,
-                        enabled = !busy,
-                        onValueChange = onTableNameChange,
-                        label = { Text(stringResource(R.string.import_table_name)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = SleepyTheme.fieldShape,
-                        colors = fieldColors
-                    )
+                com.imsx3d.classy.ui.component.SettingsGroupCard {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val courseCount = summary.courses.distinctBy { it.courseName }.size
+                        Text(pluralStringResource(R.plurals.import_course_count, courseCount, courseCount),
+                            style = com.imsx3d.classy.ui.classy.ClassyType.emphasizedValue)
+                        Text(summary.courses.map { it.courseName }.distinct().joinToString("、"),
+                            style = com.imsx3d.classy.ui.classy.ClassyType.callout,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        if (summary.droppedLines.isNotEmpty()) {
+                            var showDropped by rememberSaveable { mutableStateOf(false) }
+                            TextButton(onClick = { showDropped = !showDropped },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
+                                Text(stringResource(R.string.import_dropped_title, summary.droppedLines.size))
+                            }
+                            if (showDropped) Text(summary.droppedLines.joinToString("\n"), style = com.imsx3d.classy.ui.classy.ClassyType.callout)
+                        }
+                        summary.warnings.forEach { Text(it, style = com.imsx3d.classy.ui.classy.ClassyType.callout) }
+                    }
                 }
-                DatePickerField(
-                    value = startDate,
-                    enabled = !busy,
-                    onValueChange = { errorMsg = null; onStartDateChange(it) },
-                    label = stringResource(R.string.import_week_start),
-                    modifier = Modifier.fillMaxWidth(),
-                    // 只在日期错误时标红; 节次错误标到节次区(2026-09-20 反馈: 节次错也标日期框误导)
-                    isError = errorMsg != null && (startDate.isBlank() ||
-                        !Regex("""^\d{4}-\d{2}-\d{2}$""").matches(startDate))
-                )
+                com.imsx3d.classy.ui.component.SettingsGroupCard {
+                if (showTableName) com.imsx3d.classy.ui.component.ClassyFormInput(
+                    stringResource(R.string.import_table_name), tableName, onTableNameChange, enabled = !busy,
+                    error = if (tableName.isBlank()) stringResource(R.string.tc_table_name_required) else null)
+                val date = runCatching { java.time.LocalDate.parse(startDate) }.getOrNull()
+                val week = date?.let { com.imsx3d.classy.util.DateUtils.currentWeek(it.toString()) }
+                com.imsx3d.classy.ui.component.ClassyDateFormRow(
+                    label = stringResource(R.string.import_week_start), value = startDate,
+                    enabled = !busy, onValueChange = { errorMsg = null; onStartDateChange(it) },
+                    supporting = if (week != null) stringResource(R.string.tc_import_current_week, week) else startDateFormatMessage,
+                    error = if (date == null) startDateFormatMessage else null)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1315,6 +1200,8 @@ private fun ImportConfirmDialog(
                 ) {
                     com.imsx3d.classy.ui.component.ImportRoutineField(
                         rows = rows,
+                        usesDefaultRoutine = usesDefaultRoutine,
+                        usesCurrentRoutine = usesCurrentRoutine,
                         enabled = !busy,
                         onRowsChange = { newRows ->
                             errorMsg = null
@@ -1323,19 +1210,20 @@ private fun ImportConfirmDialog(
                         },
                         smartConfig = smartConfig,
                         onSmartConfigChange = { smartConfig = it },
-                        // v1.0.56 T6: 第三 Tab「作息表」
                         periodTableOptions = periodTableOptions,
                         selectedPeriodTableId = selectedPeriodTableId,
                         onSelectPeriodTable = { errorMsg = null; onSelectPeriodTable(it) }
                     )
                 }
+                }
             }
         },
         confirmButton = {
             com.imsx3d.classy.ui.component.DialogActionButtons(
-                    confirmEnabled = !busy,
+                    confirmEnabled = !busy && (!showTableName || tableName.isNotBlank()) &&
+                        runCatching { java.time.LocalDate.parse(startDate) }.isSuccess,
                     dismissEnabled = !busy,
-                    confirmText = stringResource(R.string.import_confirm),
+                    confirmText = stringResource(if (submitError != null) R.string.tc_import_retry else if (firstImport) R.string.tc_import_submit else R.string.import_confirm),
                     onConfirm = {
                         if (busy) return@DialogActionButtons
                         if (startDate.isBlank()) {
@@ -1347,8 +1235,6 @@ private fun ImportConfirmDialog(
                             errorMsg = startDateFormatMessage
                             return@DialogActionButtons
                         }
-                        // v1.0.56 T6 修正: 绑了作息表(id>0)时以表的 timeJson 为真源;
-                        // 旧代码无条件校验手动 rows, 解析源没回节次时间 → 误报「第 X 节时间不能为空」(用户反馈 2026-09-20)
                         val effectiveRows = TimeTableUtils.effectiveRowsForConfirm(
                             manualRows = rows,
                             bindId = selectedPeriodTableId,
@@ -1372,36 +1258,37 @@ private fun ImportConfirmDialog(
                         onTimeJsonChange(TimeTableUtils.buildTimeJsonFromRows(effectiveRows))
                         onConfirm()
                     },
-                    dismissText = stringResource(R.string.back),
+                    dismissText = null,
                     onDismiss = back
                 )
+    if (showDiscard) com.imsx3d.classy.ui.component.DiscardChangesDialog(
+        onKeepEditing = { showDiscard = false },
+        onDiscard = { showDiscard = false; onDiscardDraft(); onDismiss() }
+    )
 },
 error = errorMsg ?: submitError
     )
-    if (showDiscard) com.imsx3d.classy.ui.component.DiscardChangesDialog(
-        onKeepEditing = { showDiscard = false },
-        onDiscard = { showDiscard = false; onDismiss() }
-    )
+
 }
 
 private suspend fun buildImportPreview(
     text: String,
     state: com.imsx3d.classy.ui.screen.schedule.ScheduleState,
     context: android.content.Context,
+    fromQr: Boolean = false,
     onError: (String) -> Unit
 ): ImportPreview? {
     if (text.isBlank()) {
         onError(context.getString(R.string.import_content_empty))
         return null
     }
-    // selectedTableId 缺失时也能导入 — 没有 tableId 就用 0L，apply 时按 ImportAsNew 自动建表。
     val tableId = state.selectedTableId ?: 0L
     if (text.toByteArray(Charsets.UTF_8).size > com.imsx3d.classy.util.BoundedImportReader.MAX_BYTES) {
         onError("导入内容过大，请选择不超过 2 MB 的课表文件")
         return null
     }
     val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-        ScheduleParser.parse(text, tableId)
+        if (fromQr) parseScheduleQr(text, tableId) else ScheduleParser.parse(text, tableId)
     }
     return result.fold(
         onSuccess = { parseResult ->
@@ -1412,8 +1299,6 @@ private suspend fun buildImportPreview(
                 existingCourses.firstOrNull { existing -> coursesConflict(incoming, existing) }
                     ?.let { CourseConflict(incoming = incoming, existing = it) }
             }
-            // issue#22: 同 groupId 多地点提示文案 — 按 (groupId) 聚合,
-            // 有 ≥2 个非空不同地点时给一句提示,导入后会作为独立节次展示
             val multiLocWarnings = mutableListOf<String>()
             parseResult.courses.groupBy { it.groupId }.forEach { (gid, cs) ->
                 if (gid.isBlank()) return@forEach
@@ -1435,17 +1320,19 @@ private suspend fun buildImportPreview(
                 multiLocationWarnings = multiLocWarnings
             )
         },
-        onFailure = { e ->
-            onError(context.getString(R.string.import_failed, e.message))
+        onFailure = { failure ->
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+            val message = when ((failure as? ScheduleParser.UnsupportedFormatException)?.format) {
+                ScheduleParser.UnsupportedFormat.NewerClassyVersion -> R.string.import_parse_newer_classy
+                ScheduleParser.UnsupportedFormat.ExcelFrameset -> R.string.import_parse_excel_frameset
+                null -> R.string.import_parse_failed
+            }
+            onError(context.getString(message))
             null
         }
     )
 }
 
-/**
- * v1.0.56 T9: 纯作息导入 — 只建一张作息表, 不建空课表。
- * 名字已由确认框查重; 落库前再走 suggestUniqueName 兜底(同屏并发导入等边缘)。
- */
 private suspend fun applyPurePeriodImport(
     name: String,
     parsed: ScheduleParser.ParsedPeriodTable,
@@ -1466,68 +1353,35 @@ private suspend fun applyPurePeriodImport(
             )
         )
         }
-        onImported()
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
         onError(e.message ?: "import failed")
-
+        return
     }
+    onImported()
 }
 
 private suspend fun applyImportPreview(
+    repo: com.imsx3d.classy.data.repository.ScheduleRepository,
     preview: ImportPreview,
-    mode: ImportApplyMode,
     confirmedStartDateRaw: String,
     confirmedTableName: String,
     confirmedTimeJson: String,
     context: android.content.Context,
     onImported: () -> Unit,
     onError: (String) -> Unit,
-    // v1.0.56 T6: 第三 Tab「作息表」绑定 — 非 null 且 ImportAsNew 时, 新建课表直接绑该表
     bindPeriodTableId: Long? = null
 ) {
-    val repo = SleepyApp.get().repository
-    var imported = false
-    val warnings = mutableListOf<String>()
-    val reportWarning: (String) -> Unit = { warnings.add(it) }
+    val warnings=mutableListOf<String>()
+    val reportWarning: (String) -> Unit={warnings.add(it)}
     try {
-        repo.atomicEdit {
-    // 应用约定 startDate=周一；用户在确认框可能手填非周一日期，落库前归一（issue #5）
-    val confirmedStartDate = DateUtils.normalizeStartDate(confirmedStartDateRaw)
-    when (mode) {
-        ImportApplyMode.ReplaceCurrent -> {
-            val existing = repo.getTable(preview.targetTableId)
-            if (existing != null) {
-                repo.updateTable(
-                    existing.copy(
-                        name = confirmedTableName.trim().ifBlank { preview.parseResult.tableName },
-                        startDate = confirmedStartDate,
-                        timeJson = confirmedTimeJson,
-                        nodesPerDay = if (preview.parseResult.nodesPerDay > 0) preview.parseResult.nodesPerDay else existing.nodesPerDay
-                    )
-                )
-            }
-            // sleepy-v1 (§3.4 契约一): 解析端权威 groupId → 绕过 assignGroupIds 再分配
-            if (preview.parseResult.groupIdsAuthoritative) {
-                repo.replaceCoursesKeepingGroups(preview.targetTableId, preview.parseResult.courses)
-            } else {
-                repo.replaceCourses(preview.targetTableId, preview.parseResult.courses)
-            }
-            // v7.10.12: 整表替换不过闸门(换的是整张表, 拦截太武断), 但超层时提示
-            val badDays = com.imsx3d.classy.util.ConflictLayoutEngine
-                .daysExceedingTwoLanes(preview.parseResult.courses)
-            if (badDays.isNotEmpty()) {
-                reportWarning(context.getString(R.string.import_three_layers_kept, dayNames(badDays, context)))
-            }
-            imported = true
-        }
-        ImportApplyMode.ImportAsNew -> {
+        val before=com.imsx3d.classy.data.undo.UndoManager.peek()
+        LastImportCoordinator.commit(context,repo,null,LastImport(preview.parseResult.courses,
+            preview.parseResult.timeJson,preview.parseResult.nodesPerDay,preview.parseResult.groupIdsAuthoritative)) {
+            val confirmedStartDate=DateUtils.normalizeStartDate(confirmedStartDateRaw)
+
             val base = repo.getTable(preview.targetTableId)
-            // issue#40 §6: 新格式带 P 区块 → 建 period_tables 并绑定(恢复共享关系);
-            // 旧格式 periodTable=null → 不建(课表用自己兼容列, 不误共享)。
-            // v1.0.56 T6: 用户在第三 Tab 显式选了作息表 → 绑定用户所选(优先于自动建表绑定);
-            // v1.0.56 T10: 自动建表走全局唯一名顺延(撞名加后缀, 禁与既有课表/作息表同名)
             val importedPeriodTableId = bindPeriodTableId ?: preview.parseResult.periodTable?.let { pt ->
                 val courseNames = repo.getAllTables().map { it.name }
                 val periodNames = repo.getAllPeriodTables().map { it.name }
@@ -1539,7 +1393,7 @@ private suspend fun applyImportPreview(
                     )
                 )
             }
-            val newTableId = repo.insertTable(
+            val newTableId = repo.importAsNewTable(
                 TimeTableEntity(
                     name = uniqueImportedTableName(confirmedTableName, repo.getAllTables().map { it.name }, context),
                     startDate = confirmedStartDate,
@@ -1548,195 +1402,23 @@ private suspend fun applyImportPreview(
                     color = base?.color ?: "#FF6750A4",
                     isDefault = false,
                     periodTableId = importedPeriodTableId
-                )
+                ),
+                preview.parseResult.courses,
+                keepGroups = preview.parseResult.groupIdsAuthoritative
             )
-            // sleepy-v1: groupId 权威时保留分区(ImportAsNew 全量落新课表, 等价 replace 语义)
-            if (preview.parseResult.groupIdsAuthoritative) {
-                repo.insertCoursesKeepingGroups(preview.parseResult.courses.map { it.copy(id = 0, tableId = newTableId) })
-            } else {
-                repo.insertCourses(preview.parseResult.courses.map { it.copy(id = 0, tableId = newTableId) })
-            }
-            repo.setDefault(newTableId)
-            // v7.10.12: 整表新建不过闸门, 超层时提示(同 ReplaceCurrent 策略)
             val badDaysNew = com.imsx3d.classy.util.ConflictLayoutEngine
                 .daysExceedingTwoLanes(preview.parseResult.courses)
             if (badDaysNew.isNotEmpty()) {
                 reportWarning(context.getString(R.string.import_three_layers_kept, dayNames(badDaysNew, context)))
             }
-            imported = true
+            newTableId
         }
-        ImportApplyMode.AppendNonConflict -> {
-            val cleanCourses = preview.parseResult.courses.filterNot { incoming ->
-                preview.existingCourses.any { existing -> coursesConflict(incoming, existing) }
-            }
-            if (cleanCourses.isEmpty()) {
-                reportWarning(context.getString(R.string.import_all_conflict))
-                return@atomicEdit
-            }
-            // v7.10.16x 三层闸门改相对判定(用户 2026-09-10 报"预览 8 门全不冲突,
-            // 仅追加不冲突却 toast 全部冲突"): 旧 dropThreeLayerCourses 用
-            // daysExceedingTwoLanes **绝对**判定 — 目标表本来就有超层天(此前追加过
-            // 冲突课表)时, 那天上的无辜候选全剔, 误报全冲突。与 AppendAsNew
-            // (v7.10.16j)同规: 只剔**让某天新超 2 层**的候选(因它而恶化才拦),
-            // 原表已有超层不再连坐。
-            val survivors = cleanCourses.filter { cand ->
-                com.imsx3d.classy.util.ConflictLayoutEngine.daysExceedingTwoLanes(preview.existingCourses + cand) ==
-                    com.imsx3d.classy.util.ConflictLayoutEngine.daysExceedingTwoLanes(preview.existingCourses)
-            }
-            if (survivors.isEmpty()) {
-                reportWarning(context.getString(R.string.import_all_conflict))
-                return@atomicEdit
-            }
-            if (survivors.size < cleanCourses.size) {
-                val droppedDays = conflictDaysBetween(cleanCourses, survivors)
-                reportWarning(context.getString(R.string.import_three_layers_dropped, dayNames(droppedDays, context)))
-            }
-            if (preview.parseResult.groupIdsAuthoritative) {
-                repo.insertCoursesKeepingGroups(survivors.map { it.copy(id = 0, tableId = preview.targetTableId) })
-            } else {
-                repo.insertCourses(survivors.map { it.copy(id = 0, tableId = preview.targetTableId) })
-            }
-            // v7.10.16k 无损延伸: 老表作息∪导入作息, 并拓到导入课程实际到达的最大节。
-            // 旧代码 timeJson 空白(粘贴文本常态)就整段跳过 → 课程入库了课表却不延伸 = 静默丢。
-            val existingTable = repo.getTable(preview.targetTableId)
-            if (existingTable != null) {
-                val extended = TimeTableUtils.mergeMostComplete(
-                    currentJson = existingTable.timeJson,
-                    incomingJson = preview.parseResult.timeJson,
-                    requiredNodeCount = preview.parseResult.nodesPerDay
-                )
-                if (extended != existingTable.timeJson) {
-                    val newMaxNode = TimeTableUtils.parseTimeSlotRows(extended).maxOfOrNull { it.node } ?: existingTable.nodesPerDay
-                    repo.updateTable(existingTable.copy(timeJson = extended, nodesPerDay = newMaxNode))
-                }
-            }
-            imported = true
-        }
-        ImportApplyMode.AppendAsNew -> {
-            // 当前课表 + 导入数据合并 → 新课表(用户命名)
-            val base = repo.getTable(preview.targetTableId)
-            val incoming = preview.parseResult
-            // v7.10.16k: 时间表 = 用户确认框里的 confirmedTimeJson 优先(它本身就是
-            // mergeMostComplete 的无损合并初值, 用户又可手拓); 万一为空白再兜底无损合并。
-            // mergedRows 恒非空(mergeMostComplete 至少 1 行), nodesPerDay 恒取行数。
-            val mergedTimeJson = confirmedTimeJson.ifBlank {
-                TimeTableUtils.mergeMostComplete(
-                    currentJson = base?.timeJson ?: "",
-                    incomingJson = incoming.timeJson,
-                    requiredNodeCount = incoming.nodesPerDay
-                )
-            }
-            val mergedRows = TimeTableUtils.parseTimeSlotRows(mergedTimeJson)
-            val newTableId = repo.insertTable(
-                TimeTableEntity(
-                    name = uniqueImportedTableName(confirmedTableName, repo.getAllTables().map { it.name }, context),
-                    startDate = confirmedStartDate,
-                    maxWeek = if (incoming.maxWeek > 0) incoming.maxWeek else base?.maxWeek ?: 20,
-                    nodesPerDay = if (mergedRows.isNotEmpty()) mergedRows.size else base?.nodesPerDay ?: 12,
-                    timeJson = mergedTimeJson,
-                    color = base?.color ?: "#FF6750A4",
-                    isDefault = false
-                )
-            )
-            // 当前课表原课 + 导入课程合并导入新课表
-            // v7.10.16i: 老课全量保留(dropThreeLayerCourses 只返回候选幸存者)。
-            // v7.10.16j(用户 2026-09-03「新课表=纯老表复制」): 三层闸门改为**只拦新增冲突** —
-            // 旧实现 trial=全部+候选, 原表某天已有 3 层(如先追加过冲突课表)时该天
-            // 所有导入课连完全不重叠的也被全灭。改为: 候选违规判定只看**新增候选本身
-            // 是否比原表多出新层**(before/after 对比, 与编辑课程校验同规)。
-            val cleanIncoming = incoming.courses.filterNot { inc ->
-                preview.existingCourses.any { existing -> coursesConflict(inc, existing) }
-            }
-            val oldCourses = base?.let { repo.getCourses(it.id) } ?: emptyList()
-            val beforeDays = com.imsx3d.classy.util.ConflictLayoutEngine.daysExceedingTwoLanes(oldCourses)
-            val afterDays = com.imsx3d.classy.util.ConflictLayoutEngine
-                .daysExceedingTwoLanes(oldCourses + cleanIncoming)
-            if (afterDays != beforeDays) {
-                val droppedDays = afterDays - beforeDays
-                reportWarning(context.getString(R.string.import_three_layers_kept, dayNames(droppedDays, context)))
-            }
-            // 全量合并入库: 老课 + 全部非重复导入课(仅提示, 不再剔除 — 闸门只拦编辑恶化,
-            // 合并是新建课表, 用户明确要的就是并集)
-            // AppendAsNew 合并新老课: 导入侧 groupId 权威时仅对导入课保组, 老课照原样保组
-            if (preview.parseResult.groupIdsAuthoritative) {
-                val keptOld = oldCourses.map { it.copy(id = 0, tableId = newTableId) }
-                val keptIncoming = cleanIncoming.map { it.copy(id = 0, tableId = newTableId) }
-                repo.insertCoursesKeepingGroups(keptOld + keptIncoming)
-            } else {
-                repo.insertCourses((oldCourses + cleanIncoming).map { it.copy(id = 0, tableId = newTableId) })
-            }
-            repo.setDefault(newTableId)
-            imported = true
-        }
-        ImportApplyMode.AppendAll -> {
-            // 连冲突课一起追加进当前课表 — 冲突/闸门全部放行, 仅提示(与整表新建同策略)。
-            // 用户 2026-09-03: 该按钮的存在意义就是"冲突也要进来", 剔除即违背语义。
-            val cleanCourses = preview.parseResult.courses
-            if (cleanCourses.isEmpty()) {
-                reportWarning(context.getString(R.string.import_content_empty))
-                return@atomicEdit
-            }
-            val badDays = com.imsx3d.classy.util.ConflictLayoutEngine
-                .daysExceedingTwoLanes(preview.existingCourses + cleanCourses)
-            if (badDays.isNotEmpty()) {
-                reportWarning(context.getString(R.string.import_three_layers_kept, dayNames(badDays, context)))
-            }
-            if (preview.parseResult.groupIdsAuthoritative) {
-                repo.insertCoursesKeepingGroups(cleanCourses.map { it.copy(id = 0, tableId = preview.targetTableId) })
-            } else {
-                repo.insertCourses(cleanCourses.map { it.copy(id = 0, tableId = preview.targetTableId) })
-            }
-            // v7.10.16k: 节次无损延伸 — 与 AppendNonConflict 同策略(不再要求导入带 timeJson)
-            val existingTable = repo.getTable(preview.targetTableId)
-            if (existingTable != null) {
-                val extended = TimeTableUtils.mergeMostComplete(
-                    currentJson = existingTable.timeJson,
-                    incomingJson = preview.parseResult.timeJson,
-                    requiredNodeCount = preview.parseResult.nodesPerDay
-                )
-                if (extended != existingTable.timeJson) {
-                    val newMaxNode = TimeTableUtils.parseTimeSlotRows(extended).maxOfOrNull { it.node } ?: existingTable.nodesPerDay
-                    repo.updateTable(existingTable.copy(timeJson = extended, nodesPerDay = newMaxNode))
-                }
-            }
-            imported = true
-        }
-    }
-        }
+        ReimportFeedback.publish(context.getString(R.string.reimport_imported_new),before)
         warnings.forEach(onError)
-        if (imported) onImported()
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        onError(context.getString(R.string.import_failed, e.message))
-    }
+        onImported()
+    } catch(e: kotlinx.coroutines.CancellationException) {throw e}
+    catch(e: Exception) {onError(context.getString(R.string.import_failed,e.message))}
 }
-
-/**
- * [已废止 v7.10.16x] 旧三层冲突闸门(追加路径唯一调用方已改相对判定, 与
- * AppendAsNew v7.10.16j 同规) — 保留函数体便于回溯, 不再有调用方。
- * 旧策略"导入数据服从闸门(超层课不入库)"在绝对判定下会连坐原表已有超层天
- * 上的无辜候选, 即 2026-09-10 用户报的"预览全不冲突→追加报全冲突"根因。
- */
-@Suppress("unused")
-private fun dropThreeLayerCourses(
-    keepers: List<com.imsx3d.classy.data.entity.CourseEntity>,
-    candidates: List<com.imsx3d.classy.data.entity.CourseEntity>
-): List<com.imsx3d.classy.data.entity.CourseEntity> {
-    val out = keepers.toMutableList()
-    return candidates.filter { cand ->
-        val trial = out + cand
-        com.imsx3d.classy.util.ConflictLayoutEngine.daysExceedingTwoLanes(trial).isEmpty().also { ok ->
-            if (ok) out.add(cand)
-        }
-    }
-}
-
-/** 被剔除课所在的 day 集合(用于提示文案)。 */
-private fun conflictDaysBetween(
-    before: List<com.imsx3d.classy.data.entity.CourseEntity>,
-    after: List<com.imsx3d.classy.data.entity.CourseEntity>
-): Set<Int> = (before.toSet() - after.toSet()).map { it.day }.toSet()
 
 private fun dayNames(days: Set<Int>, context: android.content.Context): String =
     days.sorted().joinToString(" / ") { com.imsx3d.classy.util.DateUtils.localizedDay(it, context) }

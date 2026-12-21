@@ -2,7 +2,6 @@ package com.imsx3d.classy.widget.notification
 
 import java.time.LocalDate
 
-/** Occurrences, rather than course rows, own alarm identities (including transferred classes). */
 internal object ReminderWindow {
     fun dates(today: LocalDate): List<LocalDate> = (0L..6L).map(today::plusDays)
     fun key(courseId: Long, date: LocalDate): String = "$courseId/$date"

@@ -6,17 +6,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.io.File
 
-/**
- * issue #25: 学校域名映射 — 把统一信息门户等"同校非教务" URL 映射回学校目录条目。
- *
- * 采集包实锤的失败链: 报告者把 https://one.hfut.edu.cn/ (统一信息门户) 当教务 URL
- * 输入 → 自定义条目 (name=自定义教务, type=null) → 通用抓取 → 0 课。
- * 正确行为: 输入 URL 的注册域与目录条目同域 → 直接选中目录条目 (拿到该校的
- * 权威教务 URL + 协议 type), WebView 打开 jxglstu.hfut.edu.cn。
- */
 class SchoolDomainMatchTest {
 
-    /** 与 SchoolsJsonConsistencyTest 同一加载路径 (Gradle 测试工作目录 = app/ 模块根) */
     private fun loadCatalog(): List<JwSchoolInfo> {
         val f = sequenceOf(
             File("src/main/assets/schools.json"),
@@ -29,7 +20,6 @@ class SchoolDomainMatchTest {
     private fun match(url: String, catalog: List<JwSchoolInfo> = loadCatalog()): JwSchoolInfo? =
         SchoolDomainMatch.matchSchool(url, catalog)
 
-    // -------- issue #25 主形态 --------
 
     @Test
     fun `hfut portal url maps to hfut catalog entry`() {
@@ -59,7 +49,6 @@ class SchoolDomainMatchTest {
         assertEquals("eams5", ahu.type)
     }
 
-    // -------- WebVPN / 重写 URL 不映射 --------
 
     @Test
     fun `webvpn rewritten urls are excluded from domain mapping`() {
@@ -76,7 +65,6 @@ class SchoolDomainMatchTest {
         )
     }
 
-    // -------- 目录条目资格: 仅 supported+有 URL 的条目参与映射 --------
 
     @Test
     fun `pending or legacy entries are not matched`() {
@@ -97,7 +85,6 @@ class SchoolDomainMatchTest {
         assertNull(match("https://portal.example.edu.cn/", catalog))
     }
 
-    // -------- 未知域名 --------
 
     @Test
     fun `unknown domain returns null`() {
@@ -110,7 +97,6 @@ class SchoolDomainMatchTest {
         assertNull(match("not a url at all", loadCatalog()))
     }
 
-    // -------- School catalog matching only; not certificate validation --------
 
     @Test
     fun `registrable domain heuristic matches school catalog families`() {
@@ -120,13 +106,11 @@ class SchoolDomainMatchTest {
         assertEquals("cumtb.edu.cn", SchoolDomainMatch.registrableDomain("jwxt.cumtb.edu.cn"))
         assertEquals("example.com", SchoolDomainMatch.registrableDomain("a.b.example.com"))
         assertEquals("localhost", SchoolDomainMatch.registrableDomain("localhost"))
-        // 多段公共后缀 (edu.cn 等) 取末三段
         assertEquals("edu.cn", SchoolDomainMatch.registrableDomain("edu.cn"))
     }
 
     @Test
     fun `registrable domain is case and dot tolerant`() {
-        // Implementation lowercases input; result must be canonical lowercase
         assertEquals(
             "hfut.edu.cn",
             SchoolDomainMatch.registrableDomain(" ONE.HFUT.EDU.CN. ")

@@ -4,9 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * T8 — JwQzParser 找不到 #kbtable 必须抛 JwParseException，不再静默返回空。
- */
 class JwQzParserNoTableTest {
 
     @Test

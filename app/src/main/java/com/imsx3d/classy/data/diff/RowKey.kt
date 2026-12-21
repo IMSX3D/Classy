@@ -2,14 +2,6 @@ package com.imsx3d.classy.data.diff
 
 import com.imsx3d.classy.data.entity.CourseEntity
 
-/**
- * 行身份键 — 区分"是不是同一行"的最小集合。
- *
- * 设计原则 (issue#22):
- *   room/teacher 进 key — 同名课程在不同地点/不同老师上课视为不同行
- *   colorMode/color/note 不进 key — 改字段不视为新行(用户在编辑器改颜色应原地 update,不能删 + 插)
- *
- */
 data class RowKey(
     val day: Int,
     val startNode: Int,

@@ -4,12 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 
-/**
- * 用户 2026-09-20 反馈：教务导入 → 选作息表 → 选日期 → 误报「第1节时间不能为空」
- * + 日期框标红。根因：v1.0.56 T6 作息表 Tab 选中既有表只记 ID 不水合 rows,
- * 但确认校验无条件打在手动 rows 上。本测试锁 effectiveRowsForConfirm 是
- * 确认流的真源 —— 校验/落库都从这里拿, 绑表 id>0 时手动 rows 不参与。
- */
 class PeriodTableBindConfirmRowsTest {
 
     private fun feedbackScheduleJson(): String =
@@ -32,7 +26,6 @@ class PeriodTableBindConfirmRowsTest {
     private val table42 = 42L to feedbackJson
     private val tables = listOf(table42)
 
-    /** 教务协议没回节次时间 → 手动 rows 全空 → 绑了表 → 校验必须用表 timeJson */
     @Test
     fun bind_existing_table_hydrates_manual_blank_rows_with_table_times() {
         val manualBlank = (1..13).map { TimeTableUtils.TimeSlotRow(it, "", "") }
@@ -44,7 +37,6 @@ class PeriodTableBindConfirmRowsTest {
         assertEquals("21:55", effective[12].end)
     }
 
-    /** null (未绑) → 维持手动 rows 原值 (旧逻辑) */
     @Test
     fun bind_null_returns_manual_rows_unchanged() {
         val manual = listOf(TimeTableUtils.TimeSlotRow(1, "09:00", "09:45"))
@@ -52,7 +44,6 @@ class PeriodTableBindConfirmRowsTest {
         assertSame("null = 走本表内置, manual rows 原样穿透", manual, effective)
     }
 
-    /** -1 (本次导入自动建表) → 维持手动 rows (落库即建, 不引表) */
     @Test
     fun bind_minus_one_synthetic_uses_manual_rows() {
         val manual = listOf(TimeTableUtils.TimeSlotRow(1, "09:00", "09:45"))
@@ -60,7 +51,6 @@ class PeriodTableBindConfirmRowsTest {
         assertSame("-1 = 自动建表, manual rows 落库即建", manual, effective)
     }
 
-    /** id>0 但表列表里找不到 → 兜底用手动 rows, 不抛异常 */
     @Test
     fun bind_existing_table_not_in_list_falls_back_to_manual() {
         val manual = listOf(TimeTableUtils.TimeSlotRow(1, "09:00", "09:45"))

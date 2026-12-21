@@ -4,7 +4,6 @@ import android.app.Activity
 import android.os.Build
 import com.imsx3d.classy.R
 
-/** Platform-owned task transitions; never delay finishing or persistence for an animation. */
 internal object TaskActivityTransitions {
     @Suppress("DEPRECATION")
     fun install(activity: Activity) {

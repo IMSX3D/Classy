@@ -25,6 +25,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class GridCourseGestureTest {
+    companion object { @org.junit.ClassRule @JvmField val foreground = ClassyForegroundRule() }
     @get:Rule val compose = createComposeRule()
     private val slots = (1..6).map { node ->
         val start = LocalTime.of(8 + node, 0)
@@ -41,7 +42,7 @@ class GridCourseGestureTest {
                 MaterialTheme {
                     Box(Modifier.width(350.dp).height(620.dp)) {
                         CardsGridView(emptyList(), timeSlots = slots.map { it.copy(label = "12") }.take(1),
-                            timeJson = TimeTableUtils.DEFAULT_TIME_JSON, visibleDays = (1..7).toSet(), onCourseClick = {})
+                            timeJson = TimeTableUtils.DEFAULT_TIME_JSON, visibleDays = (1..7).toSet(), rowHeightScale = 1.3f, onCourseClick = {})
                     }
                 }
             }
@@ -64,7 +65,6 @@ class GridCourseGestureTest {
                 }
             }
         }
-        // Derive coordinates from actual visible time labels, independent of density/row scaling.
         val third = compose.onNodeWithContentDescription(nodeLabel(3), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val fifth = compose.onNodeWithContentDescription(nodeLabel(5), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val bounds = compose.onNodeWithTag("grid").fetchSemanticsNode().boundsInRoot

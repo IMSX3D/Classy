@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_scroll_clip"
+    android:outlineProvider="background" android:clipToOutline="true">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <ImageView android:id="@+id/widget_shell" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:scaleType="fitXY" android:adjustViewBounds="false" />
+        <ListView android:id="@+id/widget_strip_list" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:overScrollMode="never" android:divider="@null"
+            android:dividerHeight="0dp" android:scrollbars="none" android:listSelector="@android:color/transparent"
+            android:cacheColorHint="@android:color/transparent" />
+    </FrameLayout>
+        <TextView
+            android:id="@+id/widget_completed_footer"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="4dp"
+            android:textSize="12sp"
+            android:maxLines="2"
+            android:visibility="gone" />
+</LinearLayout>

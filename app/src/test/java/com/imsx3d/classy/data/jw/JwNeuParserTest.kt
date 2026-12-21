@@ -13,11 +13,6 @@ class JwNeuParserTest {
     @Test
     fun `parses NEU courses - total count is correct`() {
         val courses = JwNeuParser(loadJson()).generateCourseList()
-        // 4 arrangedList:
-        //   1-16周 (连续)            → 1 entry
-        //   2-15周 (连续)            → 1 entry
-        //   2,4,6,8,10,12,14,16 (离散8) → 8 entries
-        //   1-16双周 (连续)          → 1 entry (type=2, 端点修正后 startWeek=2)
         assertEquals(11, courses.size)
     }
 
@@ -57,22 +52,17 @@ class JwNeuParserTest {
 
     @Test
     fun `parses NEU courses - 双周课 carries parity type 2 with even endpoint correction`() {
-        // 1-16双周: 线协议单/双信息仍存在 (上游 CSV 导出才剥括号), Sleepy 保留
-        // type=2, 端点修正 startWeek 1→2 (双周须偶数起点)
         val eng = JwNeuParser(loadJson()).generateCourseList().first { it.name == "英语口语" }
         assertEquals(2, eng.day)
         assertEquals(9, eng.startNode)
         assertEquals(10, eng.endNode)
-        assertEquals(2, eng.startWeek)  // 端点修正: 双周起点须偶数
+        assertEquals(2, eng.startWeek)
         assertEquals(16, eng.endWeek)
         assertEquals(2, eng.type)
     }
 
     @Test
     fun `parses NEU courses - parenthesized parity week string parses fully`() {
-        // 真实线协议 "1-16周(双)" 带 ASCII 括号 (上游 extract_schedule.js
-        // weeksRaw.replace(/[()]/g) 实证); 旧实现剥不净括号 → toIntOrNull 失败
-        // 截断成 startWeek=endWeek=1
         val json = """
         {
           "datas": {
@@ -120,21 +110,18 @@ class JwNeuParserTest {
         val courses = JwNeuParser(json).generateCourseList()
         assertEquals(1, courses.size)
         assertEquals(1, courses[0].type)
-        assertEquals(3, courses[0].startWeek)  // 3 已奇数, 不动
+        assertEquals(3, courses[0].startWeek)
         assertEquals(15, courses[0].endWeek)
     }
 
     @Test
     fun `parses NEU courses - weeksAndTeachers extraction`() {
-        // teacher 从 "X-16周/王教授[主讲]" 末尾 "/" 后取, 剥 [主讲] 标记
         val math = JwNeuParser(loadJson()).generateCourseList().first { it.name == "高等数学" }
         assertEquals("王教授", math.teacher)
     }
 
     @Test
     fun `parses NEU courses - titleDetail fallback when only summary`() {
-        // 若 titleDetail 只有 1 条 (只有 summary), 应回退到 weeksAndTeachers 提取 week 串,
-        // room 用空串 (无 location 信息)
         val json = """
         {
           "datas": {
@@ -265,10 +252,6 @@ class JwNeuParserTest {
             features.any { it.contains("arrangedList", ignoreCase = true) })
     }
 
-    // BUAA byxt.buaa.edu.cn (2026-09-19): cellDetail 是周次/教师/地点主通道,
-    // titleDetail 仅作地点补充行 ("上课地点: ...")。该样本组复用 NEU parser
-    // 形态 — 9 仓 cross-verified (fontlos/buaa-api + BUAASubnet/UBAA +
-    // CoolwindHF/buaa2wakeup 等)。
     private fun loadBuaaByxtJson(): String =
         File("src/test/resources/jw/fixtures/neu/buaa-byxt.sample.json").readText(Charsets.UTF_8)
 
@@ -309,14 +292,13 @@ class JwNeuParserTest {
         assertEquals(2, eng.day)
         assertEquals(9, eng.startNode)
         assertEquals(10, eng.endNode)
-        assertEquals(2, eng.startWeek)  // 端点修正: 双周起点须偶数
+        assertEquals(2, eng.startWeek)
         assertEquals(16, eng.endWeek)
         assertEquals(2, eng.type)
     }
 
     @Test
     fun `extractTeacherFromCellDetail prefers cellDetail over weeksAndTeachers`() {
-        // weeksAndTeachers 给空串 (BUAA 部分班次 teacher 字段为空, cellDetail 兜底)
         val json = """
         {
           "datas": {
@@ -346,7 +328,6 @@ class JwNeuParserTest {
 
     @Test
     fun `extractCellDetailPairs falls back to placeName when cellDetail empty`() {
-        // cellDetail 全空 + weeksAndTeachers 无 weeks — 兜底 placeName + 1-16周
         val json = """
         {
           "datas": {

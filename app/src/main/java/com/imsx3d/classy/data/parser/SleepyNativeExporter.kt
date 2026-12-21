@@ -3,14 +3,8 @@ package com.imsx3d.classy.data.parser
 import com.imsx3d.classy.data.entity.CourseEntity
 import com.imsx3d.classy.util.TimeTableUtils
 
-/**
- * classy-v1 导出器(规范 §4/§5/§8.1):
- * 写规范形(导出永不出现裸危险字符; 字段编码紧凑, 调色板走索引, Nd 折叠);
- * 每条实体保留原周次区间/单双周类型，同名异组写显式 token(契约二)。
- */
 object SleepyNativeExporter {
 
-    /** 文件形态: 末尾追加 z|chk=crc32:xxxxxxxx(文件导出默认写) */
     fun exportFile(
         tableName: String,
         startDate: String,
@@ -25,7 +19,6 @@ object SleepyNativeExporter {
         return withChk
     }
 
-    /** 分享文本形态: 【来自 Classy 课表】+ 包裹 marker + 无 chk(规范 §1.1) */
     fun exportShareText(
         tableName: String,
         startDate: String,
@@ -52,20 +45,15 @@ object SleepyNativeExporter {
         val sb = StringBuilder()
         sb.append(SleepyNativeFormat.MAGIC).append('\n')
 
-        // ---- T 行(§3.5) ----
         sb.append("T")
         sb.append(SleepyNativeFormat.escape(tableName.ifBlank { "导入的课表" }))
         sb.append('|').append(startDate)
         sb.append('|').append(maxWeek)
         sb.append('|').append(nodesPerDay)
-        // §4 契约二: 同名异组须显式 token
         val hasSameNameMultiGroup = hasSameNameMultipleGroups(courses)
-        // Each stored course row produces one C line; the parser validates this count.
         sb.append('|').append("n=").append(courses.size)
         sb.append('\n')
 
-        // ---- issue#40: P 行(独立时间节次表, §6 新格式可选区块) ----
-        // 携带绑定关系(periodTableId 非空)时输出; 旧版本读到 P 行走"未知行类型→dropped+warning"通道, 不硬拒。
         periodTable?.let { pt ->
             sb.append("P")
             sb.append(SleepyNativeFormat.escape(pt.name))
@@ -84,7 +72,6 @@ object SleepyNativeExporter {
             }
         }
 
-        // ---- 作息 (Nd 或逐节 N 行) (§5) — 兼容列永远保留(§6 旧版本至少读到 timeJson) ----
         if (SleepyNativeFormat.matchesNdPreset(timeJson)) {
             sb.append("Nd\n")
         } else if (timeJson.isNotBlank()) {
@@ -97,21 +84,14 @@ object SleepyNativeExporter {
             }
         }
 
-        // ---- 课程行 ----
         for (line in exportCourses(courses, hasSameNameMultiGroup)) {
             sb.append(line).append('\n')
         }
 
-        // 去尾换行 — file 形 chk 前, share 形 marker 内
         val s = sb.toString().trimEnd('\n')
         return s
     }
 
-    /**
-     * issue#40 §6: 新格式可选 periodTable 区块的数据载体。
-     * id = 导出时该课程表绑定的 period_tables.id(导入端恢复共享关系的键);
-     * id 空 = 未绑定, 不写 P 区块。
-     */
     data class PeriodTableExport(
         val id: Long,
         val name: String,
@@ -119,26 +99,14 @@ object SleepyNativeExporter {
         val timeJson: String
     )
 
-    /**
-     * v1.0.56 T11: 作息表单独导出 — classy-v1 纯 P 区块文本(marker 包裹, 无 T/C 行)。
-     * 解析端: 0 C 行 + P 区块 → courses 空 + periodTable 非空 → 导入走 T9 纯作息路径
-     * (只建作息表, 不建空课表)。预设 12 节折叠 Pd, 其余逐节 Pn(与混合导出同文法)。
-     */
     fun exportPeriodTableShareText(pt: com.imsx3d.classy.data.entity.PeriodTableEntity): String {
         val body = buildPeriodOnlyBody(pt)
         return SleepyNativeFormat.SHARE_HEADER_PERIOD +
             SleepyNativeFormat.BEGIN_MARKER + "\n" + body + "\n" + SleepyNativeFormat.END_MARKER
     }
 
-    /**
-     * v1.0.56 T11: 作息表单独导出 — JSON 形态。
-     * {"name":"…","tableInfo":{"nodesPerDay":N,"timeList":[{"node":1,"start":"08:00","end":"08:45"},…]}}
-     * 包装进 tableInfo(与 WakeUp/Sleepy 导出同语义): 解析端判别子串命中 → timeList 逐节收割
-     * → courses 空 + periodTable 非空 → 导入走 T9 纯作息路径。
-     */
     fun exportPeriodTableJson(pt: com.imsx3d.classy.data.entity.PeriodTableEntity): String {
         val nodes = TimeTableUtils.parseNodes(pt.timeJson)
-        // timeList 用 WakeUp 原生字段名 startTime/endTime — 解析端 harvest 按此名收割
         val timeArr = nodes.joinToString(",", "[", "]") { n ->
             """{"node":${n.node},"startTime":"${SleepyNativeFormat.fmtTime(n.start)}","endTime":"${SleepyNativeFormat.fmtTime(n.end)}"}"""
         }
@@ -161,7 +129,6 @@ object SleepyNativeExporter {
         return sb.toString()
     }
 
-    /** T11: 纯作息 body — magic + P 头 + Pd/Pn 行, 无 T/N/C 行 */
     private fun buildPeriodOnlyBody(pt: com.imsx3d.classy.data.entity.PeriodTableEntity): String {
         val sb = StringBuilder()
         sb.append(SleepyNativeFormat.MAGIC).append('\n')
@@ -184,7 +151,6 @@ object SleepyNativeExporter {
     }
 
     private fun exportCourses(courses: List<CourseEntity>, forceToken: Boolean): List<String> {
-        // 按 groupId 排序输出(§8.1)
         val sorted = courses.sortedWith(compareBy({ it.groupId }, { it.courseName }))
         val tokenMap = mutableMapOf<String, String>()
         val out = mutableListOf<String>()
@@ -193,8 +159,6 @@ object SleepyNativeExporter {
                 c.groupId.isBlank() -> ""
                 forceToken -> tokenMap.getOrPut(c.groupId) { (tokenMap.size + 1).toString() }
                 else -> {
-                    // 决定是否需要显式 token: 同 groupId 出现在多个 group 时(同名异组 / 同组多色)？
-                    // §3.4 契约二: 同名异组必写; 否则按组是否跨多名判定
                     val sameGroupCount = sorted.count { it.groupId == c.groupId }
                     val sameNameCount = sorted.count { it.courseName.trim() == c.courseName.trim() }
                     if (sameGroupCount > 0 && sameNameCount > 1) tokenMap.getOrPut(c.groupId) { (tokenMap.size + 1).toString() } else ""
@@ -221,9 +185,12 @@ object SleepyNativeExporter {
             sb.append('|')
         }
         sb.append('|').append(token)
-        // issue#26: 可选第 11 列 = 课程别名(escape 后写入); 空别名不写列(文件形状与既有 v1 完全一致)
-        if (c.alias.isNotBlank()) {
+        if (c.alias.isNotBlank() || c.colorRenderVersion != "legacy" || c.colorMode != 0) {
             sb.append('|').append(SleepyNativeFormat.escape(c.alias.trim()))
+        }
+        if (c.colorRenderVersion != "legacy" || c.colorMode != 0) {
+            sb.append('|').append(SleepyNativeFormat.escape(c.colorRenderVersion))
+            sb.append('|').append(c.colorMode)
         }
         return sb.toString()
     }

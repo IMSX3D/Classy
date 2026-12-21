@@ -5,13 +5,6 @@ import com.imsx3d.classy.data.entity.TimeTableEntity
 import org.junit.Test
 import org.junit.Assert.*
 
-/**
- * 端到端验证：导出-导入闭环
- * 1. 构造真实 HEU 课表
- * 2. 用 ScheduleExporter 导出
- * 3. 用 ScheduleParser 解析导出的内容
- * 4. 验证 courses 数和字段一致
- */
 class ExportImportRoundTripTest {
 
     private fun heuTable() = TimeTableEntity(

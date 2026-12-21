@@ -12,7 +12,6 @@ import com.imsx3d.classy.util.AppPrefs
 import com.imsx3d.classy.widget.resolveSchemePublic
 import androidx.compose.ui.graphics.toArgb
 
-/** Android vendor surface selected from the runtime manufacturer string. */
 enum class LiveCardVendor {
     OPPO,
     ONEPLUS,
@@ -43,11 +42,6 @@ fun detectLiveCardVendor(manufacturer: String = Build.MANUFACTURER): LiveCardVen
     }
 }
 
-/**
- * Builds one notification for the shared OPPO lifecycle and adds only documented
- * vendor extras. Vendor access approval remains a device/platform concern; every
- * renderer leaves the generic Android notification usable as the fallback.
- */
 object VendorLiveCardRenderer {
     fun build(
         context: Context,
@@ -56,50 +50,45 @@ object VendorLiveCardRenderer {
         channelId: String,
         vendor: LiveCardVendor = detectLiveCardVendor()
     ): Notification {
-        val primary = AppPrefs.getBeforeClassFluidPrimary(context)
-        val primaryText = when (primary) {
-            "name" -> state.courseName
-            "time" -> state.startTime
-            else -> state.room
-        }.ifBlank { state.courseName }
-
-        val detailText = listOf(state.courseName, state.startTime, state.room, state.teacher)
-            .filter { it.isNotBlank() && it != primaryText }.distinct().joinToString(" · ")
-
-        val style = NotificationCompat.ProgressStyle()
-            .setStyledByProgress(true)
-            .setProgress(state.progress.coerceIn(0, 100))
+        val primaryText = state.courseName
+        val detailText = NotificationCopy.beforeClass(context, state)
         val isSystemDark = (context.resources.configuration.uiMode and
             android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val themePrimaryArgb = resolveSchemePublic(
+        val scheme = resolveSchemePublic(
             context,
             AppPrefs.getThemeKey(context),
             AppPrefs.isDarkMode(context, isSystemDark)
-        ).primary.toArgb()
+        )
+        val accent = androidx.compose.ui.graphics.Color(state.accentArgb ?: scheme.primary.toArgb())
+        val courseColor = com.imsx3d.classy.util.CourseColorUtil.softenedIndicator(accent, scheme.surface).toArgb()
+        val segmentLengths = beforeClassProgressSegments(state.notifyEpoch, state.classEpoch)
+        val style = NotificationCompat.ProgressStyle()
+            .setStyledByProgress(true)
+            .setProgress(state.progress.coerceIn(0, 100))
+            .setProgressSegments(segmentLengths.map { NotificationCompat.ProgressStyle.Segment(it).setColor(courseColor) })
+            .addProgressPoint(NotificationCompat.ProgressStyle.Point(100).setColor(courseColor))
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notification_time)
-            .setColor(themePrimaryArgb)
+            .setSmallIcon(R.drawable.ic_classy_notification)
+            .setColor(courseColor)
             .setContentTitle(primaryText)
             .setContentText(detailText)
             .setStyle(style)
-            .setProgress(100, state.progress, false)
+            .setShowWhen(false)
+            .setTimeoutAfter((state.classEpoch - state.nowEpoch).coerceAtLeast(1L))
             .setOngoing(true)
-            // A timed course reminder should appear at the reminder time, not after
-            // the system's foreground-service notification deferral window.
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setRequestPromotedOngoing(true)
-            .setSilent(true)
+            .setSilent(state.updateSequence <= 1 && CourseNotificationDelivery.hasAlerted(context, state))
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(contentIntent)
-            .setShortCriticalText(state.startTime.takeIf { it.isNotBlank() } ?: primaryText.take(7))
+            .setShortCriticalText(NotificationCopy.capsule(context, state))
 
-        when (vendor) {
-            // Upstream #80: private focus extras demote the progress notification on HyperOS.
+        if (Build.VERSION.SDK_INT < 36) when (vendor) {
             LiveCardVendor.XIAOMI -> Unit
             LiveCardVendor.VIVO, LiveCardVendor.IQOO -> addVivoExtras(builder, state, contentIntent, context, primaryText, detailText)
-            LiveCardVendor.MEIZU -> addMeizuExtras(builder, state, contentIntent, context, themePrimaryArgb, primaryText)
+            LiveCardVendor.MEIZU -> addMeizuExtras(builder, state, contentIntent, context, courseColor, primaryText)
             LiveCardVendor.OPPO, LiveCardVendor.ONEPLUS, LiveCardVendor.REALME,
             LiveCardVendor.HUAWEI, LiveCardVendor.HONOR, LiveCardVendor.SAMSUNG,
             LiveCardVendor.GENERIC -> Unit
@@ -137,24 +126,22 @@ object VendorLiveCardRenderer {
             putBundle("notification.superx.infos", Bundle().apply {
                 putInt("progress", state.progress)
                 putParcelableArrayList("nodeIcon", arrayListOf(
-                    Icon.createWithResource(context, R.drawable.ic_notification_time),
-                    Icon.createWithResource(context, R.drawable.ic_notifications)
+                    Icon.createWithResource(context, R.drawable.ic_classy_notification),
+                    Icon.createWithResource(context, R.drawable.ic_classy_notification)
                 ))
             })
             putBundle("notification.superx.shortInfos", Bundle().apply {
-                putParcelable("image", Icon.createWithResource(context, R.drawable.ic_notification_time))
+                putParcelable("image", Icon.createWithResource(context, R.drawable.ic_classy_notification))
                 putParcelable("imageClickResp", contentIntent)
                 putCharSequence("describeShort", primaryText)
-                putCharSequence("coreInfoShort", state.room)
+                putCharSequence("coreInfoShort", NotificationCopy.capsule(context, state))
             })
             putBundle("notification.superx.capsule", Bundle().apply {
                 putInt("state", if (state.isActive) 1 else 0)
-                putParcelable("icon", Icon.createWithResource(context, R.drawable.ic_notification_time))
-                putString("content", "${primaryText} ${state.progress}%")
+                putParcelable("icon", Icon.createWithResource(context, R.drawable.ic_classy_notification))
+                putString("content", NotificationCopy.capsule(context, state))
             })
         }
-        // Preserve the standard promotion request and short critical text.
-        // setExtras replaces these AndroidX fields and prevents live promotion.
         builder.addExtras(extras)
     }
 
@@ -175,11 +162,9 @@ object VendorLiveCardRenderer {
         val capsule = Bundle().apply {
             putInt("notification.live.capsuleStatus", 1)
             putInt("notification.live.capsuleType", 5)
-            putString("notification.live.capsuleContent", "${primaryText} ${state.progress}%")
-            putParcelable("notification.live.capsuleIcon", Icon.createWithResource(context, R.drawable.ic_notification_time))
+            putString("notification.live.capsuleContent", NotificationCopy.capsule(context, state))
+            putParcelable("notification.live.capsuleIcon", Icon.createWithResource(context, R.drawable.ic_classy_notification))
             putInt("notification.live.capsuleBgColor", themeColor)
-            // UI-4s: 内容色按底色亮度配对 —— 原来硬编码白字，深色主题下底色是**浅色主色**
-            // （M3 深色 primary 是浅色调）→ 白字压浅底几乎看不见。改走 textColorOn 同一决策树。
             putInt(
                 "notification.live.capsuleContentColor",
                 com.imsx3d.classy.util.CourseColorUtil.textColorOn(

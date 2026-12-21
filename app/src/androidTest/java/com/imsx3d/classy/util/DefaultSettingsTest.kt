@@ -7,7 +7,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Uses an isolated preference file: never resets the device owner's settings or courses. */
 class DefaultSettingsTest {
     @Test fun freshInstallAndResetMatchPhoneBaselineWithoutOverwritingSavedChoices() {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
@@ -36,7 +35,6 @@ class DefaultSettingsTest {
             AppPrefs.resetSettings(context)
             assertBaseline(context)
             assertEquals("preserved-user-data", prefs.getString("holiday_transfer_42", null))
-            // Reset remains stable when repeated; no initialization flag restores old defaults.
             AppPrefs.resetSettings(context)
             assertBaseline(context)
         } finally {
@@ -47,17 +45,21 @@ class DefaultSettingsTest {
     private fun assertBaseline(c: Context) {
         assertEquals("light", AppPrefs.getThemeMode(c))
         assertFalse(AppPrefs.isDarkMode(c, isSystemDark = true))
-        assertEquals("system", AppPrefs.getThemeKey(c))
+        assertEquals("classic", AppPrefs.getThemeKey(c))
         assertEquals("zh-CN", AppPrefs.getLanguage(c))
-        assertTrue(AppPrefs.isNavDock(c))
+        assertEquals(
+            com.imsx3d.classy.ui.classy.glass.ClassyMaterialPolicy.defaultFor(android.os.Build.VERSION.SDK_INT),
+            AppPrefs.getDockMaterial(c)
+        )
+        assertFalse(AppPrefs.isDockThemeTint(c))
         assertTrue(AppPrefs.isHighRefresh(c))
         assertEquals("fill", AppPrefs.getCourseColorStyle(c))
         assertFalse(AppPrefs.isCourseColorless(c))
         assertTrue(AppPrefs.isCourseTitleCentered(c))
         assertTrue(AppPrefs.isCourseTitleCentered(c, widget = true))
         assertTrue(AppPrefs.isGridAdaptiveHeight(c))
-        assertFalse(AppPrefs.isGridAutoHideEmptyEvening(c))
-        assertFalse(AppPrefs.isGridPinchZoom(c))
+        assertTrue(AppPrefs.isGridAutoHideEmptyEvening(c))
+        assertTrue(AppPrefs.isGridPinchZoom(c))
         assertEquals(1f, AppPrefs.getGridScale(c), 0f)
         assertEquals(1f, AppPrefs.getWeekScale(c), 0f)
         assertEquals(1f, AppPrefs.getGridRowScale(c), 0f)

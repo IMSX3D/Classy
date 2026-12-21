@@ -5,7 +5,6 @@ import org.json.JSONObject
 import org.jsoup.Jsoup
 import java.util.Locale
 
-/** Compatibility parsers for WakeUp protocol variants. */
 private object WakeUpCompat {
     fun parse(source: String, markers: Set<String>, jsonHint: Boolean = false): List<JwCourse> {
         parseJson(source)?.let { root ->
@@ -17,7 +16,6 @@ private object WakeUpCompat {
         return if (jsonHint) emptyList() else parseDelimited(source)
     }
 
-    /** JZHandCourseInfoItem JSON: xqj=day, djj=起始节, qmz="1-8;10-16", dsz==1→单 / dsz!=2→双 / else 每周 (WakeUp 反转语义). */
     private fun parseJzJson(root: Any): List<JwCourse> {
         val rows = root as? JSONArray ?: return emptyList()
         return buildList {
@@ -36,7 +34,6 @@ private object WakeUpCompat {
         }
     }
 
-    /** JZ HTML fallback: table#CourseFormTable; 节次行 td 按 <hr> 分块, 每块 <br> 分字段: [0]课名, [1]周次, [2]教师, "第a-b节", 末位地点. */
     private fun parseJzHtml(source: String): List<JwCourse> {
         val table = Jsoup.parse(source).selectFirst("#CourseFormTable") ?: return emptyList()
         return buildList {
@@ -67,7 +64,6 @@ private object WakeUpCompat {
         }
     }
 
-    /** KingoInfo JSON: 顶层数组, 行 week1..week7 → day=列号, 值=[{jcxx:"a-b", kcmc, skdd, rkjs, xf}], week=row 索引. */
     private fun parseKingoInfo(root: Any): List<JwCourse> {
         val rows = root as? JSONArray ?: return emptyList()
         if (rows.length() == 0) return emptyList()
@@ -117,7 +113,6 @@ private object WakeUpCompat {
         return buildList {
             for (i in 0 until schedules.length()) {
                 val row = schedules.optJSONObject(i) ?: continue
-                // WakeUp oo000o.java:45 未知 lesson → "未知" 仍导入, 不丢行
                 val name = names[row.optInt("lessonId", -1)].orEmpty().ifBlank { "未知" }
                 val day = row.optInt("weekday", 0)
                 val week = row.optInt("weekIndex", 0)
@@ -155,7 +150,6 @@ private object WakeUpCompat {
         }
     }
 
-    /** Kingo TaskActivity JS grid: "activity = new TaskActivity(name,teacher,room,weeksBinary)"; index=a*unitCount+b → day=a+1, node=b+1; '1'@p → week p+1, 连续段合并成组, 全奇→单周/全偶→双周. */
     fun parseKingoTaskActivity(source: String): List<JwCourse> {
         if (!source.contains("TaskActivity")) return emptyList()
         val block = Regex("var[\\s]*activity[\\s]*=[\\s]*null;[\\w\\W]*(?=table0\\.marshalTable)").find(source)?.value ?: return emptyList()
@@ -179,8 +173,6 @@ private object WakeUpCompat {
                     }
                 }
                 Regex("index[\\s]*=[\\s]*(\\d+)[\\s]*\\*[\\s]*unitCount[\\s]*\\+[\\s]*(\\d+)").find(stmt)?.let { m ->
-                    // 跨仓 4 源一致: WakeUp o0000OO0.java i10=parseInt(g1)+1 / CourseHelper Swift dayOfWeek=match[1]
-                    // / shiguang HUNNU+UESTC day=D+1 — index 首因子是 0-based day, +1 才是星期几
                     val day = m.groupValues[1].toInt() + 1
                     val node = m.groupValues[2].toInt().let { if (it == 13) 10 else if (it < 9) it + 1 else it + 2 }
                     pending.removeLastOrNull()?.let { p ->
@@ -203,12 +195,6 @@ private object WakeUpCompat {
         }
     }
 
-    /** XJU dgData: 兼容两种表头形态。
-     *  - 形态 A: th="节次|周X" 无时间列, 节次=阿拉伯数字, 单元格 "｛名(周次)[教师:X,地点:Y]｝"
-     *  - 形态 B (真实 Gwork 学期课表信息查询, 2026-09-17 用户报修): th="时间|节次|周X",
-     *    时间列 rowspan=4, 节次=中文数字"一"..."十二", 课程名在花括号**外**,
-     *    单元格 "名｛周次[教师:X,地点:Y]｝", 课程行用 rowspan 跨节次合并.
-     *  通用通路: 还原 (col, row) 网格, rowspan 残留补齐, 映射 (day, node). */
     fun parseXju(source: String): List<JwCourse> {
         val table = Jsoup.parse(source).selectFirst("#ctl00_contentParent_dgData")
             ?: Jsoup.parse(source).selectFirst("#contentParent_dgData")
@@ -238,7 +224,6 @@ private object WakeUpCompat {
                 "七" to 7, "八" to 8, "九" to 9, "十" to 10, "十一" to 11, "十二" to 12
             )
             cn[trimmed]?.let { return it }
-            // 形态 A 行标 "第1-2节": 取区间起点 (连堂由 rowspan/垂直合并补足终点)
             Regex("""第(\d+)\s*[-–~]\s*\d+节""").find(trimmed)?.groupValues?.get(1)?.toIntOrNull()?.let {
                 if (it in 1..20) return it
             }
@@ -247,7 +232,6 @@ private object WakeUpCompat {
 
         val dataRows = rows.drop(1)
 
-        // 第一遍: rowIdx → 节次号 (行内第一个 align=center 数字/中文数字 td)
         val rowToNode = IntArray(dataRows.size) { 0 }
         var lastNode = 0
         for ((rowIdx, row) in dataRows.withIndex()) {
@@ -262,11 +246,7 @@ private object WakeUpCompat {
             rowToNode[rowIdx] = thisNode
         }
 
-        // 第二遍: (col, rowIdx) → text (数据格)
-        // 关键: 每行的 col 游标必须先跳过"上方 rowspan 残留占据的列" — 否则带时间列/rowspan 的
-        // 课表会错位 (e.g. rowIdx=2 上一行的 "上午" rowspan=4 仍占 col 0; 行内首个 td 应落在 col 1)
         val cellText = HashMap<Pair<Int, Int>, String>()
-        // colExpire[col] = baseRow + rs - 1; 走到该行时本列从 occupied 移除
         val colExpire = HashMap<Int, Int>()
         for ((rowIdx, row) in dataRows.withIndex()) {
             val occupiedNow = colExpire.filterValues { it >= rowIdx }.keys.toHashSet()
@@ -280,7 +260,6 @@ private object WakeUpCompat {
                 for (i in 0 until cs) {
                     val c = col + i
                     if (!isCenter && raw.isNotEmpty()) {
-                        // 课程格: 写入本行; rowspan>1 时向下方 (rs-1) 行延展同文本 (连堂)
                         cellText[c to rowIdx] = raw
                         for (k in 1 until rs) cellText[c to (rowIdx + k)] = raw
                     }
@@ -290,9 +269,6 @@ private object WakeUpCompat {
             }
         }
 
-        // 写入 (day, node) 网格 — col 是从"第一个数据列"起算的; dayOfFirstCol 是该列对应的星期.
-        // 但我们的 cellText[col] 是从 col=0 起算的, col=0/1 可能是「时间」「节次」等非日列.
-        // 推断"第一个日列的 col 索引": 取 th 行里第一个"星期X" th 的 col 索引. th 列总数 = ths.size.
         val firstDayCol = ths.indexOfFirst { Regex("星期[一二三四五六日天]").containsMatchIn(it.text()) }
         val grid = HashMap<Pair<Int, Int>, String>()
         for ((key, raw) in cellText) {
@@ -300,14 +276,13 @@ private object WakeUpCompat {
             if (raw.isEmpty()) continue
             val node = rowToNode[rowIdx]
             if (node !in 1..20) continue
-            if (col < firstDayCol) continue // 时间/节次列, 跳过
+            if (col < firstDayCol) continue
             val dayColIdx = col - firstDayCol
             val day = ((dayOfFirstCol - 1 + dayColIdx) % 7) + 1
             grid[day to node] = raw
         }
         if (grid.isEmpty()) return emptyList()
 
-        // 合并连续相同文本的相邻 (day, node) → rowspan
         return buildList {
             val emitted = HashSet<Pair<Int, Int>>()
             for (node in 1..20) {
@@ -324,8 +299,6 @@ private object WakeUpCompat {
         }
     }
 
-    /** 把单格文本切成 JwCourse 列表。优先匹配形态 B「名｛周次[教师:…,地点:…],…｝」,
-     *  回退形态 A「｛名(周次)[教师:…,地点:…]｝」(旧 fixture). */
     private fun extractXjuCourses(cellText: String, day: Int, startNode: Int, endNode: Int): List<JwCourse> {
         val out = mutableListOf<JwCourse>()
         if (cellText.isEmpty()) return out
@@ -335,12 +308,10 @@ private object WakeUpCompat {
                 val braceRegex = Regex("｛([^｝]+)｝")
                 val matches = braceRegex.findAll(block).toList()
                 if (matches.isNotEmpty()) {
-                    // 先检测形态 A: 块整体以｛开头, 内含 (周次) + [教师/地点] — 此时"花括号前"无内容
                     val firstInner = matches.first().groupValues[1]
                     val namePrefix = block.substring(0, matches.first().range.first).trim()
                     val isLegacy = namePrefix.isEmpty() && firstInner.contains('(') && firstInner.contains('[')
                     if (isLegacy) {
-                        // 形态 A: 课程名在第一个 ( 之前, 周次在第一个 ( 里, 教师/地点在第一个 [ ]
                         val name = firstInner.substringBefore('(').trim()
                         val weeksSection = Regex("\\(([^)]*)\\)").find(firstInner)?.groupValues?.get(1).orEmpty()
                         val bracket = Regex("\\[([^\\]]*)\\]").find(firstInner)?.groupValues?.get(1).orEmpty()
@@ -353,7 +324,6 @@ private object WakeUpCompat {
                         }
                         continue
                     }
-                    // 形态 B: 花括号前是课程名, 内含周次 + [教师/地点]
                     val name = namePrefix
                     for (m in matches) {
                         val inner = m.groupValues[1]
@@ -385,7 +355,6 @@ private object WakeUpCompat {
         return out
     }
 
-    /** 形态 B 块内解析: "12-19周[教师:孙冬璞,地点:待定]" */
     private fun parseXjuWeeksWithBrackets(inner: String): List<XjuWeekSlot> {
         val bracket = Regex("\\[([^\\]]*)\\]").find(inner)?.groupValues?.get(1).orEmpty()
         val teacher = Regex("教师[:：]([^,，\\]]*)").find(bracket)?.groupValues?.get(1)?.trim().orEmpty()
@@ -403,7 +372,6 @@ private object WakeUpCompat {
     private data class XjuWeekSlot(val from: Int, val to: Int, val teacher: String, val room: String)
 
 
-    /** Suda DataGrid1/MainWork_DataGrid1: th 行含 星期X 跳过; 数据行 align=center td=node 行标, 其余 td 索引+1=day; 单元格 "课程:"-名, "(x)"-教师(非辅讲), "主讲教师:"-教师, "第a-b周[单/双]"(以;/,分). */
     fun parseSuda(source: String): List<JwCourse> {
         val table = Jsoup.parse(source).selectFirst("#DataGrid1") ?: Jsoup.parse(source).selectFirst("#MainWork_DataGrid1") ?: return emptyList()
         return buildList {
@@ -439,7 +407,6 @@ private object WakeUpCompat {
                     }
                     if (name.isBlank()) name = lines.first()
                     if (weeks.isEmpty()) weeks += Triple(1, 20, 0)
-                    // WakeUp dex L00e9 rowspan: 纵向合并单元格占多节 — endNode = node + rowspan - 1
                     val rowspan = td.attr("rowspan").toIntOrNull() ?: 1
                     val endNode = node + (rowspan - 1).coerceAtLeast(0)
                     weeks.forEach { (from, to, type) -> add(JwCourse(name, room, teacher, day, node, endNode, from, to, type)) }

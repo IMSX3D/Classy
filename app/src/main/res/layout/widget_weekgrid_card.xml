@@ -1,9 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 网格组件（真实布局版）· 容器
-     UI-4k：网格组件不再用 Canvas 位图，改为**按 App 课表页 1:1 的 RemoteViews 版式**
-     —— 表头两行（周X / 日期，今天用主色胶囊）、左侧时间栏、行 = 节次、行内 7 个真实格子。
-     真实 TextView → 自动换行、行高按内容 → 彻底消除"字扁 / 胶囊被拉长 / 手写排版"三类问题。
-     ⚠️ 只允许 RemoteViews 白名单视图（禁 View / Space / 自定义 View）。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/wg_root"
     android:layout_width="match_parent"
@@ -16,8 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:src="@drawable/widget_card_fill"
-        android:scaleType="fitXY"
-        android:importantForAccessibility="no" />
+        android:scaleType="fitXY" />
 
 
     <LinearLayout
@@ -34,7 +28,7 @@
             android:gravity="center_vertical">
 
             <FrameLayout
-                android:layout_width="34dp"
+                android:layout_width="@dimen/widget_grid_time_width"
                 android:layout_height="wrap_content"
                 android:minHeight="38dp">
 
@@ -49,17 +43,20 @@
             </FrameLayout>
 
             <FrameLayout
+                android:id="@+id/wg_hdr1_column"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:minHeight="38dp"
                 android:layout_weight="1"
-                android:layout_marginStart="1dp"
-                android:layout_marginEnd="1dp">
+                android:layout_marginStart="@dimen/widget_grid_day_margin"
+                android:layout_marginEnd="@dimen/widget_grid_day_margin">
 
                 <ImageView
                     android:id="@+id/wg_hdr1_pill"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginBottom="2dp"
                     android:background="@drawable/widget_today_pill"
                     android:visibility="invisible" />
 
@@ -69,7 +66,7 @@
                     android:layout_gravity="center"
                     android:orientation="vertical"
                     android:paddingHorizontal="2dp"
-                    android:paddingVertical="4dp"
+                    android:paddingVertical="2dp"
                     android:gravity="center">
 
                     <TextView
@@ -88,34 +85,37 @@
                         android:autoSizeStepGranularity="1sp" />
 
                     <TextView
-                        android:id="@+id/wg_hdr1_date"
+                        android:id="@+id/wg_hdr1_date" android:minHeight="22dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:maxLines="1"
-                        android:textSize="9sp"
+                        android:textSize="13sp" android:textStyle="bold"
                         android:textColor="#99000000"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:ellipsize="end"
                         android:autoSizeTextType="uniform"
                         android:autoSizeMinTextSize="7sp"
-                        android:autoSizeMaxTextSize="9sp"
+                        android:autoSizeMaxTextSize="13sp"
                         android:autoSizeStepGranularity="1sp" />
                 </LinearLayout>
             </FrameLayout>
 
             <FrameLayout
+                android:id="@+id/wg_hdr2_column"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:minHeight="38dp"
                 android:layout_weight="1"
-                android:layout_marginStart="1dp"
-                android:layout_marginEnd="1dp">
+                android:layout_marginStart="@dimen/widget_grid_day_margin"
+                android:layout_marginEnd="@dimen/widget_grid_day_margin">
 
                 <ImageView
                     android:id="@+id/wg_hdr2_pill"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginBottom="2dp"
                     android:background="@drawable/widget_today_pill"
                     android:visibility="invisible" />
 
@@ -125,7 +125,7 @@
                     android:layout_gravity="center"
                     android:orientation="vertical"
                     android:paddingHorizontal="2dp"
-                    android:paddingVertical="4dp"
+                    android:paddingVertical="2dp"
                     android:gravity="center">
 
                     <TextView
@@ -144,34 +144,37 @@
                         android:autoSizeStepGranularity="1sp" />
 
                     <TextView
-                        android:id="@+id/wg_hdr2_date"
+                        android:id="@+id/wg_hdr2_date" android:minHeight="22dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:maxLines="1"
-                        android:textSize="9sp"
+                        android:textSize="13sp" android:textStyle="bold"
                         android:textColor="#99000000"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:ellipsize="end"
                         android:autoSizeTextType="uniform"
                         android:autoSizeMinTextSize="7sp"
-                        android:autoSizeMaxTextSize="9sp"
+                        android:autoSizeMaxTextSize="13sp"
                         android:autoSizeStepGranularity="1sp" />
                 </LinearLayout>
             </FrameLayout>
 
             <FrameLayout
+                android:id="@+id/wg_hdr3_column"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:minHeight="38dp"
                 android:layout_weight="1"
-                android:layout_marginStart="1dp"
-                android:layout_marginEnd="1dp">
+                android:layout_marginStart="@dimen/widget_grid_day_margin"
+                android:layout_marginEnd="@dimen/widget_grid_day_margin">
 
                 <ImageView
                     android:id="@+id/wg_hdr3_pill"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginBottom="2dp"
                     android:background="@drawable/widget_today_pill"
                     android:visibility="invisible" />
 
@@ -181,7 +184,7 @@
                     android:layout_gravity="center"
                     android:orientation="vertical"
                     android:paddingHorizontal="2dp"
-                    android:paddingVertical="4dp"
+                    android:paddingVertical="2dp"
                     android:gravity="center">
 
                     <TextView
@@ -200,34 +203,37 @@
                         android:autoSizeStepGranularity="1sp" />
 
                     <TextView
-                        android:id="@+id/wg_hdr3_date"
+                        android:id="@+id/wg_hdr3_date" android:minHeight="22dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:maxLines="1"
-                        android:textSize="9sp"
+                        android:textSize="13sp" android:textStyle="bold"
                         android:textColor="#99000000"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:ellipsize="end"
                         android:autoSizeTextType="uniform"
                         android:autoSizeMinTextSize="7sp"
-                        android:autoSizeMaxTextSize="9sp"
+                        android:autoSizeMaxTextSize="13sp"
                         android:autoSizeStepGranularity="1sp" />
                 </LinearLayout>
             </FrameLayout>
 
             <FrameLayout
+                android:id="@+id/wg_hdr4_column"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:minHeight="38dp"
                 android:layout_weight="1"
-                android:layout_marginStart="1dp"
-                android:layout_marginEnd="1dp">
+                android:layout_marginStart="@dimen/widget_grid_day_margin"
+                android:layout_marginEnd="@dimen/widget_grid_day_margin">
 
                 <ImageView
                     android:id="@+id/wg_hdr4_pill"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginBottom="2dp"
                     android:background="@drawable/widget_today_pill"
                     android:visibility="invisible" />
 
@@ -237,7 +243,7 @@
                     android:layout_gravity="center"
                     android:orientation="vertical"
                     android:paddingHorizontal="2dp"
-                    android:paddingVertical="4dp"
+                    android:paddingVertical="2dp"
                     android:gravity="center">
 
                     <TextView
@@ -256,34 +262,37 @@
                         android:autoSizeStepGranularity="1sp" />
 
                     <TextView
-                        android:id="@+id/wg_hdr4_date"
+                        android:id="@+id/wg_hdr4_date" android:minHeight="22dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:maxLines="1"
-                        android:textSize="9sp"
+                        android:textSize="13sp" android:textStyle="bold"
                         android:textColor="#99000000"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:ellipsize="end"
                         android:autoSizeTextType="uniform"
                         android:autoSizeMinTextSize="7sp"
-                        android:autoSizeMaxTextSize="9sp"
+                        android:autoSizeMaxTextSize="13sp"
                         android:autoSizeStepGranularity="1sp" />
                 </LinearLayout>
             </FrameLayout>
 
             <FrameLayout
+                android:id="@+id/wg_hdr5_column"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:minHeight="38dp"
                 android:layout_weight="1"
-                android:layout_marginStart="1dp"
-                android:layout_marginEnd="1dp">
+                android:layout_marginStart="@dimen/widget_grid_day_margin"
+                android:layout_marginEnd="@dimen/widget_grid_day_margin">
 
                 <ImageView
                     android:id="@+id/wg_hdr5_pill"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginBottom="2dp"
                     android:background="@drawable/widget_today_pill"
                     android:visibility="invisible" />
 
@@ -293,7 +302,7 @@
                     android:layout_gravity="center"
                     android:orientation="vertical"
                     android:paddingHorizontal="2dp"
-                    android:paddingVertical="4dp"
+                    android:paddingVertical="2dp"
                     android:gravity="center">
 
                     <TextView
@@ -312,34 +321,37 @@
                         android:autoSizeStepGranularity="1sp" />
 
                     <TextView
-                        android:id="@+id/wg_hdr5_date"
+                        android:id="@+id/wg_hdr5_date" android:minHeight="22dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:maxLines="1"
-                        android:textSize="9sp"
+                        android:textSize="13sp" android:textStyle="bold"
                         android:textColor="#99000000"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:ellipsize="end"
                         android:autoSizeTextType="uniform"
                         android:autoSizeMinTextSize="7sp"
-                        android:autoSizeMaxTextSize="9sp"
+                        android:autoSizeMaxTextSize="13sp"
                         android:autoSizeStepGranularity="1sp" />
                 </LinearLayout>
             </FrameLayout>
 
             <FrameLayout
+                android:id="@+id/wg_hdr6_column"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:minHeight="38dp"
                 android:layout_weight="1"
-                android:layout_marginStart="1dp"
-                android:layout_marginEnd="1dp">
+                android:layout_marginStart="@dimen/widget_grid_day_margin"
+                android:layout_marginEnd="@dimen/widget_grid_day_margin">
 
                 <ImageView
                     android:id="@+id/wg_hdr6_pill"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginBottom="2dp"
                     android:background="@drawable/widget_today_pill"
                     android:visibility="invisible" />
 
@@ -349,7 +361,7 @@
                     android:layout_gravity="center"
                     android:orientation="vertical"
                     android:paddingHorizontal="2dp"
-                    android:paddingVertical="4dp"
+                    android:paddingVertical="2dp"
                     android:gravity="center">
 
                     <TextView
@@ -368,34 +380,37 @@
                         android:autoSizeStepGranularity="1sp" />
 
                     <TextView
-                        android:id="@+id/wg_hdr6_date"
+                        android:id="@+id/wg_hdr6_date" android:minHeight="22dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:maxLines="1"
-                        android:textSize="9sp"
+                        android:textSize="13sp" android:textStyle="bold"
                         android:textColor="#99000000"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:ellipsize="end"
                         android:autoSizeTextType="uniform"
                         android:autoSizeMinTextSize="7sp"
-                        android:autoSizeMaxTextSize="9sp"
+                        android:autoSizeMaxTextSize="13sp"
                         android:autoSizeStepGranularity="1sp" />
                 </LinearLayout>
             </FrameLayout>
 
             <FrameLayout
+                android:id="@+id/wg_hdr7_column"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:minHeight="38dp"
                 android:layout_weight="1"
-                android:layout_marginStart="1dp"
-                android:layout_marginEnd="1dp">
+                android:layout_marginStart="@dimen/widget_grid_day_margin"
+                android:layout_marginEnd="@dimen/widget_grid_day_margin">
 
                 <ImageView
                     android:id="@+id/wg_hdr7_pill"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginBottom="2dp"
                     android:background="@drawable/widget_today_pill"
                     android:visibility="invisible" />
 
@@ -405,7 +420,7 @@
                     android:layout_gravity="center"
                     android:orientation="vertical"
                     android:paddingHorizontal="2dp"
-                    android:paddingVertical="4dp"
+                    android:paddingVertical="2dp"
                     android:gravity="center">
 
                     <TextView
@@ -424,18 +439,18 @@
                         android:autoSizeStepGranularity="1sp" />
 
                     <TextView
-                        android:id="@+id/wg_hdr7_date"
+                        android:id="@+id/wg_hdr7_date" android:minHeight="22dp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:maxLines="1"
-                        android:textSize="9sp"
+                        android:textSize="13sp" android:textStyle="bold"
                         android:textColor="#99000000"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:ellipsize="end"
                         android:autoSizeTextType="uniform"
                         android:autoSizeMinTextSize="7sp"
-                        android:autoSizeMaxTextSize="9sp"
+                        android:autoSizeMaxTextSize="13sp"
                         android:autoSizeStepGranularity="1sp" />
                 </LinearLayout>
             </FrameLayout>
@@ -453,7 +468,7 @@
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:divider="@null"
 
                 android:dividerHeight="0dp"

@@ -5,23 +5,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 
-/**
- * sleepy-v1 解析器(规范 §3/§4/§5/§7)。
- *
- * 三态处置: 空=默认(不上报) · 形状合法但越界=钳制+上报 · 形状非法=整行丢弃+上报。
- * 上报双通道: droppedLines(行级) + ParseResult.warnings(表级)。
- * groupId 分区: 非空 token 按分区; 空 token 按归一化课名(复刻 assignGroupIds 语义);
- * 生成的最终 groupId 由 groupIdsAuthoritative=true 声明权威, 落库绕过再分配(§3.4 契约一)。
- */
 internal object SleepyNativeParser {
 
-    /** 两遍解析: 先扫 T 行(表级), 再解析其余行 */
     fun parse(trimmed: String, defaultTableId: Long, defaultColor: String): ScheduleParser.ParseResult {
         val lines = trimmed.lineSequence().map { it.trimEnd('\r') }.toList()
         val dropped = mutableListOf<String>()
         val warnings = mutableListOf<String>()
 
-        // ---- pass 1: T 行 ----
         var tSeen = false
         var tableName = ""
         var startDateStr = ""
@@ -36,14 +26,11 @@ internal object SleepyNativeParser {
             if (line.isEmpty()) continue
             if (!foundMagic) {
                 if (SleepyNativeFormat.detectVersion(line) in 1..Int.MAX_VALUE && idx < 32) {
-                    // detectVersion 逐行调用时窗口语义由外层控制; 这里简单判定单行
                 }
-                // 单行探测: 该行本身是不是 magic
                 if (isMagicLine(line)) { foundMagic = true; bodyStart = idx + 1 }
                 continue
             }
             if (!tSeen && line.uppercase().startsWith("T") && !line.uppercase().startsWith("ND")) {
-                // 显式记录已被 pass1 消化; pass2 走到同前缀时按"二次 T"语义入 dropped
                 tSeen = true
                 val cols = splitCols(line, 1, dropped, warnings)
                 if (cols != null) {
@@ -51,14 +38,12 @@ internal object SleepyNativeParser {
                     startDateStr = cols.getOrNull(1)?.trim() ?: ""
                     maxWeekRaw = cols.getOrNull(2)?.trim()?.toIntOrNull()
                     nodesPerDayRaw = cols.getOrNull(3)?.trim()?.toIntOrNull()
-                    // 扩展键区: key=value
                     for (kv in cols.drop(4)) {
                         val eq = kv.indexOf('=')
                         if (eq > 0) {
                             val k = kv.substring(0, eq).trim()
                             val v = kv.substring(eq + 1).trim()
                             if (k == "n") declaredCount = v.toIntOrNull()
-                            // 未知键静默忽略(v2 契约)
                         }
                     }
                 }
@@ -66,7 +51,6 @@ internal object SleepyNativeParser {
         }
         if (!foundMagic) throw IllegalArgumentException("内部错误: sleepy-v1 解析器被无 magic 文本调用")
 
-        // ---- 表级默认与钳制(§3.5) ----
         val startDate: String = when {
             startDateStr.isEmpty() -> todayMonday()
             else -> SleepyNativeFormat.parseDate(startDateStr) ?: run {
@@ -77,12 +61,10 @@ internal object SleepyNativeParser {
         val maxWeekClamped = clampField(maxWeekRaw, 20, 1, 60, "总周数", warnings)
         val declaredNodes = clampField(nodesPerDayRaw, null, 1, 30, "每天节数", warnings)
 
-        // ---- pass 2: 正文行 ----
         val courses = mutableListOf<CourseEntity>()
         val nodeTimes = sortedMapOf<Int, Pair<LocalTime, LocalTime>>()
         val ndApplied = mutableSetOf<Int>()
         var ndSeen = false
-        // issue#40: P 区块解析态
         var pdSeen = false
         val periodHeaders = mutableListOf<PeriodHeaderInfo>()
         val periodNodeTimes = sortedMapOf<Int, Pair<LocalTime, LocalTime>>()
@@ -96,7 +78,6 @@ internal object SleepyNativeParser {
             val line = raw.trim()
             if (line.isEmpty()) continue
             if (line.startsWith("#")) {
-                // 注释行(非 magic)忽略 — 但 magic 行恰好以 # 开头, 必须先判定
                 if (isMagicLine(line)) {
                     dropped.add(shorten(line))
                     secondTableHeader = true
@@ -105,22 +86,19 @@ internal object SleepyNativeParser {
                 continue
             }
             if (isMagicLine(line)) {
-                // 二次 magic: 不硬拒, 整行上报 + warning(§6.3-P)
                 dropped.add(shorten(line))
                 secondTableHeader = true
                 continue
             }
-            if (seenExactLines.contains(line)) { dropped.add(shorten(line)); continue }  // 字节级重复(§7.9)
+            if (seenExactLines.contains(line)) { dropped.add(shorten(line)); continue }
             val prefix = line.substring(0, 1).uppercase()
 
             when (prefix) {
                 "T" -> {
-                    // 首次 T 行已被 pass 1 消化(tSeen=true), 这里跳过它; 二次 T 行入 dropped
                     if (tSeen) continue
                     dropped.add(shorten(line))
                 }
                 "Z" -> {
-                    // z|chk=crc32:xxxxxxxx — 记录, 结束时校验
                     chkLine = line
                 }
                 "N" -> {
@@ -132,8 +110,6 @@ internal object SleepyNativeParser {
                     }
                 }
                 "P" -> {
-                    // issue#40 §6: 独立时间节次表区块 — P(头) / Pd(预设) / Pn(逐节)。
-                    // 旧版本把 P 系行走"未知行类型"通道丢弃并上报; 本版本解析恢复共享关系。
                     if (line.length >= 2 && (line[1] == 'd' || line[1] == 'D')) {
                         pdSeen = true
                     } else if (line.length >= 3 && (line[1] == 'n' || line[1] == 'N') && line[2] !in "|\\") {
@@ -141,7 +117,6 @@ internal object SleepyNativeParser {
                     } else if (line.contains('|')) {
                         parsePeriodHeader(line, periodHeaders, dropped, warnings)
                     } else {
-                        // 裸 P / Pd 变体残缺 — 上报不硬拒
                         dropped.add(shorten(line))
                     }
                 }
@@ -153,13 +128,11 @@ internal object SleepyNativeParser {
                     )
                 }
                 else -> {
-                    // 未知行类型(v2 信号)或无前缀垃圾 → dropped(诚实上报)
                     dropped.add(shorten(line))
                 }
             }
         }
 
-        // Nd 展开(§5: 冻结 12 节常量)
         if (ndSeen) {
             for (i in SleepyNativeFormat.ND_PRESET.indices) {
                 val node = i + 1
@@ -169,7 +142,6 @@ internal object SleepyNativeParser {
             }
         }
 
-        // issue#40: Pd 展开(同 ND_PRESET 常量) + periodTable 组装
         if (pdSeen && periodHeaders.isNotEmpty()) {
             for (i in SleepyNativeFormat.ND_PRESET.indices) {
                 val node = i + 1
@@ -189,16 +161,13 @@ internal object SleepyNativeParser {
             )
         }
 
-        // chk 校验(§6.3-Q: 警告不硬拒)
         if (chkLine != null) {
             val m = Regex("""chk=([a-z0-9]+):([0-9a-fA-F]{8})""").find(chkLine!!)
             if (m != null) {
                 val algo = m.groupValues[1]
                 if (algo == "crc32") {
-                    // 校验范围 = magic 行(含)至 z 行(不含)的全部字节, 即 trimmed 中 z 行之前 + 结尾换行前的原文
                     val zIdx = lines.indexOfFirst { it.trim() == chkLine }
                     if (zIdx > bodyStart - 1) {
-                        // 用原文(未 trim 前)行 join —— 导出端对 body(不带尾 LF)计算 crc
                         val bodyToChk = lines.subList(0, zIdx).joinToString("\n")
                         val actual = SleepyNativeFormat.crc32(bodyToChk.toByteArray(Charsets.UTF_8))
                         if (!actual.equals(m.groupValues[2], ignoreCase = true)) {
@@ -212,7 +181,6 @@ internal object SleepyNativeParser {
             }
         }
 
-        // n= 计数核对(§8.3: 警告不硬拒)
         if (declaredCount != null && declaredCount != courses.size) {
             warnings.add("课程行计数 n=$declaredCount 与实际 ${courses.size} 不符，文件可能被截断")
         }
@@ -220,7 +188,6 @@ internal object SleepyNativeParser {
             warnings.add("检测到第 2 张表头，其课程已并入当前表")
         }
 
-        // nodesPerDay = max(声明, 课程到达)(§5 优先级)
         val courseReach = courses.maxOfOrNull { it.startNode + it.step - 1 } ?: 0
         var nodesPerDay = declaredNodes ?: maxOf(12, nodeTimes.keys.maxOrNull() ?: 0)
         if (declaredNodes == null && nodeTimes.isEmpty() && courses.isNotEmpty()) {
@@ -231,18 +198,14 @@ internal object SleepyNativeParser {
             warnings.add("课程到达第 $courseReach 节，超过声明的每天节数，已自动扩展")
         }
 
-        // timeJson 序列化(稀疏语义: 只写声明过的节)
         val timeJson = if (nodeTimes.isEmpty()) "" else {
             nodeTimes.entries.joinToString(",", "[", "]") { (node, se) ->
                 """{"node":$node,"start":"${SleepyNativeFormat.fmtTime(se.first)}","end":"${SleepyNativeFormat.fmtTime(se.second)}"}"""
             }
         }
 
-        // ---- groupId 分区(§3.4) ----
         assignFinalGroupIds(courses, tableName)
 
-        // ---- 空表/全丢二分(§7.8) ----
-        // 仅在 C 前缀行存在但全部被丢时失败; 0 行 C 前缀 = 空表成功
         if (seenCourseLines && courses.isEmpty()) {
             throw IllegalArgumentException(
                 "未能解析任何课程（${dropped.size} 行没进去）：${dropped.take(3).joinToString(" / ")}"
@@ -266,14 +229,12 @@ internal object SleepyNativeParser {
     private fun isMagicLine(line: String): Boolean =
         SleepyNativeFormat.detectVersion(line) >= 1
 
-    /** 按半角 | 切列; 恰差 1 列时全角｜作次级分隔符重切一次(§7.6) */
     private fun splitCols(line: String, prefixLen: Int, dropped: MutableList<String>, warnings: MutableList<String>): List<String>? {
         val body = line.substring(prefixLen)
         val cols = splitRespectingEscape(body)
         return cols
     }
 
-    /** 反斜杠感知的竖线切分: \| 不是分隔符 */
     private fun splitRespectingEscape(body: String): List<String> {
         val cols = mutableListOf<String>()
         val sb = StringBuilder()
@@ -302,7 +263,6 @@ internal object SleepyNativeParser {
         return raw
     }
 
-    // ---- N 行 (§5) ----
 
     private fun parseNodeLine(
         line: String,
@@ -320,29 +280,25 @@ internal object SleepyNativeParser {
             return
         }
         if (nodeTimes.containsKey(nodeNo)) {
-            dropped.add(shorten(line))  // 重复节号: 首行生效
+            dropped.add(shorten(line))
             return
         }
         nodeTimes[nodeNo!!] = start!! to end!!
     }
 
-    // ---- P 区块 (issue#40 §6: 独立时间节次表) ----
 
-    /** P 行表级信息(名/源 id/节数) */
     private data class PeriodHeaderInfo(
         val name: String,
         val sourceId: Long,
         val nodesPerDay: Int
     )
 
-    /** P|name|id|nodesPerDay — 形状非法 → dropped(不硬拒, 退回兼容列) */
     private fun parsePeriodHeader(
         line: String,
         into: MutableList<PeriodHeaderInfo>,
         dropped: MutableList<String>,
         warnings: MutableList<String>
     ) {
-        // into 最多收一条 — 二次 P 头 = 形状异常, 丢弃上报
         if (into.isNotEmpty()) { dropped.add(shorten(line)); return }
         val body = line.substring(1)
         val cols = splitRespectingEscape(body)
@@ -357,7 +313,6 @@ internal object SleepyNativeParser {
         into.add(PeriodHeaderInfo(name, id, npd ?: 12))
     }
 
-    /** Pn 节次行: 同 N 行文法(node|start|end) */
     private fun parsePeriodNodeLine(
         body: String,
         nodeTimes: MutableMap<Int, Pair<LocalTime, LocalTime>>,
@@ -373,13 +328,12 @@ internal object SleepyNativeParser {
             return
         }
         if (nodeTimes.containsKey(nodeNo)) {
-            dropped.add(shorten("Pn$body"))  // 重复节号: 首行生效
+            dropped.add(shorten("Pn$body"))
             return
         }
         nodeTimes[nodeNo!!] = start!! to end!!
     }
 
-    // ---- C 行 (§3.1, 恒 10 列 + issue#26 可选第 11 列=课程别名) ----
 
     private fun parseCourseLine(
         line: String,
@@ -390,10 +344,8 @@ internal object SleepyNativeParser {
         dropped: MutableList<String>
     ) {
         var cols = splitRespectingEscape(line.substring(1))
-        // 全角｜次级分隔符: 仅当半角切分列数 < 10 且全角重切恰好补齐到规范列数(10 或 11=带别名)时(§7.6)
         if (cols.size < 10 && cols.none { it.contains('|') }) {
             val alt = splitRespectingEscape(line.substring(1).replace('｜', '|'))
-            // 注意: 上面的 replace 也会替换被转义域内的｜ — 罕见且手输容忍, 精确重切仅在 alt.size ∈ {10, 11} 时采纳
             if (alt.size == 10 || alt.size == 11) cols = alt
         }
 
@@ -401,10 +353,9 @@ internal object SleepyNativeParser {
         fun text(i: Int): String = SleepyNativeFormat.unescape(col(i))
 
         val name = text(0)
-        if (name.isEmpty()) { dropped.add(shorten(line)); return }  // 名称是行存在性唯一充分条件
-        if (name.contains('�')) { dropped.add(shorten(line)); return }  // GBK 乱码 → 响亮丢弃(规范 §7.7)
+        if (name.isEmpty()) { dropped.add(shorten(line)); return }
+        if (name.contains('�')) { dropped.add(shorten(line)); return }
 
-        // day(2列)
         val dayRaw = col(1)
         val dayParsed = SleepyNativeFormat.parseDay(dayRaw)
         val day = when {
@@ -414,7 +365,6 @@ internal object SleepyNativeParser {
             else -> dayParsed
         }
 
-        // nodeSpan(3列)
         val spanRaw = col(2)
         val span = when {
             spanRaw.isEmpty() -> 1 to 1
@@ -425,7 +375,6 @@ internal object SleepyNativeParser {
         if (nodeStart < 1) { nodeStart = 1; markClamped(line, dropped) }
         val step = nodeEnd - nodeStart + 1
 
-        // weekSpec(4列)
         val weekRaw = col(3)
         val weekParsed = when {
             weekRaw.isEmpty() -> SleepyNativeFormat.WeekSpec(1, 16, 3)
@@ -436,11 +385,9 @@ internal object SleepyNativeParser {
         if (wStart < 1) { wStart = 1; markClamped(line, dropped) }
         if (wEnd > 300) { wEnd = 300; markClamped(line, dropped) }
 
-        // teacher(5) room(6) — 自由文本无非法态
         val teacher = text(4)
         val room = text(5)
 
-        // color(7)
         val colorRaw = col(6)
         val color = when {
             colorRaw.isEmpty() || colorRaw == "0" -> defaultColor.ifBlank { SleepyNativeFormat.AUTO_COLOR }
@@ -450,10 +397,8 @@ internal object SleepyNativeParser {
             }
         }
 
-        // note(8)
         val note = text(7)
 
-        // timeSpan(9)
         val timeRaw = col(8)
         var ownTime = false
         var startTime = ""
@@ -468,24 +413,21 @@ internal object SleepyNativeParser {
                     startTime = SleepyNativeFormat.fmtTime(st)
                     endTime = SleepyNativeFormat.fmtTime(et)
                 } else {
-                    markClamped(line, dropped)  // 时间列非法: 课程仍按节点落位
+                    markClamped(line, dropped)
                 }
             } else {
                 markClamped(line, dropped)
             }
         }
 
-        // group(10)
         val token = text(9)
 
-        // issue#26: 可选第 11 列 = 课程别名。缺列/空值 → ""(向后兼容既有 v1 文件);
-        // 形状宽容(自由文本无非法态), 空白归一为 ""。
         val alias = if (cols.size >= 11) text(10) else ""
 
         courses.add(
             CourseEntity(
                 id = 0,
-                groupId = "",   // 分区在 pass 结束后统一分配
+                groupId = "",
                 tableId = defaultTableId,
                 courseName = name,
                 alias = alias,
@@ -499,26 +441,24 @@ internal object SleepyNativeParser {
                 endWeek = wEnd,
                 type = weekParsed.type,
                 color = color,
+                colorRenderVersion = text(11).ifBlank { "legacy" },
+                colorMode = text(12).toIntOrNull() ?: 0,
                 ownTime = ownTime,
                 startTime = startTime,
                 endTime = endTime
             )
         )
-        // token 存到临时通道 — 见下方 tokenByIndex
         tokenByIndex[courses.size - 1] = token
     }
 
-    /** C 行第 10 列 token 的临时通道(不污染 CourseEntity; parse 结束时清空) */
     private val tokenByIndex = mutableMapOf<Int, String>()
 
-    /** 已入库行发生过钳制 → 整行原文入 dropped(§7.3) */
     private fun markClamped(line: String, dropped: MutableList<String>) {
         dropped.add(shorten(line))
     }
 
     private fun shorten(line: String): String = line.take(40)
 
-    /** §3.4: 非空 token 按分区; 空 token 按归一化课名; 确定性 UUID */
     private fun assignFinalGroupIds(courses: MutableList<CourseEntity>, tableName: String) {
         val tokenGroups = mutableMapOf<String, String>()
         val nameGroups = mutableMapOf<String, String>()
@@ -542,5 +482,4 @@ internal object SleepyNativeParser {
     }
 }
 
-/** 解析中间态载体 — 临时 token 附加, 解析后移除 */
 private class MetadataToken(val token: String)

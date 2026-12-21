@@ -5,30 +5,32 @@ import com.imsx3d.classy.ui.component.TimeSlot
 import java.time.LocalTime
 import kotlin.math.abs
 
-/**
- * Pure layout policy for the cards timetable.
- *
- * This deliberately stays independent from Compose so the most important parts of
- * adaptive timetable sizing can be verified with JVM tests.
- */
 object TimetableViewportPolicy {
-    /** Auto-fit ignores the saved manual adjustment without erasing it. */
-    fun effectiveRowScale(adaptive: Boolean, savedScale: Float): Float =
-        if (adaptive) 1f else savedScale
-
-
     const val DEFAULT_ROW_DP = 56f
-    const val FIXED_ROW_DP = 52f // 原固定行高 (issue#8 时代 d(52f)) — 实验室自适应关闭时的基座
+    const val FIXED_ROW_DP = 52f
     const val MIN_ROW_DP = 36f
     const val MAX_ROW_DP = 96f
 
-    /** 网格行间 gap(与 CourseTableView gapH = 4dp×scale 同值), 占位行几何检测用。 */
     const val ROW_GAP_DP = 4f
     const val VERTICAL_GESTURE_THRESHOLD_DP = 8f
     const val VERTICAL_DOMINANCE_RATIO = 1.25f
+    fun wideRowHeightDp(availableHeight: Float, weights: List<Float>, scale: Float): Float =
+        (availableHeight / weights.sum().coerceAtLeast(1f)).coerceIn(
+            MIN_ROW_DP * scale.coerceIn(.7f, 1.3f), FIXED_ROW_DP * scale.coerceIn(.7f, 1.3f) * 1.5f)
+    fun proportionedAutoRowHeightDp(adaptive: Boolean, baseRowHeight: Float,
+        columnWidth: Float, contentScale: Float): Float {
+        if (!adaptive) return baseRowHeight
+        val scale = contentScale.coerceIn(.7f, 1.3f)
+        val cardInset = 3f * scale
+        val visibleWidth = (columnWidth - cardInset).coerceAtLeast(0f)
+        val twoLessons = (visibleWidth * 1.75f + ROW_GAP_DP * scale + cardInset) / 2f
+        val singleLesson = (16f + 13f + 8f + ROW_GAP_DP) * scale + cardInset
+        val target = maxOf(singleLesson, twoLessons)
+        return maxOf(baseRowHeight, target).coerceAtMost(maxOf(baseRowHeight, MAX_ROW_DP * scale))
+    }
+
     val EVENING_START: LocalTime = LocalTime.of(18, 0)
 
-    /** 用户自定义晚间起始 "HH:mm"; 解析失败回退 18:00 (2026-09-16: 不再机械 18:00) */
     fun parseEveningStart(raw: String?): LocalTime =
         raw?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: EVENING_START
 
@@ -37,11 +39,6 @@ object TimetableViewportPolicy {
         val hiddenEveningCount: Int = 0
     )
 
-    /**
-     * Hide only trailing slots starting at 18:00 or later when the whole term has
-     * no course intersecting the evening. A malformed or unresolvable course keeps
-     * the full timetable visible as a safety fallback.
-     */
     fun selectVisibleSlots(
         allCourses: List<CourseEntity>,
         timeSlots: List<TimeSlot>,
@@ -73,7 +70,26 @@ object TimetableViewportPolicy {
         )
     }
 
-    /** Calculate a readable fit height without allowing a short timetable to grow excessively. */
+    fun compressEveningWeight(base: Float, slot: TimeSlot, lessons: List<ScheduleMoment.Lesson?>,
+        enabled: Boolean, eveningStart: LocalTime = EVENING_START): Float =
+        if (enabled && !slot.isPlaceholder && slot.start >= eveningStart &&
+            lessons.none { it == null || it.start < slot.end && it.end > slot.start }) base * .55f else base
+
+    fun emptyEveningRuns(slots: List<TimeSlot>, lessons: List<ScheduleMoment.Lesson?>,
+        enabled: Boolean, eveningStart: LocalTime = EVENING_START): List<IntRange> {
+        if (!enabled || lessons.any { it == null }) return emptyList()
+        val runs = mutableListOf<IntRange>()
+        var first = -1
+        for (i in 0..slots.size) {
+            val slot = slots.getOrNull(i)
+            val empty = slot != null && !slot.isPlaceholder && slot.start >= eveningStart &&
+                lessons.none { it != null && it.start < slot.end && it.end > slot.start }
+            if (empty && first < 0) first = i
+            if (!empty && first >= 0) { runs += first until i; first = -1 }
+        }
+        return runs
+    }
+
     fun fitRowHeightDp(
         availableGridHeightDp: Float,
         slotWeights: List<Float>?,
@@ -92,7 +108,6 @@ object TimetableViewportPolicy {
             .coerceIn(minRow, defaultRow)
     }
 
-    /** 行高基座: 实验室自适应开=拟合高度; 默认关=原固定 52dp×scale */
     fun baseRowHeightDp(
         adaptive: Boolean,
         fitRowHeightDp: Float,
@@ -103,7 +118,6 @@ object TimetableViewportPolicy {
         FIXED_ROW_DP * contentScale.coerceIn(0.7f, 1.3f)
     }
 
-    /** 手动行高 = 基座×手势缩放, 夹在可读上下限内 (缩放可 <1: 允许捏小) */
     fun manualRowHeightDp(
         baseRowHeightDp: Float,
         verticalScale: Float,
@@ -111,7 +125,6 @@ object TimetableViewportPolicy {
         maxRowHeightDp: Float
     ): Float = (baseRowHeightDp * verticalScale).coerceIn(minRowHeightDp, maxRowHeightDp)
 
-    /** True only after a two-finger gesture has a clear vertical intent. */
     fun locksVerticalResize(
         startVerticalSpan: Float,
         currentVerticalSpan: Float,

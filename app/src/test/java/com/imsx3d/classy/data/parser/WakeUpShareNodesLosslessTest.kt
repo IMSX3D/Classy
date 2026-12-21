@@ -4,23 +4,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 合成夹具覆盖 WakeUp 分享文本及 CSV、HTML 的节次上界。
- * 分享课表中的两项课程从第 11 节开始，占 3 节。
- * 导入器需要按照课程结束节次报告每天至少 13 节。
- * 缺少时间行的格式仍应保留课程节次。
- */
 class WakeUpShareNodesLosslessTest {
 
-    /** 八条合成课程，保留分享格式的 URL 编码。 */
     private fun shareText() = """
 【来自Sleepy】
-合成课表分享：
+课程分享：
 
 {
-    "name": "样例课表",
+    "name": "补实验",
     "startDate": "2026-08-31",
-    "courseDetailJson": "%5B%0A++++%7B%0A++++++++%22name%22%3A+%22%E6%BC%94%E7%A4%BA%E5%AE%9E%E9%AA%8C+A-%E6%A0%B7%E6%9D%BF%E6%A5%BC+A%22%2C%0A++++++++%22teacher%22%3A+%22%E7%A4%BA%E4%BE%8B%E6%95%99%E5%B8%88+A%22%2C%0A++++++++%22position%22%3A+%22%E6%A0%B7%E6%9D%BF%E6%A5%BC+A%22%2C%0A++++++++%22day%22%3A+4%2C%0A++++++++%22startNode%22%3A+11%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+6%2C%0A++++++++%22endWeek%22%3A+6%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E6%BC%94%E7%A4%BA%E5%AE%9E%E9%AA%8C+B-%E6%A0%B7%E6%9D%BF%E6%A5%BC+B%22%2C%0A++++++++%22teacher%22%3A+%22%E7%A4%BA%E4%BE%8B%E6%95%99%E5%B8%88+B%22%2C%0A++++++++%22position%22%3A+%22%E6%A0%B7%E6%9D%BF%E6%A5%BC+B%22%2C%0A++++++++%22day%22%3A+4%2C%0A++++++++%22startNode%22%3A+11%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+7%2C%0A++++++++%22endWeek%22%3A+7%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E6%BC%94%E7%A4%BA%E5%AE%9E%E9%AA%8C+C-%E6%A0%B7%E6%9D%BF%E6%A5%BC+C%22%2C%0A++++++++%22teacher%22%3A+%22%E7%A4%BA%E4%BE%8B%E6%95%99%E5%B8%88+C%22%2C%0A++++++++%22position%22%3A+%22%E6%A0%B7%E6%9D%BF%E6%A5%BC+C%22%2C%0A++++++++%22day%22%3A+4%2C%0A++++++++%22startNode%22%3A+11%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+9%2C%0A++++++++%22endWeek%22%3A+9%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E6%BC%94%E7%A4%BA%E5%AE%9E%E9%AA%8C+D-%E6%A0%B7%E6%9D%BF%E6%A5%BC+D%22%2C%0A++++++++%22teacher%22%3A+%22%E7%A4%BA%E4%BE%8B%E6%95%99%E5%B8%88+D%22%2C%0A++++++++%22position%22%3A+%22%E6%A0%B7%E6%9D%BF%E6%A5%BC+D%2F%E6%A0%B7%E6%9D%BF%E6%A5%BC+Z%22%2C%0A++++++++%22day%22%3A+7%2C%0A++++++++%22startNode%22%3A+3%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+6%2C%0A++++++++%22endWeek%22%3A+6%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E6%BC%94%E7%A4%BA%E5%AE%9E%E9%AA%8C+E-%E6%A0%B7%E6%9D%BF%E6%A5%BC+E%22%2C%0A++++++++%22teacher%22%3A+%22%E7%A4%BA%E4%BE%8B%E6%95%99%E5%B8%88+E%22%2C%0A++++++++%22position%22%3A+%22%E6%A0%B7%E6%9D%BF%E6%A5%BC+E%22%2C%0A++++++++%22day%22%3A+7%2C%0A++++++++%22startNode%22%3A+3%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+7%2C%0A++++++++%22endWeek%22%3A+7%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E6%BC%94%E7%A4%BA%E5%AE%9E%E9%AA%8C+F%EF%BC%88%E6%A0%B7%E6%9D%BF%E6%A5%BC+F%EF%BC%89%22%2C%0A++++++++%22teacher%22%3A+%22%E7%A4%BA%E4%BE%8B%E6%95%99%E5%B8%88+F%22%2C%0A++++++++%22position%22%3A+%22%E6%A0%B7%E6%9D%BF%E6%A5%BC+F%22%2C%0A++++++++%22day%22%3A+7%2C%0A++++++++%22startNode%22%3A+6%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+9%2C%0A++++++++%22endWeek%22%3A+9%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E6%BC%94%E7%A4%BA%E5%AE%9E%E9%AA%8C+D-%E6%A0%B7%E6%9D%BF%E6%A5%BC+D%22%2C%0A++++++++%22teacher%22%3A+%22%E7%A4%BA%E4%BE%8B%E6%95%99%E5%B8%88+D%22%2C%0A++++++++%22position%22%3A+%22%E6%A0%B7%E6%9D%BF%E6%A5%BC+D%2F%E6%A0%B7%E6%9D%BF%E6%A5%BC+Z%22%2C%0A++++++++%22day%22%3A+7%2C%0A++++++++%22startNode%22%3A+6%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+6%2C%0A++++++++%22endWeek%22%3A+6%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E6%BC%94%E7%A4%BA%E5%AE%9E%E9%AA%8C+H%EF%BC%88%E6%A0%B7%E6%9D%BF%E6%A5%BC+H%EF%BC%89%22%2C%0A++++++++%22teacher%22%3A+%22%E7%A4%BA%E4%BE%8B%E6%95%99%E5%B8%88+H%22%2C%0A++++++++%22position%22%3A+%22%E6%A0%B7%E6%9D%BF%E6%A5%BC+H%22%2C%0A++++++++%22day%22%3A+7%2C%0A++++++++%22startNode%22%3A+6%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+9%2C%0A++++++++%22endWeek%22%3A+9%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%0A%5D"
+    "courseDetailJson": "%5B%0A++++%7B%0A++++++++%22name%22%3A+%22%E8%BF%88%E5%85%8B%E5%B0%94%E9%80%8A-11%232003-3%22%2C%0A++++++++%22teacher%22%3A+%22%E6%9D%8E%E5%B9%B3%22%2C%0A++++++++%22position%22%3A+%2211%232003%22%2C%0A++++++++%22day%22%3A+4%2C%0A++++++++%22startNode%22%3A+11%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+6%2C%0A++++++++%22endWeek%22%3A+6%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E8%87%AA%E7%BB%84%E6%9C%9B%E8%BF%9C%E9%95%9C%E5%92%8C%E6%98%BE%E5%BE%AE%E9%95%9C-11%232005-3%22%2C%0A++++++++%22teacher%22%3A+%22%E7%8E%8B%E5%BE%B7%E5%85%B4%22%2C%0A++++++++%22position%22%3A+%2211%232005%22%2C%0A++++++++%22day%22%3A+4%2C%0A++++++++%22startNode%22%3A+11%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+7%2C%0A++++++++%22endWeek%22%3A+7%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E5%88%86%E5%85%89%E8%AE%A1-11%232008-3%22%2C%0A++++++++%22teacher%22%3A+%22%E9%99%88%E6%B7%91%E5%A6%8D%22%2C%0A++++++++%22position%22%3A+%2211%232008%22%2C%0A++++++++%22day%22%3A+4%2C%0A++++++++%22startNode%22%3A+11%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+9%2C%0A++++++++%22endWeek%22%3A+9%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E5%85%89%E7%BA%A4%E4%BC%A0%E6%84%9F%E3%80%81%E5%85%89%E7%BA%A4%E9%80%9A%E4%BF%A1-11%232007%2F3006%22%2C%0A++++++++%22teacher%22%3A+%22%E6%88%B4%E5%BC%BA%22%2C%0A++++++++%22position%22%3A+%2211%232007%2F3006%22%2C%0A++++++++%22day%22%3A+7%2C%0A++++++++%22startNode%22%3A+3%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+6%2C%0A++++++++%22endWeek%22%3A+6%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E5%AF%86%E7%AB%8B%E6%A0%B9%E6%B2%B9%E6%BB%B4-11%232006-3%22%2C%0A++++++++%22teacher%22%3A+%22%E7%8E%8B%E5%BE%B7%E5%85%B4%22%2C%0A++++++++%22position%22%3A+%2211%232006%22%2C%0A++++++++%22day%22%3A+7%2C%0A++++++++%22startNode%22%3A+3%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+7%2C%0A++++++++%22endWeek%22%3A+7%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E5%85%89%E7%94%B5%E6%95%88%E5%BA%94%EF%BC%8811%233001%EF%BC%89%22%2C%0A++++++++%22teacher%22%3A+%22%E5%BC%A0%E6%99%93%E5%B3%BB%22%2C%0A++++++++%22position%22%3A+%2211%233001%22%2C%0A++++++++%22day%22%3A+7%2C%0A++++++++%22startNode%22%3A+6%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+9%2C%0A++++++++%22endWeek%22%3A+9%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E5%85%89%E7%BA%A4%E4%BC%A0%E6%84%9F%E3%80%81%E5%85%89%E7%BA%A4%E9%80%9A%E4%BF%A1-11%232007%2F3006%22%2C%0A++++++++%22teacher%22%3A+%22%E6%88%B4%E5%BC%BA%22%2C%0A++++++++%22position%22%3A+%2211%232007%2F3006%22%2C%0A++++++++%22day%22%3A+7%2C%0A++++++++%22startNode%22%3A+6%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+6%2C%0A++++++++%22endWeek%22%3A+6%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%2C%0A++++%7B%0A++++++++%22name%22%3A+%22%E6%BC%94%E7%A4%BA%E5%AE%9E%E9%AA%8C%EF%BC%88%E9%80%B8%E5%A4%AB%E6%A5%BC110%EF%BC%89%22%2C%0A++++++++%22teacher%22%3A+%22%E7%8E%8B%E7%AB%8B%E5%AA%9B%22%2C%0A++++++++%22position%22%3A+%22%E9%80%B8%E5%A4%AB%E6%A5%BC110%22%2C%0A++++++++%22day%22%3A+7%2C%0A++++++++%22startNode%22%3A+6%2C%0A++++++++%22step%22%3A+3%2C%0A++++++++%22startWeek%22%3A+9%2C%0A++++++++%22endWeek%22%3A+9%2C%0A++++++++%22type%22%3A+0%2C%0A++++++++%22color%22%3A+%22%23FF6750A4%22%0A++++%7D%0A%5D"
 }
     """.trimIndent()
 
@@ -35,11 +28,10 @@ class WakeUpShareNodesLosslessTest {
 
     @Test
     fun csv_courses_reach_beyond_time_table_reported() {
-        // CSV: 作息列只声明 1..2 节, 但有课程在 12-13 节
         val csv = """
             课程,教师,教室,星期,节次,周次,开始时间,结束时间
-            示例课程 A,样板楼 A,示例教师,1,12-13,1-16,,
-            示例课程 B,样板楼 B,示例教师,2,1-2,1-16,08:00,09:40
+            高数,张三,A101,1,12-13,1-16,,
+            体育,李四,操场,2,1-2,1-16,08:00,09:40
         """.trimIndent()
         val r = ScheduleParser.parse(csv, defaultTableId = 999L).getOrThrow()
         assertEquals(2, r.courses.size)
@@ -51,7 +43,7 @@ class WakeUpShareNodesLosslessTest {
         val html = """
             <html><body><table>
             <tr><th>课程</th><th>教师</th><th>教室</th><th>星期</th><th>节次</th><th>周次</th></tr>
-            <tr><td>示例课程 C</td><td>样板楼 C</td><td>示例教师</td><td>1</td><td>11-13</td><td>1-16</td></tr>
+            <tr><td>高数</td><td>张三</td><td>A101</td><td>1</td><td>11-13</td><td>1-16</td></tr>
             </table></body></html>
         """.trimIndent()
         val r = ScheduleParser.parse(html, defaultTableId = 999L).getOrThrow()

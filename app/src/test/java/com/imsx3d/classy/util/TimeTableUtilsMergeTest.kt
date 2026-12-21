@@ -3,11 +3,6 @@ package com.imsx3d.classy.util
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * v7.10.16k 无损合并语义 — "哪个大用哪个"(用户 2026-09-03):
- * 原课表 10 节 + 导入源可达 13 节 → 合并结果必须是 13 节, 任何一方不得把另一方压小。
- * 节次时间: 导入源有真实时间用导入源; 导入源没有的回退原表; 两边都没有的用 smart 默认。
- */
 class TimeTableUtilsMergeTest {
 
     private fun json(vararg rows: Triple<Int, String, String>) =
@@ -17,7 +12,6 @@ class TimeTableUtilsMergeTest {
 
     @Test
     fun incoming_declares_13_real_times_over_current_10_result_is_13() {
-        // 原表 10 节真实时间, 导入源带 13 节真实作息 → 结果 13 节, 时间以导入源为准
         val current = json(
             Triple(1, "08:00", "08:45"), Triple(2, "08:50", "09:35"),
             Triple(3, "10:00", "10:45"), Triple(4, "10:50", "11:35"),
@@ -46,8 +40,6 @@ class TimeTableUtilsMergeTest {
 
     @Test
     fun incoming_blank_current_10_courses_reach_13_smart_defaults_fill_tail() {
-        // 用户实际场景: 粘贴文本无 TIME 块(incoming 空), 原表 10 节, 导入课程到 13 节
-        // → 结果 13 节: 1..10 用原表真实时间, 11..13 用 smart 默认, 原表信息绝不丢
         val current = json(
             Triple(1, "08:00", "08:45"), Triple(2, "08:50", "09:35"),
             Triple(3, "10:00", "10:45"), Triple(4, "10:50", "11:35"),
@@ -63,12 +55,12 @@ class TimeTableUtilsMergeTest {
         assertEquals("1..10 保留原表真实时间", "08:00", rows[0].start)
         assertEquals("19:50", rows[9].start)
         assertEquals("11..13 用 smart 默认起始", "20:50", rows[10].start)
-        assertEquals("22:30", rows[12].end)
+        assertEquals("21:45", rows[11].start)
+        assertEquals("23:25", rows[12].end)
     }
 
     @Test
     fun incoming_shorter_than_current_never_shrinks() {
-        // 导入源只声明 5 节, 原表 10 节 → 结果 10 节: 1..5 导入源, 6..10 原表
         val current = json(
             Triple(1, "08:00", "08:45"), Triple(2, "08:50", "09:35"),
             Triple(3, "10:00", "10:45"), Triple(4, "10:50", "11:35"),
@@ -100,8 +92,6 @@ class TimeTableUtilsMergeTest {
 
     @Test
     fun required_node_count_extends_beyond_both_sources() {
-        // 双方都只有 10 节, 但导入课程实际到达 13 节(startNode+step-1=13)
-        // → 必须拓到 13 节, 课程才有格子渲染(无损硬要求)
         val current = json(Triple(1, "08:00", "08:45"))
         val incoming = json(Triple(1, "08:30", "09:10"), Triple(2, "09:20", "10:00"))
 

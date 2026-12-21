@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_row_root"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:background="@android:color/transparent" android:forceDarkAllowed="false"
+    android:paddingVertical="4dp" android:paddingHorizontal="6dp">
+    <ImageView android:id="@+id/widget_row_bar"
+        android:layout_width="4dp" android:layout_height="26dp" />
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="5dp">
+        <TextView android:id="@+id/widget_row_name"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="1dp" android:orientation="horizontal">
+            <TextView android:id="@+id/widget_row_meta"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/widget_row_time"
+                android:layout_width="0dp" android:layout_weight="1.5" android:layout_height="wrap_content"
+                android:layout_marginStart="6dp" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

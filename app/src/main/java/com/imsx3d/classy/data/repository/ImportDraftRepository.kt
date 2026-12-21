@@ -7,7 +7,6 @@ import com.imsx3d.classy.data.jw.JwImportDraftSnapshot
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
-/** Persistence boundary for resumable academic imports. */
 class ImportDraftRepository(private val db: AppDatabase) {
     private val dao = db.importDraftDao()
 

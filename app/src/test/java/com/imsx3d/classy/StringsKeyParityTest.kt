@@ -4,60 +4,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * Strings Key Parity Test — TS-9 Phase1 scaffolding.
- *
- * Phase1 semantics (per plan): assert ONLY that the newly-added
- * `settings_course_colorless` / `settings_course_colorless_sub` keys are present
- * in all supported locale files — do NOT assert full key-set equality, because the
- * repo already has a known 9-line drift (values/ = 449 lines vs zh-rCN = 440).
- *
- * Batch-2 sequencing note: the string KEYS themselves land in batch 3
- * (pure-strings batch). This batch (2) lays the AppPrefs B-key groundwork and
- * the test scaffolding. The parity assertion therefore validates the
- * infrastructure (supported locale dirs + readable strings.xml) now, and the
- * `newKeys` list is the single source of truth that batch 3 will satisfy.
- *
- * This is a pure-JVM test (no Robolectric) — it only touches raw resource
- * files on disk.
- */
 class StringsKeyParityTest {
 
-    /** Chinese (default and explicit qualifier) and English resource directories. */
     private val localeDirs = listOf(
         "values",
         "values-en",
         "values-zh-rCN"
     )
 
-    /**
-     * Single source of truth for the B-key entries that must exist in every
-     * locale once batch 3 lands. Phase1 keys: B title + B subtitle.
-     */
     private val newKeys = listOf(
         "settings_course_colorless",
         "settings_course_colorless_sub"
     )
 
-    /**
-     * 小组件重设计新增 string key (2026-09, feat/widget-fixed-window, 设计 §8)。
-     * 全部支持的 locale 必须齐 (评审 #22: 本测试只查显式列出的键, 新键必须手动登记)。
-     */
     private val widgetRedesignKeys = listOf(
         "widget_footer_more",
         "widget_footer_more_short",
-        // 2026-09-29：滚动方式那一节的 6 条文案（widget_edit_section_scroll /
-        // widget_edit_scroll_subtitle / widget_scroll_dialog_*）随该节一起删除 ——
-        // 三个已收敛组件都走桌面原生滚动，开关本身已无意义。
         "widget_today_wide_label",
         "widget_twoday_wide_label",
         "widget_week_list_wide_label"
     )
 
-    /**
-     * 自定义主题系统新增 string key(2026-09-11,feat/theme-custom-color)。
-     * 全部支持的 locale 必须齐 — 缺任一 = MissingTranslation lint error 回归。
-     */
     private val customThemeKeys = listOf(
         "theme_new",
         "theme_custom_edit",
@@ -84,7 +51,6 @@ class StringsKeyParityTest {
         "theme_editor_delete_confirm_body"
     )
 
-    /** 已删除的每日提醒旧键,任何 locale 复活都表示布局回退。 */
     private val removedReminderKeys = listOf(
         "reminder_daily_switches_title",
         "reminder_daily_master_toggle_title",
@@ -96,13 +62,8 @@ class StringsKeyParityTest {
         File("src/main/res")
     ).first { it.isDirectory }
 
-    /**
-     * issue#40 独立时间节次表新增 string key (2026-09-15, feat/issue40-independent-timetable)。
-     * 全部支持的 locale 必须齐 — 缺任一 = MissingTranslation lint error 回归。
-     */
     private val periodTableKeys = listOf(
         "mine_period_tables",
-        // mine_period_tables_sub 已删(2026-09-16 用户: 「管理各课表共用的作息」副标题冗余)
         "period_tables_title",
         "period_table_bound_count",
         "period_table_new",
@@ -119,10 +80,6 @@ class StringsKeyParityTest {
         "period_table_bind_preview_body"
     )
 
-    /**
-     * issue#23 混合课时自动模式新增 string key (2026-09-20, sdd/task-3)。
-     * 全部支持的 locale 必须齐 — 缺任一 = MissingTranslation lint error 回归。
-     */
     private val mixedDurationKeys = listOf(
         "duration_assign_hint",
         "short_duration",
@@ -217,10 +174,6 @@ class StringsKeyParityTest {
 
     @Test
     fun parity_helper_finds_key_occurrences_consistently() {
-        // Sanity check of the key-matching helper used by Phase1. The helper
-        // must report a count >= 2 for each key once the strings exist. This
-        // test exercises the helper against a synthetic fixture so its logic is
-        // itself covered (and not silently broken when batch 3 wires it up).
         val fixture = """
             <resources>
                 <string name="settings_course_colorless">A</string>

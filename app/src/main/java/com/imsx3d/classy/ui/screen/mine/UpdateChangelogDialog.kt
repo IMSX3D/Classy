@@ -7,36 +7,46 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.imsx3d.classy.R
-import com.imsx3d.classy.ui.theme.SleepyTheme
+import com.imsx3d.classy.ui.classy.ClassyDialog
+import com.imsx3d.classy.ui.classy.ClassyOverlayState
+import com.imsx3d.classy.ui.classy.ClassyU13Button
+import com.imsx3d.classy.ui.component.GlasenseProgressBar
 import com.imsx3d.classy.util.MarkdownBlocks
-import com.imsx3d.classy.ui.theme.primaryFilledButtonColors
+import com.imsx3d.classy.ui.classy.ClassyType
+import com.imsx3d.classy.util.isValidDownloadUrl
+
+enum class UpdateFailureStage { Check, Download, Verification, Installer }
 
 sealed class UpdateUiState {
     object Idle : UpdateUiState()
     object Checking : UpdateUiState()
     data class NoUpdate(val version: String) : UpdateUiState()
     data class UpdateAvailable(val version: String, val changelog: String, val url: String) : UpdateUiState()
-    data class Downloading(val progress: Int) : UpdateUiState()
+    data class Downloading(val progress: Int, val version: String = "") : UpdateUiState()
     object Installing : UpdateUiState()
-    data class Failed(val message: String, val version: String = "", val changelog: String = "", val url: String = "", val isCheckFailure: Boolean = false) : UpdateUiState()
+    class Failed(val stage: UpdateFailureStage, val version: String = "", val changelog: String = "", val url: String = "") : UpdateUiState()
 }
 
 @Composable
@@ -49,185 +59,114 @@ fun UpdateChangelogDialog(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val colors = MaterialTheme.colorScheme
-    when (state) {
-        is UpdateUiState.UpdateAvailable, is UpdateUiState.Downloading,
-        is UpdateUiState.Failed, is UpdateUiState.Installing -> {
-            val version = when (state) {
-                is UpdateUiState.UpdateAvailable -> state.version
-                is UpdateUiState.Downloading -> ""
-                is UpdateUiState.Failed -> state.version
-                is UpdateUiState.Installing -> ""
-                else -> ""
+    val current = rememberUpdatedState(state)
+    val dialog = remember { ClassyOverlayState<String>("") }
+    var lastPanel by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Checking) }
+    var keepResult by remember { mutableStateOf(false) }
+    val panel = when (state) {
+        UpdateUiState.Idle, is UpdateUiState.NoUpdate -> lastPanel
+        else -> state
+    }
+    SideEffect { lastPanel = panel }
+    LaunchedEffect(state) {
+        if (state is UpdateUiState.Checking || state is UpdateUiState.UpdateAvailable ||
+            state is UpdateUiState.Downloading || state is UpdateUiState.Installing || state is UpdateUiState.Failed) {
+            if (!dialog.isOpen) dialog.open()
+        }
+    }
+    suspend fun awaitCompletion(): UpdateUiState = snapshotFlow { current.value }.first {
+        it !is UpdateUiState.Downloading && it !is UpdateUiState.Checking
+    }
+    fun keepPanel(finished: UpdateUiState) = finished is UpdateUiState.UpdateAvailable ||
+        finished is UpdateUiState.Installing || finished is UpdateUiState.Failed
+    LaunchedEffect(dialog) {
+        snapshotFlow { current.value }.collect { value ->
+            if ((value is UpdateUiState.Checking || value is UpdateUiState.Downloading) && !dialog.busy) {
+                if (!dialog.isOpen) dialog.open()
+                if (dialog.beginConfirm() == null) return@collect
+                val finished = awaitCompletion()
+                dialog.succeeded()
+                if (keepPanel(finished)) dialog.open()
             }
-            val changelog = when (state) {
-                is UpdateUiState.UpdateAvailable -> state.changelog
-                is UpdateUiState.Downloading -> ""
-                is UpdateUiState.Failed -> state.changelog
-                else -> ""
-            }
-            val url = when (state) {
-                is UpdateUiState.UpdateAvailable -> state.url
-                is UpdateUiState.Downloading -> ""
-                is UpdateUiState.Failed -> state.url
-                else -> ""
-            }
-            val progress = (state as? UpdateUiState.Downloading)?.progress ?: -1
-            val isFailed = state is UpdateUiState.Failed
-            val failMsg = (state as? UpdateUiState.Failed)?.message ?: ""
-
-            AlertDialog(
-                onDismissRequest = {
-                    if (state !is UpdateUiState.Downloading) onDismiss()
-                },
-                titleContentColor = colors.onSurface,
-                title = {
-                    Text(
-                        when (state) {
-                            is UpdateUiState.Installing -> stringResource(R.string.update_installing)
-                            is UpdateUiState.Downloading -> stringResource(R.string.update_downloading, (state as UpdateUiState.Downloading).progress)
-                            else -> stringResource(R.string.update_found_title, version)
-                        },
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                text = {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        if (isFailed) {
-                            Text(
-                                stringResource(R.string.update_download_failed, failMsg),
-                                color = colors.error,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        if (progress >= 0) {
-                            com.imsx3d.classy.ui.component.GlasenseProgressBar(
-                                progress = progress / 100f,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                stringResource(R.string.update_downloading, progress),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        if (state is UpdateUiState.UpdateAvailable && !com.imsx3d.classy.util.isValidDownloadUrl(url)) {
-                            Text("发现新版本，但适用于此设备的安装包尚未就绪。请稍后重试或查看发布页。", color = colors.onSurfaceVariant)
-                        }
-                        if (changelog.isNotBlank()) {
-                            // 确定性 Markdown 渲染: MarkdownBlocks 解析出块结构,
-                            // 这里显式排版 — 标题层级/列表缩进/粗体/链接都有确定的视觉结果。
-                            // 之前用 MarkdownText(Markwon) 黑盒, 真机上标题列表与正文无视觉差异。
-                            MarkdownChangelog(
-                                markdown = changelog,
-                                textColor = colors.onSurfaceVariant,
-                                accentColor = colors.primary
-                            )
-                        }
-                    }
-                },
-                confirmButton = {
-                    // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 次级动作换 secondary 色块, 保持等高一行
-                    when (state) {
-                        is UpdateUiState.UpdateAvailable -> {
-                            androidx.compose.foundation.layout.Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
-                            ) {
-                                Button(
-                                    onClick = onDismiss,
-                                    modifier = Modifier.weight(1f),
-                                    shape = SleepyTheme.Buttons.shape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colors.secondaryContainer,
-                                        contentColor = colors.onSecondaryContainer
-                                    )
-                                ) {
-                                    Text(stringResource(R.string.update_cancel), maxLines = 1)
-                                }
-                                Button(
-                colors = primaryFilledButtonColors(),
-                                    onClick = {
-                                        if (com.imsx3d.classy.util.isValidDownloadUrl(url)) onDownload(version, changelog, url)
-                                        else {
-                                            val release = "${com.imsx3d.classy.util.AppIdentity.REPO_URL}/releases"
-                                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(release)))
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    shape = SleepyTheme.Buttons.shape
-                                ) {
-                                    Text(if (com.imsx3d.classy.util.isValidDownloadUrl(url)) stringResource(R.string.update_download) else "查看发布页", maxLines = 1)
-                                }
-                            }
-                        }
-                        is UpdateUiState.Downloading -> {
-                            Button(
-                                onClick = { onCancelDownload() },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = SleepyTheme.Buttons.shape,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = colors.secondaryContainer,
-                                    contentColor = colors.onSecondaryContainer
-                                )
-                            ) {
-                                Text(stringResource(R.string.update_cancel), maxLines = 1)
-                            }
-                        }
-                        is UpdateUiState.Failed -> {
-                            androidx.compose.foundation.layout.Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
-                            ) {
-                                Button(
-                                    onClick = onDismiss,
-                                    modifier = Modifier.weight(1f),
-                                    shape = SleepyTheme.Buttons.shape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colors.secondaryContainer,
-                                        contentColor = colors.onSecondaryContainer
-                                    )
-                                ) {
-                                    Text(stringResource(R.string.update_cancel), maxLines = 1)
-                                }
-                                Button(
-                colors = primaryFilledButtonColors(),
-                                    onClick = { onRetry(version, changelog, url) },
-                                    modifier = Modifier.weight(1f),
-                                    shape = SleepyTheme.Buttons.shape
-                                ) {
-                                    Text(stringResource(R.string.update_retry), maxLines = 1)
-                                }
-                            }
-                        }
-                        is UpdateUiState.Installing -> { /* 无按钮,等系统安装器 */ }
-                        else -> {}
+        }
+    }
+    val active = panel is UpdateUiState.Checking || panel is UpdateUiState.Downloading
+    ClassyDialog(dialog,
+        title = when (panel) {
+            UpdateUiState.Installing -> stringResource(R.string.dialogs_installer_opened)
+            is UpdateUiState.UpdateAvailable -> stringResource(R.string.update_found_title, panel.version)
+            is UpdateUiState.Downloading -> if (panel.version.isNotBlank()) stringResource(R.string.update_found_title, panel.version)
+                else stringResource(R.string.about_section_update)
+            else -> stringResource(R.string.about_section_update)
+        }, confirmLabel = when (panel) {
+            UpdateUiState.Installing -> stringResource(R.string.action_close)
+            is UpdateUiState.Failed -> stringResource(R.string.update_retry)
+            is UpdateUiState.UpdateAvailable -> stringResource(
+                if (isValidDownloadUrl(panel.url)) R.string.update_download else R.string.dialogs_view_release
+            )
+            else -> ""
+        },
+        cancelLabel = if (panel is UpdateUiState.Installing || active) null else stringResource(R.string.update_cancel),
+        showButtons = !active,
+        onClosed = onDismiss,
+        closeOnConfirm = { !keepResult },
+        onConfirm = {
+            keepResult = false
+            val before = current.value
+            when (before) {
+                is UpdateUiState.UpdateAvailable -> {
+                    if (isValidDownloadUrl(before.url)) {
+                        onDownload(before.version, before.changelog, before.url)
+                        snapshotFlow { current.value }.first { it != before }
+                        keepResult = keepPanel(awaitCompletion())
+                    } else {
+                        val release = "${com.imsx3d.classy.util.AppIdentity.REPO_URL}/releases"
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(release)))
                     }
                 }
-            )
+                is UpdateUiState.Failed -> {
+                    onRetry(before.version, before.changelog, before.url)
+                    snapshotFlow { current.value }.first { it != before }
+                    keepResult = keepPanel(awaitCompletion())
+                }
+                else -> Unit
+            }
+        }) {
+        when (panel) {
+            UpdateUiState.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.width(20.dp).height(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.about_update_checking))
+            }
+            is UpdateUiState.Failed -> Text(stringResource(when (panel.stage) {
+                UpdateFailureStage.Check -> R.string.update_check_error
+                UpdateFailureStage.Download -> R.string.update_download_error
+                UpdateFailureStage.Verification -> R.string.update_verification_error
+                UpdateFailureStage.Installer -> R.string.update_installer_error
+            }), color = colors.error)
+            is UpdateUiState.Downloading -> {
+                GlasenseProgressBar(panel.progress / 100f, Modifier.fillMaxWidth())
+                Text(stringResource(R.string.update_downloading, panel.progress))
+                ClassyU13Button(stringResource(R.string.dialogs_cancel_download), enabled = state == panel,
+                    modifier = Modifier.fillMaxWidth(), neutral = true, onClick = onCancelDownload)
+            }
+            is UpdateUiState.UpdateAvailable -> {
+                if (!isValidDownloadUrl(panel.url)) Text(stringResource(R.string.dialogs_update_not_ready), color = colors.onSurfaceVariant)
+                if (panel.changelog.isNotBlank()) MarkdownChangelog(panel.changelog, colors.onSurface, colors.onSurfaceVariant)
+            }
+            else -> Unit
         }
-        else -> { /* Idle/Checking/NoUpdate 不弹窗 */ }
     }
 }
 
-/**
- * 更新日志的确定性 Markdown 排版。
- * 块级: ## 标题(层级字号) / - 列表(圆点+缩进) / 普通段落。
- * 行内: **粗体** / `代码` / [链接]。
- * 排版完全由本函数决定, 无第三方渲染依赖。
- */
 @Composable
 private fun MarkdownChangelog(markdown: String, textColor: androidx.compose.ui.graphics.Color, accentColor: androidx.compose.ui.graphics.Color) {
-    val body = MaterialTheme.typography.bodySmall
+    val body = MaterialTheme.typography.bodyMedium
     Column {
         for (block in MarkdownBlocks.parse(markdown)) {
             when (block) {
                 is MarkdownBlocks.Block.Heading -> Text(
                     text = block.text,
-                    // UI-31a：角色表里每档都备好了字重 —— 1/2 级本就是 SemiBold（原来的 copy 是冗余），
-                    // 3 级要的"14 + SemiBold"就是 labelLarge，不再手写 fontWeight。
                     style = when (block.level) {
                         1 -> MaterialTheme.typography.titleLarge
                         2 -> MaterialTheme.typography.titleMedium
@@ -241,7 +180,7 @@ private fun MarkdownChangelog(markdown: String, textColor: androidx.compose.ui.g
                             Text("•", style = body.copy(color = accentColor))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                inlineAnnotated(item, textColor, accentColor),
+                                inlineAnnotated(item, textColor),
                                 style = body.copy(color = textColor),
                                 modifier = Modifier.weight(1f)
                             )
@@ -249,7 +188,7 @@ private fun MarkdownChangelog(markdown: String, textColor: androidx.compose.ui.g
                     }
                 }
                 is MarkdownBlocks.Block.Paragraph -> Text(
-                    text = inlineAnnotated(block.text, textColor, accentColor),
+                    text = inlineAnnotated(block.text, textColor),
                     style = body.copy(color = textColor),
                     modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
                 )
@@ -258,8 +197,7 @@ private fun MarkdownChangelog(markdown: String, textColor: androidx.compose.ui.g
     }
 }
 
-/** 行内粗体/代码/链接 → AnnotatedString span */
-private fun inlineAnnotated(text: String, textColor: androidx.compose.ui.graphics.Color, accentColor: androidx.compose.ui.graphics.Color) =
+internal fun inlineAnnotated(text: String, textColor: androidx.compose.ui.graphics.Color) =
     buildAnnotatedString {
         for (span in MarkdownBlocks.parseInline(text)) {
             when (span) {
@@ -277,7 +215,7 @@ private fun inlineAnnotated(text: String, textColor: androidx.compose.ui.graphic
                 is MarkdownBlocks.Inline.Link -> {
                     val start = length
                     append(span.text)
-                    addStyle(SpanStyle(color = accentColor, textDecoration = TextDecoration.Underline), start, length)
+                    addStyle(SpanStyle(fontWeight = ClassyType.calloutEmphasized.fontWeight, color = textColor), start, length)
                 }
             }
         }

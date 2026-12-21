@@ -7,13 +7,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * issue #28: NEU ICS import → Sleepy ICS export → re-import round-trip.
- *
- * The real NEU export embeds a custom PRODID, but the parser must preserve
- * day/node/step/weeks and the exporter must re-emit a Sleepy ICS that survives
- * a second parse (lossless closure).
- */
 class NeuRoundTripIcsTest {
 
     @Test
@@ -42,12 +35,10 @@ class NeuRoundTripIcsTest {
             first.courses.size,
             second.courses.size
         )
-        // Day 1..7 only.
         assertTrue(
             "Days must stay within 1..7",
             second.courses.all { it.day in 1..7 }
         )
-        // Re-imported nodes must fit within the originally harvested window.
         val maxNode = first.nodesPerDay
         assertTrue(
             "Second-parse nodes must stay within nodesPerDay=$maxNode, got ${second.courses.map { it.startNode + it.step - 1 }.maxOrNull()}",

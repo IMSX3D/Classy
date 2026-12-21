@@ -1,5 +1,6 @@
 package com.imsx3d.classy.ui.component
 
+import com.imsx3d.classy.ui.classy.ClassyShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -49,16 +49,6 @@ import com.imsx3d.classy.ui.theme.SleepyTheme
 import com.imsx3d.classy.ui.theme.selectedSurfaceColors
 import com.imsx3d.classy.ui.component.GlasenseIconButton
 import com.imsx3d.classy.ui.theme.noRippleClickable
-/**
- * v1.0.16 智慧节次编辑器（自动模式）
- *
- * 类比编辑课程选"上课星期"：每个 break 模板下面一行卡片
- * （1.5, 2.5, ..., (N-1).5），点选表示"该位置使用这个 break"。
- *
- * - 同组内多选
- * - 跨组互斥（同一 transition 只能属于一个 break）
- * - 未选中的位置 = 0 分钟（连续上课）
- */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AdvancedSmartPeriodEditor(
@@ -70,13 +60,9 @@ fun AdvancedSmartPeriodEditor(
     val breakAssigns = config.effectiveAssignments()
     val durationAssigns = config.effectivePeriodAssignments()
 
-    // 注意：不能在 Column.verticalScroll() 嵌套 LazyColumn 中，
-    // 否则会被检测为"无限垂直约束"导致 IllegalStateException。
-    // 外层 EditTableScreen 是 LazyColumn，这里只填内容、不滚。
     Column(
         modifier = modifier.fillMaxWidth()
     ) {
-        // ===== 输入区 =====
         Text(
             stringResource(R.string.edit_period_input),
             style = MaterialTheme.typography.titleSmall,
@@ -84,7 +70,6 @@ fun AdvancedSmartPeriodEditor(
             modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
         )
 
-        // 每节时长 + 总节数
         AdaptiveEditorFields(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
             NumberField(
                 label = stringResource(R.string.edit_period_duration_label),
@@ -104,7 +89,6 @@ fun AdvancedSmartPeriodEditor(
             )
         }
 
-        // 第一节开始时间
         TimePickerField(
             value = config.startTime,
             onValueChange = { onConfigChange(config.copy(startTime = it)) },
@@ -112,7 +96,6 @@ fun AdvancedSmartPeriodEditor(
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
         )
 
-        // 添加 duration
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -131,7 +114,6 @@ fun AdvancedSmartPeriodEditor(
             )
         }
 
-        // ===== Duration 分组区 =====
         if (config.durations.isNotEmpty()) {
             Text(
                 stringResource(R.string.duration_assign_hint),
@@ -172,7 +154,6 @@ fun AdvancedSmartPeriodEditor(
             }
         }
 
-        // 添加 break
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -191,7 +172,6 @@ fun AdvancedSmartPeriodEditor(
             )
         }
 
-        // ===== Break 分组区 =====
         if (config.breaks.isNotEmpty()) {
             Text(
                 stringResource(R.string.break_assign_hint),
@@ -222,10 +202,6 @@ fun AdvancedSmartPeriodEditor(
                         onConfigChange(config.copy(transitionAssignments = newAssigns))
                     },
                     onDelete = {
-                        // 删除组后索引重映射：被删组清空 + 大于被删索引的全部减 1。
-                        // 之前只把 ==groupIdx 的置 null，breaks.removeAt 后所有 >groupIdx 的
-                        // 索引指向错位元素，被 effectiveAssignments 判越界置 null——
-                        // 删一个课间组，其后所有课间的分配静默清空。
                         val newAssigns = breakAssigns.map { v ->
                             when {
                                 v == groupIdx -> null
@@ -242,7 +218,6 @@ fun AdvancedSmartPeriodEditor(
             }
         }
 
-        // ===== 预览 =====
         Spacer(Modifier.height(16.dp))
         Text(
             stringResource(R.string.preview),
@@ -264,8 +239,6 @@ private fun BreakGroupSection(
     onToggle: (Int) -> Unit,
     onDelete: () -> Unit
 ) {
-    // UI-4s: 不再用 tertiary —— Glasense 桥接未重映射该槽位，会漏出 M3 默认玫瑰粉（非主题色）。
-    // 长/短两族改用同一主色，区分交回给文案（"长休息/短休息"）与分组的标题行。
     val groupColor = MaterialTheme.colorScheme.primary
     AssignmentGroupSection(
         headerText = breakOption.displayLabel(groupIdx),
@@ -292,7 +265,7 @@ private fun DurationGroupSection(
     onToggle: (Int) -> Unit,
     onDelete: () -> Unit
 ) {
-    val groupColor = MaterialTheme.colorScheme.primary  // UI-4s: 同上，弃用 tertiary
+    val groupColor = MaterialTheme.colorScheme.primary
     AssignmentGroupSection(
         headerText = durationOption.displayLabel(groupIdx),
         groupColor = groupColor,
@@ -308,10 +281,6 @@ private fun DurationGroupSection(
     )
 }
 
-/**
- * 共享的"分组赋值"编辑器：与 [BreakGroupSection] / [DurationGroupSection] 同构。
- * 卡片布局、删除-重映射、分钟数字字段全部共用，调用方只负责传 label 渲染器和业务侧事件。
- */
 @Composable
 private fun AssignmentGroupSection(
     headerText: String,
@@ -335,16 +304,14 @@ private fun AssignmentGroupSection(
             .background(colors.surfaceContainerLow, SleepyTheme.shapes.medium)
             .padding(12.dp)
     ) {
-        // Header: 名称 + 分钟数 + 删除
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         ) {
-            // 颜色 chip
             Box(
                 modifier = Modifier
                     .size(10.dp)
-                    .background(groupColor, RoundedCornerShape(50))
+                    .background(groupColor, ClassyShapes.capsule)
             )
             Spacer(Modifier.width(8.dp))
             Text(
@@ -368,7 +335,6 @@ private fun AssignmentGroupSection(
                 compact = true)
         }
 
-        // 位置卡片网格
         if (slotCount > 0) {
             val cardsPerRow = 8
             val rows = (0 until slotCount).chunked(cardsPerRow)
@@ -388,7 +354,6 @@ private fun AssignmentGroupSection(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        // 填满空位
                         repeat(cardsPerRow - rowIndices.size) {
                             Spacer(Modifier.weight(1f))
                         }
@@ -415,18 +380,16 @@ private fun PositionCard(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    // UI-4s: 选中块走共享"选中面"取色。
-    // 原来用 `colors.onPrimary` 当选中字色是**错配**：这个底色是 groupColor（primary 族），
-    // 深色下 primary 是浅色调 → onPrimary 近黑，压在亮块上会糊（同今日胶囊那个坑）。
-    val selSurface = selectedSurfaceColors()
+    val selSurface = selectedSurfaceColors(colors.surfaceContainerHigh)
     val bg = if (selected) selSurface.container else colors.surfaceContainerHigh
     val fg = if (selected) selSurface.content else colors.onSurfaceVariant
     Box(
         modifier = modifier
             .heightIn(min = 36.dp)
-            .background(bg, SleepyTheme.shapes.small)
-            .noRippleClickable(feedbackShape = SleepyTheme.shapes.small, onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(com.imsx3d.classy.ui.theme.SelectionStyle.Inset)
+            .background(bg, com.imsx3d.classy.ui.theme.SelectionStyle.Shape)
+            .noRippleClickable(feedbackShape = com.imsx3d.classy.ui.theme.SelectionStyle.Shape, onClick = onClick)
+            .padding(vertical = com.imsx3d.classy.ui.theme.SelectionStyle.Inset),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -572,5 +535,3 @@ private fun AddBreakChip(
         modifier = modifier
     )
 }
-
-// smartConfigToRows 死函数已删（全库零调用; 调用方直接用 SmartPeriodConfig.derive()）

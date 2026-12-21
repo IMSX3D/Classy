@@ -1,0 +1,81 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="bg_open">打开</string>
+    <string name="bg_panel">背景调节面板</string>
+    <string name="bg_panel_height">切换面板高度</string>
+    <string name="bg_measuring">正在检查文字清晰度…</string>
+    <string name="bg_header">顶栏</string>
+    <string name="bg_axis">节次轴</string>
+    <string name="bg_contrast">%1$s：主文字 %2$.2f · 次要文字 %3$.2f</string>
+    <string name="bg_readable">文字清晰</string>
+    <string name="bg_low_contrast">部分文字可能看不清</string>
+    <string name="bg_fix_veil">铺读字纱</string>
+    <string name="bg_fix_visibility">降低可见度</string>
+    <string name="bg_none_hint">使用页面底色</string>
+    <string name="bg_vivid">活力</string>
+    <string name="bg_composition">构图 %1$d</string>
+    <string name="bg_position">定位图片</string>
+    <string name="bg_position_hint">拖动移动 · 双指缩放</string>
+    <string name="bg_done">完成</string>
+    <string name="bg_brightness">亮度</string>
+    <string name="bg_contrast_amount">对比度</string>
+    <string name="bg_vignette">暗角</string>
+    <string name="bg_tint">着色浓度</string>
+    <string name="bg_hue">色调</string>
+    <string name="bg_zoom">缩放</string>
+    <string-array name="bg_modes">
+        <item>无</item>
+        <item>弥散</item>
+        <item>图片</item>
+        <item>风格</item>
+    </string-array>
+    <string-array name="bg_mesh_names">
+        <item>主题色</item>
+        <item>海盐</item>
+        <item>落日</item>
+        <item>薰衣草</item>
+        <item>极光</item>
+        <item>奶油</item>
+        <item>灰雾</item>
+        <item>夜幕</item>
+        <item>沙丘</item>
+    </string-array>
+    <string-array name="bg_style_names">
+        <item>孟菲斯</item>
+        <item>纸张层叠</item>
+        <item>有机色团</item>
+        <item>等高线</item>
+        <item>复古条纹</item>
+        <item>波普网点</item>
+        <item>散景光斑</item>
+    </string-array>
+    <string name="bg_mesh_designer">弥散设计器</string>
+    <string name="bg_chroma">彩度</string>
+    <string name="bg_glow_strength">辉光强度</string>
+    <string name="bg_glow_radius">辉光范围</string>
+    <string name="bg_glow_stretch">辉光拉长</string>
+    <string name="bg_glow_angle">辉光角度</string>
+    <string name="bg_flow">流动</string>
+    <string name="bg_mesh_advanced">高级：色点与光源</string>
+    <string name="bg_mesh_drag_hint">点色点切换角色，拖动交换位置；金色圆点可拖动光源</string>
+    <string name="bg_glow_x">光源横向</string>
+    <string name="bg_glow_y">光源纵向</string>
+    <string name="bg_mesh_derive">编辑后，深色由同一套颜色自动派生。</string>
+    <string name="bg_mesh_reset">恢复起步预设</string>
+    <string-array name="bg_hue_names">
+        <item>主色相</item>
+        <item>副色相</item>
+        <item>点睛色相</item>
+    </string-array>
+    <string-array name="bg_layout_names">
+        <item>对角</item>
+        <item>潮汐</item>
+        <item>低日</item>
+        <item>蜿蜒</item>
+        <item>光幕</item>
+        <item>漂移</item>
+        <item>轻纱</item>
+        <item>夜幕</item>
+        <item>斜扫</item>
+    </string-array>
+</resources>

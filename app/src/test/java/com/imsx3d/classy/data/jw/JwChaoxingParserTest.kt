@@ -5,13 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * 超星学习通/ChaoXing 综合教务解析器测试。
- *
- * 数据源: 吉林工商学院采集包 (sleepy-adapt-0905-215140, 2026-09-05)。
- * queryKbForGrdb 个人课表 JSON, 22 行单节粒度行, xjc=节号, xingqi=星期,
- * zcstr 逗号周次串, kcmc/tmc/croommc 需剥离 <a> 标签。
- */
 class JwChaoxingParserTest {
 
     private fun loadFixture(): String =
@@ -24,7 +17,6 @@ class JwChaoxingParserTest {
     @Test
     fun `parses 22 single-period rows into 11 merged continuous-block courses`() {
         val courses = parse()
-        // 22 行单节 → 相邻同课合并连堂后 11 条
         assertEquals(11, courses.size)
     }
 
@@ -34,7 +26,7 @@ class JwChaoxingParserTest {
         assertEquals(2, c.endNode)
         assertEquals(1, c.startWeek)
         assertEquals(12, c.endWeek)
-        assertEquals(0, c.type) // 1..12 连续 → 每周
+        assertEquals(0, c.type)
         assertEquals("王锐", c.teacher)
         assertEquals("三教337", c.room)
     }
@@ -42,8 +34,6 @@ class JwChaoxingParserTest {
     @Test
     fun `strips anchor tags from course teacher and room`() {
         val courses = parse()
-        // 采集包班级表里 kcmc/tmc/croommc 带openKckb等onclick链接; 个人表行也可能带 —
-        // 解析后任何字段都不应含 '<' 或 "javascript:"
         for (c in courses) {
             assertTrue("${c.name} 含HTML", !c.name.contains('<') && !c.name.contains("javascript:"))
             assertTrue("${c.teacher} 含HTML", !c.teacher.contains('<'))
@@ -71,7 +61,6 @@ class JwChaoxingParserTest {
 
     @Test
     fun `odd-week-only course yields type 1 single week`() {
-        // 构造: 周次串全是奇数 → 单周
         val src = """{"xnxq":"2026-2027-1","rows":[
             {"kcmc":"测试单周课","xjc":"3","xingqi":3,"zcstr":"1,3,5,7,9","tmc":"师","croommc":"室"}
         ]}"""
@@ -94,7 +83,6 @@ class JwChaoxingParserTest {
 
     @Test
     fun `gapped week list splits into segments with same type`() {
-        // 1,2,3,8,9 → 两段 [1-3] [8-9], 每周
         val src = """{"xnxq":"2026-2027-1","rows":[
             {"kcmc":"分段课","xjc":"1","xingqi":1,"zcstr":"1,2,3,8,9","tmc":"","croommc":""}
         ]}"""
@@ -106,7 +94,6 @@ class JwChaoxingParserTest {
 
     @Test
     fun `missing xjc falls back to rqxl remainder`() {
-        // xjc 缺位 → rqxl=403 → 周四第3节
         val src = """{"xnxq":"2026-2027-1","rows":[
             {"kcmc":"节次回退课","rqxl":"403","zcstr":"1-16","tmc":"","croommc":""}
         ]}"""
@@ -118,7 +105,6 @@ class JwChaoxingParserTest {
 
     @Test
     fun `zcstr dash range form expands like comma form`() {
-        // 部分部署 zcstr 可能是 "1-16" 区间形态
         val src = """{"xnxq":"2026-2027-1","rows":[
             {"kcmc":"区间周次课","xjc":"2","xingqi":2,"zcstr":"1-16","tmc":"","croommc":""}
         ]}"""

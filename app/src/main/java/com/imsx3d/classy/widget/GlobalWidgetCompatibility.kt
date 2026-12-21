@@ -1,12 +1,5 @@
 package com.imsx3d.classy.widget
 
-/**
- * APK-side compatibility boundary for Android launchers worldwide.
- *
- * Every Android-compatible vendor in this registry consumes the public
- * AppWidget provider contract. Private negative-one-screen cards are recorded
- * as platform-bound capabilities, not guessed manifest extensions.
- */
 enum class WidgetIntegrationTier {
     STANDARD_APP_WIDGET,
     PUBLIC_VENDOR_EXTENSION,

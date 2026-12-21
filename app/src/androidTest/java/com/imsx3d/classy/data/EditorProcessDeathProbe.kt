@@ -11,7 +11,6 @@ import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/** Opt-in external process-kill probe. Uses a separate persistent database, never the app database. */
 class EditorProcessDeathProbe {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val name = "editor-process-probe.db"

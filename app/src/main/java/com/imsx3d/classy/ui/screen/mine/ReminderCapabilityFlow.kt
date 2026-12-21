@@ -3,7 +3,6 @@ package com.imsx3d.classy.ui.screen.mine
 import com.imsx3d.classy.widget.notification.VendorCapabilityState
 import com.imsx3d.classy.widget.notification.VendorLiveNotificationCapability
 
-/** Pure decisions shared by the notification settings UI and JVM contracts. */
 internal fun capabilityInspectionOrder(notificationPermissionGranted: Boolean): List<String> =
     if (notificationPermissionGranted) listOf("notification", "vendor") else listOf("notification")
 

@@ -1,6 +1,8 @@
 package com.imsx3d.classy.ui.screen.mine
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
@@ -19,43 +21,58 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Class
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.imsx3d.classy.R
 import com.imsx3d.classy.data.entity.CourseEntity
-import com.imsx3d.classy.ui.component.SettingsScaffold
+import com.imsx3d.classy.ui.component.MetadataItem
+import com.imsx3d.classy.ui.component.SettingsFamilyScaffold
+import androidx.compose.material3.HorizontalDivider
+import com.imsx3d.classy.ui.classy.ClassyHeaderIconButton
+import com.imsx3d.classy.ui.classy.ClassyType
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import com.imsx3d.classy.ui.classy.ClassyShapes
+import com.imsx3d.classy.ui.screen.schedule.ScheduleState
 import com.imsx3d.classy.ui.screen.schedule.ScheduleViewModel
-import com.imsx3d.classy.ui.theme.SleepyTheme
+import com.imsx3d.classy.ui.theme.LocalDefaultUiPalette
+import com.imsx3d.classy.ui.theme.rememberDefaultUiPalette
 import com.imsx3d.classy.ui.component.settingsCard
+import com.imsx3d.classy.ui.nav.CourseDetailTransitionDuration
+import com.imsx3d.classy.ui.nav.opaqueChildPageTransform
 
-/**
- * 课表管理中的课程清单，按课程名和老师聚合；在本页添加课程。
- * 与管理页不同: 这里以「课程组」为单位, 一个名字出现多次(同一课程多次上课安排)聚合为
- * 一张卡显示, 副标题注明「X 个上课安排」; 字段: 课程名 / 老师 / 教室 / 全部周次段。
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CourseListScreen(
@@ -64,12 +81,27 @@ fun CourseListScreen(
     viewModel: ScheduleViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
-    val colors = MaterialTheme.colorScheme
+    val motionEnabled = !com.imsx3d.classy.ui.classy.glass.rememberSystemReducedMotion()
+    CourseListContent(state, motionEnabled, onBack, onAddCourse)
+}
 
-    // 课程卡先按课程名和老师归组;同一张卡内部再按上课地点分组,
-    // 避免不同地点混在同一行,也保留同名不同老师的独立课程卡。
-    val grouped: List<CourseGroup> = remember(state.courses) {
-        state.courses
+@Composable
+internal fun CourseListContent(
+    state: ScheduleState,
+    motionEnabled: Boolean,
+    onBack: () -> Unit,
+    onAddCourse: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val defaultPalette = rememberDefaultUiPalette(forScheduleDisplay = true)
+    val logicalEndSign = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    val pageSurface = defaultPalette?.surfaces?.base ?: colors.background
+    val tableId = state.selectedTableId
+    val loading = state.isCourseListLoading()
+    val tableName = state.currentTable?.takeUnless { loading }?.name
+
+    val grouped: List<CourseGroup> = remember(loading, state.courses) {
+        if (loading) emptyList() else state.courses
             .groupBy { it.courseName.ifBlank { it.groupId } to it.teacher.trim() }
             .map { (key, rows) ->
                 CourseGroup(
@@ -84,16 +116,30 @@ fun CourseListScreen(
     }
 
     var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val selected = grouped.firstOrNull { group ->
-        group.locations.any { location -> location.rows.any { it.id == selectedId } }
+    var selectionSourceId by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(tableId, loading) {
+        if (!loading && selectionSourceId != tableId) {
+            selectedId = null
+            selectionSourceId = tableId
+        }
     }
+    val onSelect: (Long) -> Unit = { id ->
+        selectionSourceId = tableId
+        selectedId = id
+    }
+    val selected = if (!loading && selectionSourceId == tableId) {
+        grouped.firstOrNull { group ->
+            group.locations.any { location -> location.rows.any { it.id == selectedId } }
+        }
+    } else null
+    val hasSelectedCourse by rememberUpdatedState(selected != null)
     val listState = rememberLazyListState()
     val detailState = rememberSaveable(selectedId, saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
         androidx.compose.foundation.lazy.LazyListState()
     }
     BackHandler(enabled = selected != null) { selectedId = null }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(colors.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(pageSurface)) {
         val density = LocalDensity.current
         val horizontalInsets = WindowInsets.safeDrawing.getLeft(density, androidx.compose.ui.unit.LayoutDirection.Ltr) +
             WindowInsets.safeDrawing.getRight(density, androidx.compose.ui.unit.LayoutDirection.Ltr)
@@ -102,106 +148,166 @@ fun CourseListScreen(
             maxWidth.value - with(density) { horizontalInsets.toDp().value },
             maxHeight.value - with(density) { verticalInsets.toDp().value }, density.fontScale
         )
-        // Width changes rearrange the same detail host; selecting a course never
-        // transitions the master list or attaches its scroll state to two lists.
-        Row(Modifier.fillMaxSize()) {
-            if (wide) {
-                Box(Modifier.width(320.dp * density.fontScale.coerceAtLeast(1f))) {
-                    CourseMasterPane(grouped, selected, listState,
-                        onSelect = { selectedId = it },
-                        onBack = { if (selected != null) selectedId = null else onBack() },
-                        onAddCourse = onAddCourse)
+        key(tableId, loading) {
+            Row(Modifier.fillMaxSize()) {
+                if (wide) {
+                    Box(Modifier.width(320.dp * density.fontScale.coerceAtLeast(1f))) {
+                        CourseMasterPane(grouped, selected, tableName, listState, loading = loading,
+                            onSelect = onSelect,
+                            onBack = { if (selected != null) selectedId = null else onBack() },
+                            onAddCourse = onAddCourse)
+                    }
                 }
-            }
-            androidx.compose.animation.AnimatedContent(
-                targetState = CourseDetailScene(selected, detailState),
-                modifier = Modifier.weight(1f).fillMaxSize(),
-                transitionSpec = {
-                    if (wide) {
-                        androidx.compose.animation.ContentTransform(
-                            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(com.imsx3d.classy.ui.nav.ForwardDuration)),
-                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(com.imsx3d.classy.ui.nav.ForwardDuration))
+                val timeJson = if (selected != null) state.effectiveCurrentTable?.timeJson.orEmpty() else ""
+                androidx.compose.animation.AnimatedContent(
+                    targetState = CourseDetailScene(selected, detailState, timeJson),
+                    modifier = Modifier.weight(1f).fillMaxSize().clipToBounds(),
+                    transitionSpec = {
+                        if (!wide) {
+                            val entering = targetState.group != null
+                            val page = opaqueChildPageTransform(entering, logicalEndSign, motionEnabled)
+                            if (entering && motionEnabled) {
+                                ContentTransform(
+                                    targetContentEnter = page.targetContentEnter,
+                                    initialContentExit = ExitTransition.KeepUntilTransitionsFinished,
+                                    targetContentZIndex = page.targetContentZIndex,
+                                    sizeTransform = page.sizeTransform,
+                                )
+                            } else page
+                        } else if (!motionEnabled) {
+                            androidx.compose.animation.ContentTransform(
+                                androidx.compose.animation.EnterTransition.None,
+                                androidx.compose.animation.ExitTransition.None,
+                            )
+                        } else androidx.compose.animation.ContentTransform(
+                            targetContentEnter = androidx.compose.animation.fadeIn(
+                                androidx.compose.animation.core.tween(
+                                    durationMillis = CourseDetailTransitionDuration / 2,
+                                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                )
+                            ),
+                            initialContentExit = androidx.compose.animation.fadeOut(
+                                androidx.compose.animation.core.tween(
+                                    durationMillis = CourseDetailTransitionDuration,
+                                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                )
+                            ),
+                            targetContentZIndex = 1f,
                         )
-                    } else if (targetState.group != null) {
-                        com.imsx3d.classy.ui.nav.sleepyForwardTransform
-                    } else com.imsx3d.classy.ui.nav.sleepyPopTransform
-                },
-                contentKey = { it.group?.id },
-                label = "course-detail"
-            ) { scene ->
-                // Keep both data and scroll state in the outgoing scene. A new
-                // selection gets its own state without resetting the old page.
-                val group = scene.group
-                if (group != null) {
-                    SettingsScaffold(
-                        title = group.name,
-                        onBack = { selectedId = null },
-                        listState = scene.scrollState,
-                        verticalSpacing = 12.dp
-                    ) {
-                        item { CourseGroupCard(group) }
+                    },
+                    contentKey = { it.group?.id },
+                    label = "course-detail"
+                ) { scene ->
+                    val group = scene.group
+                    if (group != null) {
+                        SettingsFamilyScaffold(
+                            title = group.name,
+                            onBack = { selectedId = null },
+                            listState = scene.scrollState,
+                            verticalSpacing = 12.dp,
+                        ) {
+                            if (group.teacher.isNotBlank()) item(key = "teacher") {
+                                MetaRow(Icons.Outlined.Person, group.teacher, MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            group.locations.forEach { location ->
+                                if (location.room.isNotBlank()) item(key = "room-${location.room}") {
+                                    MetaRow(Icons.Outlined.LocationOn, location.room, heading = true)
+                                }
+                                item(key = "times-${location.room}") {
+                                    CourseLocationSchedule(location, scene.timeJson)
+                                }
+                            }
+                        }
+                    } else if (wide) {
+                        if (grouped.isNotEmpty()) {
+                            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
+                                contentAlignment = Alignment.Center) {
+                                Text(stringResource(R.string.course_list_select_hint), color = colors.onSurfaceVariant)
+                            }
+                        }
+                    } else {
+                        CourseMasterPane(grouped, null, tableName, listState, loading = loading,
+                            onSelect = { if (!hasSelectedCourse) onSelect(it) },
+                            onBack = { if (!hasSelectedCourse) onBack() },
+                            onAddCourse = { if (!hasSelectedCourse) onAddCourse() })
                     }
-                } else if (wide) {
-                    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
-                        contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.course_list_select_hint), color = colors.onSurfaceVariant)
-                    }
-                } else {
-                    CourseMasterPane(grouped, null, listState,
-                        onSelect = { selectedId = it }, onBack = onBack, onAddCourse = onAddCourse)
                 }
             }
         }
     }
 }
 
+internal fun ScheduleState.isCourseListLoading(): Boolean = loading ||
+    (selectedTableId != null && currentTable == null) ||
+    courses.any { it.tableId != selectedTableId }
+
 private data class CourseDetailScene(
     val group: CourseGroup?,
-    val scrollState: androidx.compose.foundation.lazy.LazyListState
+    val scrollState: androidx.compose.foundation.lazy.LazyListState,
+    val timeJson: String,
 )
 
 @Composable
 private fun CourseMasterPane(
     grouped: List<CourseGroup>,
-    selected: CourseGroup?,
+    selectedGroup: CourseGroup?,
+    tableName: String?,
     listState: androidx.compose.foundation.lazy.LazyListState,
+    loading: Boolean,
     onSelect: (Long) -> Unit,
     onBack: () -> Unit,
     onAddCourse: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    SettingsScaffold(
+    SettingsFamilyScaffold(
         title = stringResource(R.string.course_list_title),
         onBack = onBack,
-        listState = listState,
         actions = {
-            androidx.compose.material3.TextButton(onClick = onAddCourse) {
-                Text(stringResource(R.string.manage_manual_add))
-            }
+            ClassyHeaderIconButton(
+                Icons.Outlined.Add, stringResource(R.string.manage_manual_add), onClick = onAddCourse,
+            )
         },
-        verticalSpacing = 12.dp
+        listState = listState,
+        verticalSpacing = 12.dp,
     ) {
-        if (grouped.isEmpty()) {
+        if (loading) {
+            item { CourseListLoading() }
+        } else if (grouped.isEmpty()) {
             item { Text(stringResource(R.string.course_list_empty), color = colors.onSurfaceVariant) }
         } else {
-            item { Text(stringResource(R.string.course_list_subtitle), color = colors.onSurfaceVariant) }
+            if (!tableName.isNullOrBlank()) item {
+                Text(tableName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = ClassyType.callout)
+            }
             items(grouped, key = { it.id }) { group ->
-                val isSelected = group.id == selected?.id
-                val foreground = if (isSelected) colors.onPrimaryContainer else colors.onSurface
-                Column(
+                val isSelected = group.id == selectedGroup?.id
+                val palette = LocalDefaultUiPalette.current
+                val rowColors = MaterialTheme.colorScheme
+                val foreground = if (isSelected && palette == null) rowColors.onPrimaryContainer else rowColors.onSurface
+                val cardSurface = palette?.surfaces?.card
+                    ?: if (isSelected) rowColors.primaryContainer else rowColors.surfaceContainer
+                Row(
                     Modifier.fillMaxWidth()
-                        .settingsCard(if (isSelected) colors.primaryContainer else colors.surfaceContainer)
-                        .noRippleClickable { onSelect(group.id) }
+                        .settingsCard(cardSurface)
+                        .then(if (palette != null) Modifier.border(.5.dp, palette.groupOutline, ClassyShapes.xl) else Modifier)
+                        .noRippleClickable(feedbackShape = ClassyShapes.xl) { onSelect(group.id) }
+                        .semantics(mergeDescendants = true) { selected = isSelected }
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(group.name, style = MaterialTheme.typography.titleMedium, color = foreground)
-                    if (group.teacher.isNotBlank()) {
-                        MetaRow(Icons.Outlined.Person, group.teacher, foreground)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(group.name, style = ClassyType.headline, color = foreground)
+                        val count = stringResource(R.string.course_list_arrangements, group.locations.sumOf { it.rows.size })
+                        Text(listOf(group.teacher.takeIf { it.isNotBlank() }, count).filterNotNull().joinToString(" · "),
+                            style = ClassyType.callout,
+                            color = if (isSelected && palette == null) foreground else rowColors.onSurfaceVariant)
                     }
-                    Text(stringResource(R.string.course_list_arrangements, group.locations.sumOf { it.rows.size }),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isSelected) foreground else colors.onSurfaceVariant)
+                    Icon(
+                        if (isSelected) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = if (isSelected) foreground else rowColors.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
@@ -209,36 +315,19 @@ private fun CourseMasterPane(
 }
 
 @Composable
-private fun CourseGroupCard(group: CourseGroup) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .settingsCard(colors.surfaceContainer)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = group.name.ifBlank { stringResource(R.string.course_detail_title) },
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.onSurface
-        )
-        if (group.teacher.isNotBlank()) {
-            MetaRow(icon = Icons.Outlined.Person, text = group.teacher)
-        }
-        group.locations.forEach { location ->
-            if (location.room.isNotBlank()) {
-                MetaRow(icon = Icons.Outlined.LocationOn, text = location.room)
-            }
-            Text(
-                text = stringResource(R.string.course_list_arrangements, location.rows.size),
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant
-            )
-            // 每个地点单独列出该地点的全部上课安排。
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                location.rows.forEach { row -> ArrangementRow(row) }
-            }
+private fun CourseListLoading() {
+    Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun CourseLocationSchedule(location: CourseLocation, timeJson: String) {
+    Column(Modifier.fillMaxWidth()) {
+        location.rows.forEachIndexed { index, row ->
+            if (index > 0) HorizontalDivider(thickness = androidx.compose.ui.unit.Dp.Hairline,
+                color = LocalDefaultUiPalette.current?.divider ?: MaterialTheme.colorScheme.outlineVariant)
+            ArrangementRow(row, timeJson)
         }
     }
 }
@@ -247,26 +336,17 @@ private fun CourseGroupCard(group: CourseGroup) {
 private fun MetaRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     text: String,
-    foreground: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
+    foreground: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    heading: Boolean = false,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = foreground,
-            modifier = Modifier.size(14.dp)
-        )
-        Spacer(modifier = Modifier.size(6.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall,
-            color = foreground
-        )
-    }
+    MetadataItem(text, icon, foreground, if (heading) ClassyType.headline else ClassyType.callout,
+        modifier = Modifier.fillMaxWidth(),
+        textModifier = if (heading) Modifier.semantics { heading() } else Modifier,
+        iconGap = 6.dp)
 }
 
 @Composable
-private fun ArrangementRow(row: CourseEntity) {
+private fun ArrangementRow(row: CourseEntity, timeJson: String) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val dayLabel = stringResource(
@@ -281,19 +361,32 @@ private fun ArrangementRow(row: CourseEntity) {
             else -> R.string.day_short_1
         }
     )
-    val nodeLabel = row.shortNodeString(context)
-    val weekRangeLabel = stringResource(R.string.course_week_range, nodeLabel, row.startWeek, row.endWeek)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            Icons.Outlined.Class,
-            contentDescription = null,
-            tint = colors.onSurfaceVariant,
-            modifier = Modifier.size(12.dp)
-        )
-        Spacer(modifier = Modifier.size(4.dp))
+    val lesson = com.imsx3d.classy.util.ScheduleMoment.lesson(row, timeJson)
+    val timeLabel = lesson?.let { "${it.start.toString().take(5)}–${it.end.toString().take(5)}" }
+        ?: if ((row.ownTime || row.isIrregularTime) && row.startTime.isNotBlank() && row.endTime.isNotBlank()) {
+            "${row.startTime}–${row.endTime}"
+        } else row.shortNodeString(context)
+    val weekQualifier = when (row.type) {
+        1 -> stringResource(R.string.week_odd)
+        2 -> stringResource(R.string.week_even)
+        else -> null
+    }
+    val weekRange = if (row.startWeek == row.endWeek) {
+        stringResource(R.string.slot_summary_week_single, row.startWeek)
+    } else {
+        stringResource(R.string.semester_week_ranges, "${row.startWeek}–${row.endWeek}")
+    }
+    val weekLabel = weekRange +
+        (weekQualifier?.let { " · $it" } ?: "")
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            text = "${dayLabel} · $weekRangeLabel",
-            style = MaterialTheme.typography.bodySmall,
+            text = "$dayLabel · $timeLabel",
+            style = ClassyType.body,
+            color = colors.onSurface
+        )
+        Text(
+            text = weekLabel,
+            style = ClassyType.callout,
             color = colors.onSurfaceVariant
         )
     }

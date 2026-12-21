@@ -16,28 +16,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 
-/**
- * 桌面 TwoDay 小组件 — 同步 RemoteViews + Canvas (v1.0.29 起, 从 Glance 移植)。
- * 原因见 [TodayWidgetReceiver] 注释。
- *
- * v1.0.36: 内容装得下走静态 renderAndPush; 超出走 pushScrollable(壳图+条带)。
- *
- * Glance 版 TwoDayWidget 类已删除(决策 D5-11); loadDataSync 自 Glance companion 迁入本类。
- */
-/**
- * 2026-09-29（整块清理）：`computeTwoDayWindows` / `footerConfigureViews` 两个休眠的位图推送包装已删除
- * （UI-4c 起零调用；用户拍板整块清掉，需要时从 git 历史取回）。本类剩下的都是 live 路径：
- * receiver 生命周期与 `loadDataSync`。
- */
 open class TwoDayWidgetReceiver : AppWidgetProvider() {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** 小组件排版档位 — 基类默认 REGULAR(现有变体); 「最近两天 · 小」子类覆写为 SMALL */
     open val variantHint: WidgetVariant = WidgetVariant.REGULAR
 
-    // suspend: 转发给 CourseRowPusher（内部要读课表名给顶行），调用点都在 ioScope.launch 里
     private suspend fun push(context: Context, awm: AppWidgetManager, id: Int) {
-        // UI-4c: 同上，改走真实行布局（今天 / 明天 分组行）。
         CourseRowPusher.push(context, awm, id, CourseRowWidgetService.CourseRowFactory.SCOPE_TWODAY)
     }
 
@@ -53,6 +37,7 @@ open class TwoDayWidgetReceiver : AppWidgetProvider() {
         val pending = goAsync()
         ioScope.launch {
             try {
+                com.imsx3d.classy.diagnostics.DiagnosticWidgetEvents.updated(context, ids)
                 for (id in ids) {
                     try { push(context, awm, id) }
                     catch (e: Throwable) { Log.e(TAG, "render failed $id", e) }
@@ -75,7 +60,13 @@ open class TwoDayWidgetReceiver : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
-        for (id in appWidgetIds) { WidgetBindingStore.remove(context, id) }
+        val pending = goAsync()
+        ioScope.launch {
+            try { com.imsx3d.classy.diagnostics.DiagnosticWidgetEvents.deleted(context, appWidgetIds) }
+            finally { pending.finish() }
+        }
+        for (id in appWidgetIds) { CompletedWidgetCourses.remove(context, id); WidgetBindingStore.remove(context, id) }
+        WidgetUpdater.reconcileBindings(context)
     }
 
     companion object {
@@ -83,13 +74,6 @@ open class TwoDayWidgetReceiver : AppWidgetProvider() {
 
 
 
-        /**
-         * 同步版数据加载 — 今天 + 明天课程。
-         *
-         * [appWidgetId] is plumbed through so a per-widget binding can override
-         * the app-wide default table; receivers fall back to
-         * [WidgetTableResolver.resolveCurrentTable] when no binding exists.
-         */
         fun loadDataSync(context: Context, appWidgetId: Int): TwoDayData {
             val today = LocalDate.now()
             val tomorrow = today.plusDays(1)
@@ -115,14 +99,15 @@ open class TwoDayWidgetReceiver : AppWidgetProvider() {
                             hasTable = true,
                             isDark = isDark,
                             themeKey = themeKey,
+                            colorCourses = source.courses,
                             semesterStatus = status,
                             weekDisplayStatus = source.display.status
                         )
                     }
                 }
             } catch (_: Throwable) {
-                TwoDayData(days = emptyList(), hasTable = false, isDark = isDark, themeKey = themeKey)
-            }
+                TwoDayData(days = emptyList(), loadFailed = true, hasTable = false, isDark = isDark, themeKey = themeKey)
+            }.withCompletionPolicy(context, appWidgetId)
         }
     }
 }

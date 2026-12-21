@@ -5,19 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 合成 NEU 日历夹具覆盖教学时间块和推导出的节次。
- * 使用 NEU_Wisedu2Wakeup 格式标志，不含用户日历内容。
- *
- * NEU 导出语义: 五个教学块 [08:00-09:40, 10:00-11:40, 14:00-15:40, 16:00-17:40, 18:30-22:00]
- * 对应节次 [1-2, 3-4, 5-6, 7-8, 9-12]; 连排事件 (08:00-11:40 / 14:00-17:40) 跨两个教学块。
- *
- * 旧实现两个缺陷(在真实文件上同时发生):
- *  1) extractNeuTime 把同一开始时刻的"最长事件步数"套给该时刻的所有事件
- *     → 08:00-09:40(单节块 100min) 被拉成 1-4 节; 14:00-15:40 同理被拉成 5-8 节;
- *  2) harvestNodeTimes 长块路径把长事件自己的 start 写进 endNode.start,
- *     同节次被不同事件先后写 → 节次时间倒挂 (如 第4节 08:00-11:40 排在 第3节 10:00 之后)。
- */
 class Ics28NeuPeriodsTest {
 
     private val ics: String by lazy {
@@ -30,16 +17,14 @@ class Ics28NeuPeriodsTest {
     @Test
     fun neuIcs_eventsSpanAtomicBlocks_notInflated() {
         val pr = parse()
-        // 真实文件全部 7 种时间形态 → 期望映射。旧实现把 (1,2) 和 (5,2) 整体吞掉
-        // (08:00/14:00 两个时刻的所有事件都被最长事件拉成 4 步), 所以 (1,2)/(5,2) 必缺。
         val expected = setOf(
-            1 to 2, // 08:00-09:40 上午一
-            1 to 4, // 08:00-11:40 上午连排(跨 1-2 + 3-4)
-            3 to 2, // 10:00-11:40 上午二
-            5 to 2, // 14:00-15:40 下午一
-            5 to 4, // 14:00-17:40 下午连排(跨 5-6 + 7-8)
-            7 to 2, // 16:00-17:40 下午二
-            9 to 4  // 18:30-22:00 晚间(9-12)
+            1 to 2,
+            1 to 4,
+            3 to 2,
+            5 to 2,
+            5 to 4,
+            7 to 2,
+            9 to 4
         )
         val actual = pr.courses.map { it.startNode to it.step }.toSet()
         assertTrue(
@@ -56,19 +41,16 @@ class Ics28NeuPeriodsTest {
         assertEquals("nodesPerDay", 12, pr.nodesPerDay)
         assertEquals("timetable rows", (1..12).toList(), rows.map { it.node })
 
-        // 严格递增: 第 N+1 节开始不得早于第 N 节开始(旧实现第4节 08:00 排第3节 10:00 之后)
         for (i in 1 until rows.size) {
             assertTrue(
                 "node ${rows[i].node} start ${rows[i].start} not after node ${rows[i - 1].node} start ${rows[i - 1].start}",
                 rows[i - 1].start < rows[i].start
             )
         }
-        // 每节 start < end
         rows.forEach { row ->
             assertTrue("node ${row.node} start>=end (${row.start}>=${row.end})", row.start < row.end)
         }
 
-        // 教学块锚点: 块首节 start = 块起点钟点, 块末节 end = 块终点钟点
         val anchors = mapOf(
             1 to "08:00", 2 to "09:40",
             3 to "10:00", 4 to "11:40",

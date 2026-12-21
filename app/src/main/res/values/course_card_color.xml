@@ -1,0 +1,10 @@
+<resources>
+    <string name="course_card_color_placement">课程卡片用色</string>
+    <string name="course_card_color_none">不按课程着色</string>
+    <string name="course_card_color_stripe">仅侧边色条</string>
+    <string name="course_card_color_background">用课程色作底</string>
+    <string name="course_card_background_style">色底样式</string>
+    <string name="course_card_background_soft">柔和色底</string>
+    <string name="course_card_background_vivid">高饱和色底</string>
+    <string name="course_card_background_glossy">光泽色底</string>
+</resources>

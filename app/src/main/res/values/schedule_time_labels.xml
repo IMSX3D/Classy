@@ -1,0 +1,12 @@
+<resources>
+    <string name="settings_period_axis">节次栏样式</string>
+    <string name="settings_course_time">课程块时间</string>
+    <string name="settings_grid_divider">分隔线</string>
+    <string name="course_time_until">至 %1$s</string>
+    <string name="course_time_starts">%1$s 开始</string>
+    <string name="course_time_range">%1$s–%2$s</string>
+    <string name="course_period_detail">第 %1$s 节</string>
+    <string-array name="period_axis_styles"><item>只显示节次</item><item>节次为主</item><item>时间为主</item><item>只显示时间</item></string-array>
+    <string-array name="course_time_modes"><item>关</item><item>当前与下一节</item><item>全部</item></string-array>
+    <string-array name="grid_divider_modes"><item>无</item><item>分段</item><item>逐节</item></string-array>
+</resources>

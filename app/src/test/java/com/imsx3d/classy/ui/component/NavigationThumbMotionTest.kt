@@ -4,6 +4,7 @@ import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.VectorConverter
+import com.imsx3d.classy.ui.classy.ClassyTabBarState
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.selects.select
@@ -40,17 +41,16 @@ class NavigationThumbMotionTest {
         withTimeout(5_000) {
             val clock = Clock()
             withContext(clock) {
-                val state = PillBarState()
-                state.moveThumb(0, 32f, snap = true)
-                val outward = launch(start = CoroutineStart.UNDISPATCHED) { state.moveThumb(1, 132f, false) }
+                val state = ClassyTabBarState()
+                state.moveTo(0, animate = false)
+                val outward = launch(start = CoroutineStart.UNDISPATCHED) { state.moveTo(1, animate = true) }
                 repeat(3) { clock.frame() }
-                assertTrue(state.thumbX.value > 32f && state.thumbX.value < 132f)
+                assertTrue(state.value > 0f && state.value < 1.2f)
                 outward.cancelAndJoin()
-                val returning = launch(start = CoroutineStart.UNDISPATCHED) { state.moveThumb(0, 32f, false) }
+                val returning = launch(start = CoroutineStart.UNDISPATCHED) { state.moveTo(0, animate = true) }
                 clock.finish(returning)
-                assertEquals(32f, state.thumbX.value, 0.001f)
-                assertEquals(state.thumbX.value, state.thumbCenter, 0.001f)
-                assertEquals(0, state.placedIndex)
+                assertEquals(0f, state.value, 0.001f)
+                assertEquals(0, state.targetIndex)
             }
         }
     }
@@ -60,22 +60,26 @@ class NavigationThumbMotionTest {
             val clock = Clock()
             val disabled = object : MotionDurationScale { override val scaleFactor = 0f }
             withContext(clock + disabled) {
-                val state = PillBarState()
-                state.moveThumb(0, 32f, true)
-                val job = launch(start = CoroutineStart.UNDISPATCHED) { state.moveThumb(2, 232f, false) }
+                val state = ClassyTabBarState()
+                state.moveTo(0, animate = false)
+                val job = launch(start = CoroutineStart.UNDISPATCHED) { state.moveTo(2, animate = true) }
                 clock.finish(job)
-                assertEquals(232f, state.thumbCenter, 0.001f)
-                assertEquals(2, state.placedIndex)
+                assertEquals(2f, state.value, 0.001f)
+                assertEquals(2, state.targetIndex)
             }
         }
     }
 
-    @Test fun geometryChangesSnapEvenWhenSelectionDoesNotChange() {
-        val geometry = ThumbGeometry()
-        assertTrue(geometry.needsSnap(listOf(32f, 92f)))
-        assertFalse(geometry.needsSnap(listOf(32f, 92f)))
-        assertTrue(geometry.needsSnap(listOf(48f, 138f)))
-        assertTrue(ThumbGeometry().needsSnap(listOf(48f, 138f)))
+    @Test fun firstPlacementSnapsEvenWhenAnimationRequested() = runBlocking {
+        withTimeout(5_000) {
+            withContext(Clock()) {
+                val state = ClassyTabBarState()
+                assertFalse(state.placed)
+                state.moveTo(3, animate = true)
+                assertTrue(state.placed)
+                assertEquals(3f, state.value, 0.001f)
+            }
+        }
     }
 
     @Test fun contentExpansionDoesNotOvershootOrReverse() {

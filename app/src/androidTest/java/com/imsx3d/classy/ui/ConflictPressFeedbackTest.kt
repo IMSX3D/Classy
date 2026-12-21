@@ -13,8 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.imsx3d.classy.data.entity.CourseEntity
-import com.imsx3d.classy.ui.component.ConflictClusterCard
-import com.imsx3d.classy.ui.component.TimeSlot
+import com.imsx3d.classy.ui.component.*
 import com.imsx3d.classy.ui.theme.SleepyThemeProvider
 import com.imsx3d.classy.util.ConflictCluster
 import java.time.LocalTime
@@ -24,16 +23,16 @@ import org.junit.Rule
 import org.junit.Test
 
 class ConflictPressFeedbackTest {
-    @get:Rule val compose = createComposeRule()
+    private val compose = createComposeRule()
+    @get:Rule val rules:org.junit.rules.TestRule=org.junit.rules.RuleChain.outerRule(ClassyForegroundRule()).around(compose)
     @Test fun stackPressCancelAndThreeLayerCycle() = verify("stack")
     @Test fun railPressCancelAndThreeLayerCycle() = verify("rail")
     @Test fun foldPressCancelAndThreeLayerCycle() = verify("fold")
 
-    @Test fun dimmedStackKeepsFeedback() = verify("stack", true)
-    @Test fun dimmedRailKeepsFeedback() = verify("rail", true)
-    @Test fun dimmedFoldKeepsFeedback() = verify("fold", true)
-
-    private fun verify(style: String, dimmed: Boolean = false) {
+    @Test fun retainedStackPressCancelAndThreeLayerCycle() = verify("stack",retained=true)
+    @Test fun retainedRailPressCancelAndThreeLayerCycle() = verify("rail",retained=true)
+    @Test fun retainedFoldPressCancelAndThreeLayerCycle() = verify("fold",retained=true)
+    private fun verify(style: String, dimmed: Boolean = false,retained: Boolean=false) {
         var hiddenTitle by mutableStateOf("Course 2")
         val courses = (1..3).map { i -> CourseEntity(id = i.toLong(), tableId = 99000,
             groupId = "feedback-$i", courseName = "Course $i", day = 1,
@@ -47,16 +46,20 @@ class ConflictPressFeedbackTest {
         var opens = 0
         var writes = 0
         compose.setContent { SleepyThemeProvider {
-            Box(Modifier.fillMaxSize().background(Color.White).padding(20.dp)) {
+            val page=remember {CourseGridPage()}
+            val worker=rememberGridPageTextCache()
+            CompositionLocalProvider(LocalCourseGridPage provides if(retained) page else null,LocalGridPageTextCache provides worker) {
+            Box(Modifier.fillMaxSize().background(Color.White).padding(20.dp)
+                .then(if(retained) Modifier.courseGridPage(page) {0} else Modifier)) {
                 ConflictClusterCard(cluster = ConflictCluster(1, courses.map { if (it.id == 2L) it.copy(courseName = hiddenTitle) else it }), style = style,
                     topOverrideId = null, onPickTop = { writes++ }, onCourseClick = { opens++ },
                     colW = 120.dp, rowH = 64.dp, maxNode = 4, timeW = 0.dp,
                     gapW = 0.dp, gapH = 4.dp, timeSlots = slots, isGrey = dimmed,
                     rotationStep = step, onRotate = { step++ }, modifier = Modifier.testTag("cluster"))
             }
+            }
         } }
         val node = compose.onNodeWithTag("cluster")
-        // Changing a fully covered course must not alter any pixel in the front content.
         val original = node.captureToImage().asAndroidBitmap()
         compose.runOnIdle { hiddenTitle = "XXXXXXXXXXXX" }
         val replaced = node.captureToImage().asAndroidBitmap()
@@ -78,7 +81,6 @@ class ConflictPressFeedbackTest {
             val minimumFraction = if (style == "fold") 0.001 else 0.01
             assertTrue("feedback must cover the visible lower surface, not just antialiased hidden edges: $changed",
                 changed > before.width * before.height * minimumFraction)
-            // Transparent overlays must not paint the outer inset or the front card.
             for (x in listOf(0, before.width - 1)) for (y in 0 until before.height)
                 assertEquals("$style escaped card bounds ($x,$y)", before.getPixel(x,y), held.getPixel(x,y))
             val x = (before.width * 0.75f).toInt()

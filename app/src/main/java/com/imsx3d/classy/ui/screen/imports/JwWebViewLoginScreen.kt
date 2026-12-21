@@ -1,5 +1,10 @@
+// Login flow reference: dIT8Zv/WakeupSchedule_BUPT, WebViewLoginFragment.kt (Apache-2.0).
 package com.imsx3d.classy.ui.screen.imports
 
+import com.imsx3d.classy.ui.component.PaperIllustration
+import com.imsx3d.classy.ui.component.PaperScene
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.annotation.SuppressLint
 import android.util.Log
 import android.view.ViewGroup
@@ -12,20 +17,27 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +46,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,9 +57,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
@@ -57,36 +75,39 @@ import com.imsx3d.classy.data.jw.JwImportViewModel
 import com.imsx3d.classy.data.jw.JwProtocol
 import com.imsx3d.classy.data.jw.JwSchoolInfo
 import com.imsx3d.classy.data.jw.eams5PathPrefixFor
+import com.imsx3d.classy.data.jw.isChaoxingKbShareUrl
 import com.imsx3d.classy.ui.component.SettingsPageHeader
 import com.imsx3d.classy.ui.theme.SleepyTheme
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import java.util.Locale
+import java.util.UUID
 import com.imsx3d.classy.ui.component.GlasenseSnackbarHost
-import com.imsx3d.classy.ui.component.GlasenseIconButton
+import com.imsx3d.classy.ui.classy.ClassyHeaderIconButton
 import com.imsx3d.classy.ui.theme.primaryFilledButtonColors
+import com.imsx3d.classy.ui.theme.ClassyLayout
+import com.imsx3d.classy.ui.theme.LocalDefaultUiPalette
+import com.imsx3d.classy.ui.classy.ClassyAdaptiveTaskHeader
+import com.imsx3d.classy.ui.classy.ClassyDialog
+import com.imsx3d.classy.ui.classy.rememberClassyOverlayState
 
-/** fetch JS 注入超时: 教务宕机时 20s 无桥回调即报超时, 禁无限 pending。 */
 private const val FETCH_TIMEOUT_MS = 20_000L
 
-/** Chrome 121 / Windows 10 桌面 UA — 无 Android; Safari 等 iPhone 词汇, 触发门户桌面版布局 */
+internal fun normalizePeriodClock(raw: String): String {
+    val t = raw.trim()
+    val m = Regex("""^(\d{1,2}):(\d{1,2})$""").matchEntire(t) ?: return t
+    val hour = m.groupValues[1].toIntOrNull() ?: return t
+    val minute = m.groupValues[2].toIntOrNull() ?: return t
+    if (hour !in 0..23 || minute !in 0..59) return t
+    return String.format(Locale.ROOT, "%02d:%02d", hour, minute)
+}
+
+private data class ShareCaptureRequest(val id: String, val pageUrl: String, val webView: WebView)
+
 private const val DESKTOP_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
         "Chrome/121.0.0.0 Safari/537.36"
 
-/**
- * 桌面模式 viewport 覆盖 JS (issue #18 PCUA 不生效修复)。
- *
- * 根因 (2026-09-13 实锤): SEP 门户的移动/桌面布局 = Bootstrap 2 响应式 CSS 纯宽度驱动 —
- * `@media (max-width: 979px)` 侧栏收起 / `@media (min-width: 980px)` 侧栏展开, 布局宽度
- * 来自页面 `<meta name="viewport" content="width=device-width">` (= 手机屏宽 ~411dp <
- * 980px, 永远命中移动分支)。UA 字符串对布局零影响 (双 UA curl 同为 16027 字节同构
- * HTML), isMobile JS 判定也是触屏 (`ontouchstart`/maxTouchPoints) 非 UA — 换桌面 UA
- * 不改变任何一条布局分支。
- *
- * 修复: 桌面模式注入本 JS 把 layout viewport 钉到 1024px → `@media (min-width: 980px)`
- * 命中 → 桌面布局 (侧栏展开, "选课系统"入口可见)。注入时机 = onPageFinished (SEP 每次导航
- * — 登录页/portal/xkgo 302 链每跳都触发)。仅 SEP 域注入: xkgo 课表页手机宽度已可用
- * (报告人横屏导入成功实证), 不动。
- */
 internal const val DESKTOP_VIEWPORT_JS =
     "(function(){var m=document.querySelector('meta[name=\"viewport\"]');" +
         "if(m){m.setAttribute('content','width=1024');}" +
@@ -94,17 +115,6 @@ internal const val DESKTOP_VIEWPORT_JS =
         "m.setAttribute('content','width=1024');document.head.appendChild(m);}" +
         "setTimeout(function(){window.scrollTo(0,0);},0);})()"
 
-/**
- * 教务 WebView 登录页
- *
- * 实现细节（参考 dIT8Zv/WakeupSchedule_BUPT (Apache-2.0) WebViewLoginFragment.kt）：
- *   - 用 `loadUrl("javascript:...")` 触发 JS（不是 evaluateJavascript）—— wakeup 用了 6 年的稳定方案
- *   - `addJavascriptInterface(InJavaScriptLocalObj, "local_obj")` 把回调暴露给 JS
- *   - JS 把 HTML 通过 `window.local_obj.showSource(html)` 回调回 Kotlin
- *   - 抓的是 `document.documentElement.outerHTML`（innerHTML 不够，frame/iframe 内容也合并）
- *
- * 流程：WebView 加载学校 URL → 用户输账号密码 + 验证码 → 导航到课表页 → 点"导入此页" → JS 抓 HTML → 回调 → 落库
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JwWebViewLoginScreen(
@@ -116,14 +126,17 @@ fun JwWebViewLoginScreen(
     viewModel: JwImportViewModel = viewModel()
 ) {
     val colors = MaterialTheme.colorScheme
+    val defaultUi = LocalDefaultUiPalette.current != null
     var sainzConfirm by remember { mutableStateOf(false) }
     var sainzStart by remember { mutableStateOf("10") }
     var sainzEnd by remember { mutableStateOf("13") }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    var connectionFailed by remember(school) { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    // #18: 桌面 UA 开关 — true 时重建 WebView 用 Chrome 桌面 UA
+    val isShare = school.type == JwProtocol.TYPE_CHAOXING_KB
+    var shareCapture by remember { mutableStateOf<ShareCaptureRequest?>(null) }
     var desktopUa by remember { mutableStateOf(false) }
     var uaSwitchReload by remember { mutableStateOf(0) }
     val logToken = remember { java.util.concurrent.atomic.AtomicLong(0) }
@@ -134,13 +147,37 @@ fun JwWebViewLoginScreen(
     val fetchFailedFmt = stringResource(R.string.jw_fetch_failed)
     val pageNotLoadedMsg = stringResource(R.string.jw_page_not_loaded)
     val sepPortalHintMsg = stringResource(R.string.jw_err_ucas_sep_portal)
+    val weekFailed = stringResource(R.string.jw_failed_week)
     val fetchTimeoutMsg = stringResource(R.string.jw_fetch_timeout)
     val fetchNoCoursesMsg = stringResource(R.string.jw_fetch_no_courses)
     val fallbackPeriodsMsg = stringResource(R.string.jw_swjtu_period_fallback)
 
-    // wisedu (金智) 协议：WebView 内 fetch 课表 JSON 的回调结果处理
-    // 桥回调已切到主线程；result 形如 {ok:true,data:"<xskcb.do JSON>"} 或 {ok:false,err:"..."}
-    val handleWiseduResult: (String) -> Unit = { json ->
+    LaunchedEffect(shareCapture) {
+        val request = shareCapture ?: return@LaunchedEffect
+        delay(FETCH_TIMEOUT_MS)
+        if (shareCapture != request) return@LaunchedEffect
+        shareCapture = null
+        onCaptureError(
+            FrameCaptureResult(null, "", emptyList(),
+                status = FrameCaptureStatus.CONTAINER_EMPTY_AFTER_DELAY,
+                diagnosticHint = fetchTimeoutMsg),
+            fetchTimeoutMsg,
+        )
+    }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { shareCapture = null }
+    }
+
+    val handleWiseduResult: (String) -> Unit = handleResult@ { json ->
+        if (isShare) {
+            val request = shareCapture ?: return@handleResult
+            val requestId = runCatching { org.json.JSONObject(json).optString("requestId") }.getOrNull()
+            if (request.id != requestId || request.webView !== webViewRef ||
+                request.webView.url != request.pageUrl
+            ) return@handleResult
+            shareCapture = null
+        }
         try {
             val obj = org.json.JSONObject(json)
             if (obj.optBoolean("ok", false)) {
@@ -153,7 +190,6 @@ fun JwWebViewLoginScreen(
                         fetchFailedNoResponseMsg,
                     )
                 } else {
-                    // 解析 periods 数组（节次时间）
                     val periods = mutableListOf<Triple<Int, String, String>>()
                     val periodsArr = obj.optJSONArray("periods")
                     if (periodsArr != null) {
@@ -161,22 +197,16 @@ fun JwWebViewLoginScreen(
                             val p = periodsArr.getJSONObject(i)
                             periods += Triple(
                                 p.optInt("node", i + 1),
-                                p.optString("start", ""),
-                                p.optString("end", "")
+                                normalizePeriodClock(p.optString("start", "")),
+                                normalizePeriodClock(p.optString("end", ""))
                             )
                         }
                     }
                     Log.d("JwWebView", "wisedu fetched JSON len=${data.length} periods=${periods.size}")
                     if (periods.isEmpty() && school.type == JwProtocol.TYPE_CQU) {
-                        // CQU fetch 走通但 time-pattern 没给节次: 落库前明确提示,
-                        // 用户可在确认页手填节次时间, 而非报误导性的「空学期」
                         scope.launch { snackbar.showSnackbar(fetchNoCoursesMsg) }
                     }
                     val termStartDate = obj.optString("startDate", "")
-                    // YETHAN: config 抓了但旧实现无人消费 (死载荷)。采集包
-                    // yethan_common-config.json 实锤 data.termLessonStr =
-                    // "08:00-08:45,08:50-09:35,…" (courseSysDayLesson 个 HH:MM-HH:MM 槽),
-                    // data.termStartDate = 开学日 → 填 periods/startDate, 用户免手填节次。
                     var termStart = termStartDate
                     if (periods.isEmpty() && school.type == JwProtocol.TYPE_YETHAN) {
                         try {
@@ -209,7 +239,9 @@ fun JwWebViewLoginScreen(
                 }
             } else {
                 val err = obj.optString("err", "")
-                val msg = fetchFailedFmt.format(err.ifBlank { pageNotLoadedMsg })
+                val week = obj.optInt("failedWeek", 0)
+                val msg = if (isShare && week in 1..30) weekFailed.format(week)
+                    else fetchFailedFmt.format(err.ifBlank { pageNotLoadedMsg })
                 onCaptureError(
                     FrameCaptureResult(null, "", emptyList(),
                         status = FrameCaptureStatus.UNKNOWN,
@@ -228,8 +260,6 @@ fun JwWebViewLoginScreen(
         }
     }
 
-    // fetch JS 注入超时闸: evaluateJavascript 无内建超时, 教务宕机/挂起时
-    // 桥回调永远不来, 用户只见「正在抓取」无限 pending。20s 无回调即报超时。
     fun evaluateFetchWithTimeout(wv: WebView, js: String) {
         var answered = false
         val beginToken = logToken.incrementAndGet()
@@ -259,10 +289,12 @@ fun JwWebViewLoginScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.sainz_evening_hint))
-                    androidx.compose.material3.OutlinedTextField(value = sainzStart, onValueChange = { sainzStart = it },
-                        label = { Text(stringResource(R.string.sainz_evening_start)) }, singleLine = true)
-                    androidx.compose.material3.OutlinedTextField(value = sainzEnd, onValueChange = { sainzEnd = it },
-                        label = { Text(stringResource(R.string.sainz_evening_end)) }, singleLine = true)
+                    androidx.compose.material3.TextField(value = sainzStart, onValueChange = { sainzStart = it },
+                        label = { Text(stringResource(R.string.sainz_evening_start)) }, singleLine = true,
+                        shape = SleepyTheme.fieldShape, colors = SleepyTheme.fieldColors())
+                    androidx.compose.material3.TextField(value = sainzEnd, onValueChange = { sainzEnd = it },
+                        label = { Text(stringResource(R.string.sainz_evening_end)) }, singleLine = true,
+                        shape = SleepyTheme.fieldShape, colors = SleepyTheme.fieldColors())
                 }
             },
             confirmButton = {
@@ -288,13 +320,52 @@ fun JwWebViewLoginScreen(
     }
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         snackbarHost = {
-            // 默认 Snackbar 配色 — 与其余 4 处 SnackbarHost 一致, 不再单独覆写容器色
             GlasenseSnackbarHost(snackbar)
+        },
+        topBar = {
+            if (defaultUi) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    ClassyAdaptiveTaskHeader(
+                        title = school.name,
+                        canvasColor = colors.background,
+                        modifier = Modifier.widthIn(max = ClassyLayout.readingWidth),
+                        onBack = onBack,
+                        iconActions = listOf(
+                            {
+                                ClassyHeaderIconButton(
+                                    icon = if (desktopUa) Icons.Outlined.PhoneAndroid else Icons.Outlined.Computer,
+                                    label = stringResource(
+                                        if (desktopUa) R.string.jw_toggle_mobile_ua else R.string.jw_toggle_desktop_ua
+                                    ),
+                                    onClick = { desktopUa = !desktopUa; uaSwitchReload++ },
+                                    enabled = webViewRef != null,
+                                )
+                            },
+                            {
+                                ClassyHeaderIconButton(
+                                    icon = Icons.Outlined.Refresh,
+                                    label = stringResource(R.string.jw_refresh),
+                                    onClick = { webViewRef?.reload() },
+                                    enabled = webViewRef != null,
+                                )
+                            }
+                        )
+                    )
+                }
+            }
         },
         bottomBar = {
             CaptureBar(
-                enabled = webViewRef != null,
+                enabled = !connectionFailed && webViewRef != null && shareCapture == null,
+                defaultUi = defaultUi,
+                hintTitle = if (school.type == JwProtocol.TYPE_CHAOXING_KB) {
+                    stringResource(R.string.jw_chaoxing_kb_ready)
+                } else null,
+                hintBody = if (school.type == JwProtocol.TYPE_CHAOXING_KB) {
+                    stringResource(R.string.jw_chaoxing_kb_hint)
+                } else null,
                 onCapture = {
                     val wv = webViewRef
                     if (wv == null) {
@@ -308,6 +379,18 @@ fun JwWebViewLoginScreen(
                         return@CaptureBar
                     }
                     val url = wv.url ?: ""
+                    if (isShare) {
+                        if (shareCapture != null) return@CaptureBar
+                        if (!isChaoxingKbShareUrl(url)) {
+                            scope.launch { snackbar.showSnackbar(pageNotLoadedMsg) }
+                            return@CaptureBar
+                        }
+                        val request = ShareCaptureRequest(UUID.randomUUID().toString(), url, wv)
+                        shareCapture = request
+                        scope.launch { snackbar.showSnackbar(fetchingMsg) }
+                        wv.evaluateJavascript("$CHAOXING_KB_FETCH_JS(${org.json.JSONObject.quote(request.id)})", null)
+                        return@CaptureBar
+                    }
                     if (school.type == JwProtocol.TYPE_GXZYXYSY ||
                         viewModel.detectProtocolFromUrl(school.url) == JwProtocol.TYPE_GXZYXYSY ||
                         viewModel.detectProtocolFromUrl(url) == JwProtocol.TYPE_GXZYXYSY) {
@@ -316,13 +399,10 @@ fun JwWebViewLoginScreen(
                     }
                     Log.d("JwWebView", "capture tapped, current url=$url")
                     scope.launch { snackbar.showSnackbar(fetchingMsg) }
-                    // wisedu (金智 jwapp)：课表数据在 JSON API 不在页面 HTML，改用 fetch 拿 JSON（结果走 JS 桥回调）
                     if (school.type == JwProtocol.TYPE_WISEDU) {
                         evaluateFetchWithTimeout(wv, WISEDU_FETCH_JS)
                         return@CaptureBar
                     }
-                    // 东北大学新版金智教务：课表只在 homeapp 的 mobile JSON API 中，
-                    // 页面 HTML 不含 arrangedList，必须主动取当前学期、校区和课表详情。
                     if (school.type == JwProtocol.TYPE_NEU) {
                         evaluateFetchWithTimeout(wv, NEU_FETCH_JS)
                         return@CaptureBar
@@ -335,68 +415,41 @@ fun JwWebViewLoginScreen(
                         evaluateFetchWithTimeout(wv, KUST_FETCH_JS)
                         return@CaptureBar
                     }
-                    // SWJTU YETHAN 逐专平台：CAS 登录后从 localStorage 取 ytoken，
-                    // 同源 GET 课表 JSON；不发送采集包中的真实 token。
                     if (school.type == JwProtocol.TYPE_YETHAN) {
                         evaluateFetchWithTimeout(wv, YETHAN_FETCH_JS)
                         return@CaptureBar
                     }
-                    // CQU（重庆大学门户）：同走 JS 桥 fetch 四个 REST API，Bearer token 取自 localStorage
                     if (school.type == JwProtocol.TYPE_CQU) {
                         evaluateFetchWithTimeout(wv, CQU_FETCH_JS)
                         return@CaptureBar
                     }
-                    // 新青果 NTSS (江西中医药大学等, /new/student/xsgrkb): 课表数据只在
-                    // FullCalendar 的 getCalendarWeekDatas JSON 接口里, 页面 HTML 无课程数据。
-                    // WebView 内逐周并行 POST 1..22 周合并 (每行自带全学期周次串,
-                    // JwCfNewParser 按唯一键去重), businessHours 节次时间与
-                    // getDatesOfWeek 开学日随 payload 回传。
                     if (school.type == JwProtocol.TYPE_CF_NEW) {
                         evaluateFetchWithTimeout(wv, CF_NEW_FETCH_JS)
                         return@CaptureBar
                     }
 
-                    // WHUT（武汉理工）：金智 jwapp 变体 — kcbcxby 微应用三段 fetch
-                    // (currentUser 学号+学期 → cxjcs 开学日期/总周数 → jcjcx 节次映射 → cxxskcb 课表)
                     if (school.type == JwProtocol.TYPE_WHUT) {
                         evaluateFetchWithTimeout(wv, WHUT_FETCH_JS)
                         return@CaptureBar
                     }
-                    // 超星综合教务 (Powered by ChaoXing): getMenuList 取学期 →
-                    // queryKbForGrdb 个人课表 (无参, session 态) → getZclistByXnxq 节次时间
                     if (school.type == JwProtocol.TYPE_CHAOXING) {
                         evaluateFetchWithTimeout(wv, CHAOXING_FETCH_JS)
                         return@CaptureBar
                     }
-                    // 博雅研究生平台 (/pp/ 前端, 首校燕山大学研究生): term 列表取学期+开学日 →
-                    // setting/current 取节次时间 → 逐周 byStudent 全学期排课行
                     if (school.type == JwProtocol.TYPE_BOYA_PP) {
                         evaluateFetchWithTimeout(wv, BOYA_PP_FETCH_JS)
                         return@CaptureBar
                     }
-                    // 强智移动教务 SPA: 课表只在移动 JSON API 里 (token header 鉴权), 页面 HTML
-                    // 无课程数据。先 GET /dist/serverconfig.json (免鉴权) 发现 ApiUrl (前缀
-                    // 各校部署可不同, 禁硬编码), 再带 sessionStorage.Token POST 课表。
                     if (school.type == JwProtocol.TYPE_QZ_APP) {
                         evaluateFetchWithTimeout(wv, QZ_APP_FETCH_JS)
                         return@CaptureBar
                     }
-                    // 北京交通大学 AA 平台 (issue #19): 课表 HTML 在 /course_selection/ 双端点
-                    // (无学期/周次参数, 服务端按会话返回)。WebView 内同源 fetch 两段 HTML
-                    // 拼组合源 (<!--sleepy-bjtu-doc:label--> 标记), JwBjtuParser 切段解析,
-                    // 节次时间从行首格 [HH:MM-HH:MM] 抽出随 periods 回传。
                     if (school.type == JwProtocol.TYPE_BJTU) {
                         evaluateFetchWithTimeout(wv, BJTU_FETCH_JS)
                         return@CaptureBar
                     }
-                    // 合工大 EAMS5: 四段 fetch (course-table → info/<sid> → get-data → POST schedule-table/datum)
-                    // 用户已在 WebView 走完 CAS 登录并落到教务域。supwisdom 新版部署
-                    // 前缀分两形态：合工大 /eams5-student、安大/矿大北京 /student —
-                    // 按学校 URL 推断后替换模板占位符。
                     if (school.type == JwProtocol.TYPE_EAMS5) {
                         val prefix = eams5PathPrefixFor(school.url)
-                        // 安徽大学自建'新教务'走金智 EAMS 新版 GET 路径, 复用 EAMS5 type
-                        // 但 fetch JS 单独走 EAMS5_AHU_FETCH_JS (2026-09-06 cross-verified)
                         val js = if (school.url.contains("ahu.edu.cn", ignoreCase = true) ||
                             (wv.url ?: "").contains("ahu.edu.cn", ignoreCase = true)
                         ) {
@@ -407,8 +460,6 @@ fun JwWebViewLoginScreen(
                         evaluateFetchWithTimeout(wv, js)
                         return@CaptureBar
                     }
-                    // T5: 新版正方 — WebView 内 fetch kbList JSON
-                    // 路径指纹: school.type 显式 zf_new, 或 URL 含 /jwglxt/、/kbcx/ (广东医科等新版), 或 WebVPN /http/<hex>/ 重写形态
                     val currentUrl = wv.url ?: ""
                     val isIeas = school.type == JwProtocol.TYPE_QZ_IEAS ||
                         currentUrl.contains("/ieas2.1/", ignoreCase = true)
@@ -420,12 +471,8 @@ fun JwWebViewLoginScreen(
                         wv.evaluateJavascript(ZF_NEW_FETCH_JS, null)
                         return@CaptureBar
                     }
-                    // T7: DFS frame 抓取 + ready 重试, 决策在 JVM 层(可测可日志)
                     captureWithRetry(wv, 0) { r ->
                         Log.d("JwWebView", "captured frame=${r.selectedFramePath} anchors=${r.matchedAnchors} status=${r.status}")
-                        // #18: UCAS 入口是 SEP 门户, 学生登录后常停在 SEP 应用列表页点导入
-                        // (还没跳到 xkgo 课表页) → hint 换成精确动线指引, Activity 对
-                        // WRONG_PAGE 且 hint 非空时优先展示 hint
                         val hint = if (r.status == FrameCaptureStatus.WRONG_PAGE &&
                             school.type == JwProtocol.TYPE_UCAS &&
                             (wv.url ?: "").contains("sep.ucas.ac.cn")
@@ -434,14 +481,14 @@ fun JwWebViewLoginScreen(
                         } else r.diagnosticHint
                         when (r.status) {
                             FrameCaptureStatus.OK, FrameCaptureStatus.EMPTY_SEMESTER ->
-                                onHtmlCaptured(r.html, school, emptyList(), "")   // 0 课交给 Activity 按空学期文案报
+                                onHtmlCaptured(r.html, school, emptyList(), "")
                             FrameCaptureStatus.SESSION_EXPIRED,
                             FrameCaptureStatus.CROSS_DOMAIN_IFRAME_BLOCKED,
                             FrameCaptureStatus.CONTAINER_EMPTY_AFTER_DELAY,
                             FrameCaptureStatus.IFRAME_NAV_PENDING,
                             FrameCaptureStatus.WRONG_PAGE,
                             FrameCaptureStatus.UNKNOWN ->
-                                onCaptureError(r, hint)    // 不走 onHtmlCaptured, 避免伪"0 课"
+                                onCaptureError(r, hint)
                         }
                     }
                 }
@@ -453,41 +500,31 @@ fun JwWebViewLoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .then(if (defaultUi) Modifier else Modifier.imePadding())
         ) {
-            // UI-8b：顶栏换成大标题页头。原来 TopAppBar 的两行标题（校名 + 协议名）
-            // 正好对应用户页那套「标题 + 副标题」；右侧两个动作键（切 UA / 刷新）挂到
-            // 「返回」同一行右端 —— 与作息表编辑页同一处理。
-            // 注意：返回键语义**保持原样**（只调 onBack）；WebView 的「先回网页历史」在
-            // 上面的 BackHandler 里，没动。
-            // 左右 16dp 与 SettingsScaffold 的 contentPadding 对齐，标题不顶屏幕边。
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            if (!defaultUi) Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 SettingsPageHeader(
                     title = school.name,
                     onBack = onBack,
                     subtitle = JwProtocol.displayName(school.type),
                     actions = {
-                        // #18: 部分门户 (UCAS SEP 等) 手机 UA 下不显示"个人课表"入口,
-                        // 桌面 UA 可见。切换 = 销毁重建 WebView (UA 只在创建期生效),
-                        // 同步保留 cookie (CookieManager 全局共享) 与当前 URL
-                        GlasenseIconButton(
+                        ClassyHeaderIconButton(
                             icon = if (desktopUa) Icons.Outlined.PhoneAndroid else Icons.Outlined.Computer,
-                            contentDescription = stringResource(
+                            label = stringResource(
                                                                 if (desktopUa) R.string.jw_toggle_mobile_ua
                                                                 else R.string.jw_toggle_desktop_ua
                                                             ),
                             onClick = {
                                                             desktopUa = !desktopUa
-                                                            uaSwitchReload++   // 触发 JwWebView 重建 (UA 创建期生效)
+                                                            uaSwitchReload++
                                                         },
                             enabled = webViewRef != null,
-                            tint = colors.onSurfaceVariant
                                                         )
-                        GlasenseIconButton(
+                        ClassyHeaderIconButton(
                             icon = Icons.Outlined.Refresh,
-                            contentDescription = stringResource(R.string.jw_refresh),
+                            label = stringResource(R.string.jw_refresh),
                             onClick = { webViewRef?.reload() },
                             enabled = webViewRef != null,
-                            tint = colors.onSurfaceVariant
                                                         )
                     }
                 )
@@ -502,13 +539,29 @@ fun JwWebViewLoginScreen(
                     desktopUa = desktopUa,
                     recreateKey = uaSwitchReload,
                     onProgressChange = { p -> progress = p },
-                    onWebViewCreated = { wv -> webViewRef = wv },
+                    onConnectionFailure = { connectionFailed = it },
+                    onWebViewCreated = { wv ->
+                        shareCapture = null
+                        connectionFailed = false
+                        webViewRef = wv
+                    },
                     onHtmlCaptured = { html -> onHtmlCaptured(html, school, emptyList(), "") },
                     onWiseduResult = handleWiseduResult,
                     onWebViewReady = onWebViewReady
                 )
 
-                if (progress in 1..99) {
+                if (connectionFailed) {
+                    Column(Modifier.fillMaxSize().background(colors.background).verticalScroll(rememberScrollState()).padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+                        PaperIllustration(PaperScene.Offline)
+                        Text(stringResource(R.string.jw_fetch_network), color = colors.onSurface,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        androidx.compose.material3.TextButton(onClick = { webViewRef?.reload() }) {
+                            Text(stringResource(R.string.tc_import_retry))
+                        }
+                    }
+                } else if (progress in 1..99) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -547,17 +600,16 @@ private fun JwWebView(
     desktopUa: Boolean,
     recreateKey: Int,
     onProgressChange: (Int) -> Unit,
+    onConnectionFailure: (Boolean) -> Unit,
     onWebViewCreated: (WebView) -> Unit,
     onHtmlCaptured: (String) -> Unit,
     onWiseduResult: (String) -> Unit = {},
     onWebViewReady: ((WebView) -> Unit)? = null
 ) {
-    // key 含 recreateKey: UA 切换时销毁重建 WebView (userAgentString 仅创建期可靠,
-    // 部分页面在 onPageStarted 后改 UA 不回读); CookieManager 全局共享, 登录态不丢
     var lastUrl by remember { mutableStateOf(url) }
     key(recreateKey) {
         AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().clipToBounds(),
         factory = { context ->
             val schoolHost = lastUrl.toUri().host.orEmpty()
             WebView(context).apply {
@@ -565,9 +617,7 @@ private fun JwWebView(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
-                // wisedu (金智) 协议：注册 JS 桥，async fetch 课表 JSON 完成后回调
                 addJavascriptInterface(WiseduBridge(onWiseduResult), "__sleepyBridge")
-                // 诊断桥常驻；页面内 recorder 只观察网络，不替换请求或响应。
                 addJavascriptInterface(DiagnosticNetworkBridge(), "__sleepyNetworkBridge")
                 settings.apply {
                     javaScriptEnabled = true
@@ -581,18 +631,12 @@ private fun JwWebView(
                     builtInZoomControls = true
                     displayZoomControls = false
                     if (desktopUa) {
-                        // Chrome 桌面 UA — SEP 布局对 UA 零差异, 真正的桌面布局由
-                        // onPageFinished 后的 viewport 覆盖 JS (DESKTOP_VIEWPORT_JS) 触发
                         userAgentString = DESKTOP_USER_AGENT
                         useWideViewPort = true
                     }
                 }
-                // 正常 WebView 配置
                 settings.databaseEnabled = true
                 setDownloadListener { downloadUrl, userAgent, contentDisposition, mimeType, contentLength ->
-                    // 实体抓取 — 桌面 collector 4-downloads/ 对标: 下载文件字节落诊断包
-                    // (导出 xls/ics 课表文件本身是协议证据)。后台线程 GET, 带 Cookie。
-                    // 单次记录: 元数据 + 字节合并到一条 (避免 manifest 重复/body 索引错位)。
                     // 共享有界池 (daemon 线程), 不用 newSingleThreadExecutor — 那会每条下载泄漏一个核心线程。
                     DOWNLOAD_FETCH_EXECUTOR.execute {
                         val body = runCatching {
@@ -607,7 +651,6 @@ private fun JwWebView(
                             conn.connect()
                             if (conn.responseCode !in 200..299) null
                             else conn.inputStream.use { ins ->
-                                // readNBytes 是 API 33+; minSdk 26 用 read(byte[]) 循环等价实现 (上限 2MB)
                                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                                     ins.readNBytes(2 * 1024 * 1024)
                                 } else {
@@ -644,10 +687,10 @@ private fun JwWebView(
                     webView = this,
                     school = school,
                     desktopMode = desktopUa,
+                    onConnectionFailure = onConnectionFailure,
                 ) { finished ->
                     Log.d("JwWebView", "onPageFinished url=$finished")
                     lastUrl = finished ?: url
-                    // Install after every navigation: page scripts may replace fetch/XHR globals.
                     evaluateJavascript(DIAGNOSTIC_NETWORK_INSTALL_JS, null)
                 }
                 loadUrl(lastUrl)
@@ -660,56 +703,103 @@ private fun JwWebView(
 }
 
 @Composable
-private fun CaptureBar(enabled: Boolean, onCapture: () -> Unit) {
+private fun CaptureBar(
+    enabled: Boolean,
+    defaultUi: Boolean,
+    hintTitle: String? = null,
+    hintBody: String? = null,
+    onCapture: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.surface)
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.jw_after_login),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant
-            )
-            Text(
-                text = stringResource(R.string.jw_nav_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurface
-            )
-        }
-        Button(
-                colors = primaryFilledButtonColors(),
-            onClick = onCapture,
-            enabled = enabled,
-            shape = SleepyTheme.shapes.extraLarge,
+    val typography = MaterialTheme.typography
+    val afterLogin = hintTitle ?: stringResource(R.string.jw_after_login)
+    val navigationHint = hintBody ?: stringResource(R.string.jw_nav_hint)
+    val captureLabel = stringResource(R.string.jw_import_page)
+    val helpLabel = stringResource(R.string.jw_import_help)
+    val help = rememberClassyOverlayState()
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val measureText = rememberTextMeasurer()
+    val standardPadding = ButtonDefaults.ContentPadding
+    val compactPadding = 12.dp
+    val compactGap = 8.dp
+    val inlineGap = 12.dp
+    val iconSize = 24.dp
+    val iconGap = 6.dp
+    Box(Modifier.fillMaxWidth().background(colors.surface)) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .then(if (defaultUi) Modifier.navigationBarsPadding().imePadding() else Modifier)
+                .then(if (defaultUi) Modifier.widthIn(max = ClassyLayout.readingWidth) else Modifier)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Icon(
-                imageVector = Icons.Outlined.CheckCircle,
-                contentDescription = null,
-                modifier = Modifier.padding(end = 6.dp)
-            )
-            Text(stringResource(R.string.jw_import_page))
+            val captureTextWidth = measureText.measure(captureLabel, style = typography.labelLarge).size.width
+            val inlineActionInsets = with(density) {
+                (standardPadding.calculateLeftPadding(layoutDirection) + standardPadding.calculateRightPadding(layoutDirection) +
+                    iconSize + iconGap + inlineGap).roundToPx()
+            }
+            val availableWidth = with(density) { maxWidth.roundToPx() }
+            val guidanceWidth = (availableWidth - captureTextWidth - inlineActionInsets).coerceAtLeast(0)
+            val showInline = maxHeight >= 420.dp && guidanceWidth >= with(density) { 144.dp.roundToPx() } &&
+                measureText.measure(navigationHint, style = typography.bodyMedium,
+                    constraints = Constraints(maxWidth = guidanceWidth)).lineCount <= 2
+            val helpTextWidth = measureText.measure(helpLabel, style = typography.labelLarge).size.width
+            val showHelpLabel = availableWidth >= captureTextWidth + helpTextWidth + with(density) {
+                (compactPadding * 4 + compactGap).roundToPx()
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().then(if (showInline) Modifier.padding(vertical = 4.dp) else Modifier),
+                horizontalArrangement = Arrangement.spacedBy(if (showInline) inlineGap else compactGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showInline) {
+                    Column(modifier = Modifier.weight(1f).then(if (defaultUi) Modifier.padding(vertical = 10.dp) else Modifier)) {
+                        Text(afterLogin, style = typography.bodySmall, color = colors.onSurfaceVariant)
+                        Text(navigationHint, style = typography.bodyMedium, color = colors.onSurface)
+                    }
+                } else {
+                    if (showHelpLabel) {
+                        TextButton(
+                            onClick = { help.open() },
+                            modifier = Modifier.heightIn(min = ClassyLayout.minimumTouchTarget),
+                            contentPadding = PaddingValues(horizontal = compactPadding),
+                        ) { Text(helpLabel) }
+                    } else {
+                        IconButton(onClick = { help.open() }) {
+                            Icon(Icons.Outlined.Info, contentDescription = helpLabel)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+                Button(
+                    colors = if (defaultUi) primaryFilledButtonColors() else ButtonDefaults.buttonColors(),
+                    onClick = onCapture,
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = ClassyLayout.minimumTouchTarget),
+                    shape = SleepyTheme.shapes.extraLarge,
+                    contentPadding = if (showInline) standardPadding else PaddingValues(horizontal = compactPadding, vertical = 8.dp),
+                ) {
+                    if (showInline) {
+                        Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.padding(end = iconGap))
+                    }
+                    Text(captureLabel)
+                }
+            }
         }
     }
+    ClassyDialog(
+        state = help,
+        title = helpLabel,
+        body = "$afterLogin\n$navigationHint",
+        confirmLabel = stringResource(R.string.u13_done),
+        onConfirm = {},
+        cancelLabel = null,
+        pinActions = true,
+    )
 }
 
-/**
- * wisedu (金智 jwapp) 协议：在 WebView 内 fetch 课表 JSON + 抓节次时间。
- *
- * 流程：
- *  1) GET 我的课表(wdkb)微应用入口，初始化 app 会话
- *  2) POST dqxnxq.do 拿当前学年学期 DM
- *  3) POST xskcb.do 拿课表（XNXQDM=当前学期）
- *  4) 抓页面 DOM 中节次时间（"08:00~08:45" 格式），前提是"是否显示节次时间"已勾选
- *  5) 通过 __sleepyBridge.onWiseduResult({ok, data, periods}) 回调
- *
- * 路径指纹判定（/jwapp/ 在路径中即可，不锁定单一 hostname — T5/T11 拆雷）。
- */
 private const val WISEDU_FETCH_JS = """
 (function(){
   try {
@@ -844,12 +934,6 @@ private const val WISEDU_FETCH_JS = """
 })();
 """
 
-/**
- * 东北大学 (jwxt.neu.edu.cn) 金智新版教务的课表 JSON 抓取。
- *
- * 课表页面没有可供 HTML parser 使用的课程数据。登录态下依次取得当前学期、可用校区，
- * 再向 getMyScheduleDetail.do 提交表单；返回的 datas.arrangedList 由 JwNeuParser 解析。
- */
 private const val NUIT_FETCH_JS = """
 (function(){
   fetch('/jwapp/sys/homeapp/api/home/currentUser.do',{credentials:'include'})
@@ -880,18 +964,6 @@ private const val KUST_FETCH_JS = """
 })();
 """
 
-/**
- * 东北大学 (jwxt.neu.edu.cn) 金智新版教务的课表 JSON 抓取。
- *
- * 课表页面没有可供 HTML parser 使用的课程数据。登录态下依次取得当前学期、可用校区，
- * 再向 getMyScheduleDetail.do 提交表单；返回的 datas.arrangedList 由 JwNeuParser 解析。
- *
- * 兼容北京航空航天大学新本研教务 (byxt.buaa.edu.cn, 2026-09-19 9 仓 cross-verified)：
- *   协议层同源 (金智 jwapp homeapp family), 但 BUAA 在 21/21 仓均 campusCode=""
- *   直接 POST 不取校区端点 (该端点 byxt 可能不暴露或返回非预期)。按 host 分流,
- *   NEU 走完整三步 (currentUser → campus → schedule), byxt 走两步
- *   (currentUser → schedule, campusCode 留空)。
- */
 const val NEU_FETCH_JS = """
 (function(){
   function finish(payload) {
@@ -985,22 +1057,6 @@ const val NEU_FETCH_JS = """
 })();
 """
 
-/**
- * CQU (重庆大学门户 my.cqu.edu.cn) 协议：在 WebView 内 fetch 课表 JSON + 抓节次时间。
- *
- * 前提：用户已在 WebView 里登录统一身份认证（2026-06 起含动态验证码双因素，人工输入即可）
- * 并落到 my.cqu.edu.cn 域内（登录后任意页面均可，token 存在该域的 localStorage）。
- *
- * 流程（复用 __sleepyBridge.onWiseduResult 同一回调通道，payload 同为 {ok, data, periods}）：
- *  1) localStorage['cqu_edu_ACCESS_TOKEN'] 取 Bearer token；取不到报"请先登录"
- *  2) GET /api/resourceapi/session/info-detail → curSessionId（当前学期）
- *  3) POST /api/timetable/class/timetable/student/my-table-detail?sessionId=… body=[学号]
- *     学号从页面 .trigger-user-name 文本 "姓名 [2025xxxx]" 提取
- *  4) GET /api/workspace/time-pattern/session-time-pattern → 节次时间（periodOrder/startTime/endTime）
- *  5) 通过 __sleepyBridge.onWiseduResult({ok, data, periods}) 回调
- *
- * 接口形状外部佐证：时光课程表 cqu.js（茵符草）、321CQU/pymycqu course/tools.py。
- */
 private const val YETHAN_FETCH_JS = """
 (function(){
   try {
@@ -1059,9 +1115,6 @@ private const val YETHAN_FETCH_JS = """
 })();
 """
 
-/**
- * CQU（重庆大学门户）fetch 脚本：Bearer token 取自 localStorage。
- */
 private const val CQU_FETCH_JS = """
 (function(){
   try {
@@ -1131,22 +1184,6 @@ private const val CQU_FETCH_JS = """
 })();
 """
 
-/**
- * WHUT (武汉理工 jwxt.whut.edu.cn) — 金智 jwapp 变体 (kcbcxby 微应用)。
- *
- * 前提：用户已在 WebView 走统一身份认证 (zhlgd.whut.edu.cn CAS) 登录 jwxt。
- *
- * 流程（复用 __sleepyBridge.onWiseduResult 同一回调通道）：
- *  1) currentUser.do → datas.userId (学号) + datas.welcomeInfo.xnxqdm (当前学期 DM)
- *  2) cxxljc.do (XN+XQ) → rows[0].XQKSRQ (第一周周一), ZZC (总周数) — 供前端展示
- *  3) jcjcx.do → rows[{DM,MC}] 节次映射表 (MC 含 "节" 的行按顺序 = 物理节次 1..13);
- *     拉不到时用 fallback 表 (1..5→1..5, 8..12→6..10, 14..16→11..13, 6/7/13 缺位)
- *  4) cxxskcb.do (XH=学号&XNXQDM=学期) → datas.cxxskcb.rows[] 课表
- *     rows 里 KSJC/JSJC (大节 DM) 就地替换为物理节次再回传
- *  5) 解析由 JwWhutParser 完成 (兼容 datas.xskcb 路径)
- *
- * 上游协议形态: shiguang_warehouse (MIT) whut_01.js + iwut (AGPL, 仅引形态)。
- */
 private const val CHAOXING_FETCH_JS = """
 (function(){
   try {
@@ -1200,16 +1237,6 @@ private const val CHAOXING_FETCH_JS = """
   }
 })()"""
 
-/**
- * 强智移动教务 SPA (type=qz_app) 课表 JSON 抓取。
- *
- * 课表只在 {ApiUrl}/student/curriculum 移动 JSON API 中 (token header 鉴权), 页面
- * HTML 无课程数据。链路: 相对路径 serverconfig.json (各校部署根可不同, 先试当前
- * 目录再试 /dist/serverconfig.json) 免鉴权发现 ApiUrl → sessionStorage.Token 作
- * `token` 请求头 POST 课表 → 透传 JSON。未登录 (无 Token) 或会话过期 (code:401)
- * 直接报错, 不落伪"空学期"。JS 只做 fetch 与传输层状态路由, 协议字段解码全部在
- * JwQzAppParser (跨语言 invariant)。
- */
 const val QZ_APP_FETCH_JS = """
 (function(){
   try {
@@ -1488,41 +1515,6 @@ private const val WHUT_FETCH_JS = """
 })();
 """
 
-/**
- * 合工大 EAMS5 (jxglstu.hfut.edu.cn) 协议：在 WebView 内 fetch 三段拿课表 JSON。
- * 前提：用户已在 WebView 里走完 CAS 登录
- *   1) https://cas.hfut.edu.cn/cas/login (POST username + password + execution + _eventId + lt)
- *   2) 落到 jxglstu.hfut.edu.cn 域 (Cookie 自动带入同源 /eams5-student/ 路径)
- *
- * 流程（复用 __sleepyBridge.onWiseduResult 同一回调通道，payload 同为 {ok, data}）：
- *   1) GET /eams5-student/for-std/course-table           → HTML 含 studentId (script 标签里)
- *      - 已登录 → 302 跟到 /for-std/course-table/info/<studentId>, 页面 HTML <script>
- *        段里有 `var studentId = '2024210001';` 或对象字面量 `studentId:'2024210001',`
- *      - 未登录 → 302 跟到 /eams5-student/login, 报"登录态已失效"
- *      - 顺带解析 semesterId (script 段 `semesterId: 234`), 供第 3 段用
- *   2) GET /eams5-student/for-std/course-table/info/<studentId>
- *      → HTML <script> 段含 `bizTypeId: 23` (参考仓 parseBizTypeId 同形正则)
- *   3) GET /eams5-student/for-std/course-table/get-data?bizTypeId=<biz>&dataId=<studentId>[&semesterId=<sem>]
- *      → JSON 顶层 lessonIds:[<int>...] (可能包在 result 下, 两种形态都取)
- *   4) POST /eams5-student/ws/schedule-table/datum
- *      body: {"lessonIds":[<int>...], "studentId":<学号,纯数字转 int>, "weekIndex":""}
- *      resp: schedule-table/datum JSON 全文
- *   5) 通过 __sleepyBridge.onWiseduResult({ok, data}) 回调
- *
- * v2 四段链说明（2026-09-11, 合肥工业大学用户反馈 datum HTTP 500）：
- *   - v1 简化直接 POST datum + 空 lessonIds — 参考仓 JxglstuService.kt:53 注释明言
- *     "需要提交前面获取到的数据才可以, 否则返回500错误"。HFUT 服务端对空 lessonIds
- *     直接 500, v1 从未真正可用; 本版补齐 info → get-data 两段拿真实 lessonIds。
- *   - 兜底: 第 2/3 段任一失败 (bizTypeId 解析不到 / get-data 非 200 / JSON 异常)
- *     → lessonIds 退回空数组, 行为等同 v1, 保护共用本 JS 的其它 EAMS5 校
- *     (中国矿业大学北京 cumtb.edu.cn) 不因新链路异常而整体失败。
- *   - studentId 纯数字时转 Number 发送 (参考仓以 int 提交), 字母数字学号保持字符串。
- *
- * 外部佐证：Chiu-xaH/HFUT-Schedule JxglstuService.kt + JxglstuRepository.kt
- * (parseStudentId / parseBizTypeId / getDatum), BoynChan/HfutOpenApi CourseCrawler.java。
- * 2026-09 用户反馈原正则只匹配 quoted-digit 形态, 学号嵌入 supwisdom 对象字面量
- * (studentId: '...') 时漏, 本版放宽正则 + 加 r.url 检测登录失效。
- */
 private const val EAMS5_FETCH_JS = """
 (function(){
   try {
@@ -1708,38 +1700,6 @@ private const val EAMS5_FETCH_JS = """
 })();
 """
 
-/**
- * 安大 (AHU) 自建'新教务' (jw.ahu.edu.cn, 金智 EAMS 新版部署形态)。
- *
- * 与合工大 EAMS5_FETCH_JS 的差异 (2026-09-06 cross-verified, 5 仓共识:
- * MoeclubM/AHU-AIO + qiqqqqq517/shangkeschschedule + abydym/Ahu_Plus +
- * Landon-3314/AHU-TimeTable + Zeraora-807/Anhui-Univ-DSH-Tool):
- *   - 不走 POST /ws/schedule-table/datum (安大返 HTTP 500, 不存在该 endpoint)
- *   - 走 GET /for-std/course-table/semester/<semesterId>/print-data
- *     (activities[] 含 weekday/weekIndexes/startUnit/endUnit/courseName/
- *      teacherNames/campus/building/room, 是真正的课表数据)
- *   - 不再依赖 get-data 的 lessons[]: 那是 metadata-only (courseCode/examMode),
- *     不含 weekday/节次, 不能直接渲染到课表
- *   - studentId (JW-internal Long, 非学号) 从 /grade/sheet 302 Location 提取
- *     (MoeclubM + abydym + Zeraora 共识 regex:
- *      /\/(?:semester-index|info)\/(\d+)(?:[/?#]|$)/)
- *   - dataId: 客户端尝试走 print-data 不需要 dataId; 若 print-data 失败, 退到
- *     get-data 走 dataId=<studentId> (MoeclubM 模式)
- *
- * 流程 (三段, 复用 __sleepyBridge.onWiseduResult 同一回调通道):
- *   1) GET /student/for-std/course-table → HTML 含 allSemesters + 已登录判定
- *   2) 从 HTML 提取 allSemesters, 取首个 semesterId
- *      并行: GET /student/for-std/grade/sheet (302 → 提取 studentId)
- *   3) GET /student/for-std/course-table/semester/<semesterId>/print-data?semesterId=<id>&hasExperiment=false
- *   4) __sleepyBridge.onWiseduResult({ok, data, periods}) 回调
- *
- * 外部佐证 (5 仓):
- *   - MoeclubM/AHU-AIO (lib/jw/api/jw_api.dart, GPL-3.0)
- *   - qiqqqqq517/shangkeschschedule (Apache-2.0, ahu.js)
- *   - abydym/Ahu_Plus (GPL-3.0, Kotlin 同栈 — 关键同栈证据)
- *   - Landon-3314/AHU-TimeTable (Flutter, print-data + get-data 双轨实现)
- *   - Zeraora-807/Anhui-Univ-DSH-Tool (TypeScript DeepSeek Harness)
- */
 private const val EAMS5_AHU_FETCH_JS = """
 (function(){
   try {
@@ -1755,7 +1715,6 @@ private const val EAMS5_AHU_FETCH_JS = """
       //   1) 302-399 redirect + Location 落到 CAS (/cas/login, one.ahu.edu.cn/cas)
       //   2) 200 OK + HTML 含 'name="lt"' AND 'name="execution"' 双字段 (CAS 登录页)
       //   3) URL 含 casloginform / 统一身份认证 / 请重新登录 (兜底)
-      // 5 仓 cross-verified 2026-09-06
       var status = r.status;
       var locHeader = r.headers.get('location') || '';
       var isCasRedirect = status >= 300 && status < 400
@@ -1786,7 +1745,7 @@ private const val EAMS5_AHU_FETCH_JS = """
         return null;
       }
       var html = ctx.html || '';
-      // 学期列表提取 — 5 仓共识:
+      // 学期列表提取
       //   AHU 是 Thymeleaf/J2EE 模板渲染, 学期列表嵌入 HTML 内
       //   `<select id="allSemesters"><option value="112">2024-2025-2</option>...`
       //   qiqqqqq517 ahu.js:37 / abydym CourseRepository.kt:119-167 / Zeraora client.ts:480-489
@@ -1867,30 +1826,6 @@ private const val EAMS5_AHU_FETCH_JS = """
 })();
 """
 
-/**
- * 北京交通大学教学支撑平台 (AA, aa.bjtu.edu.cn) — WebView 同源 fetch 双端点组合源。
- *
- * 协议证据 (SOP 跨仓验证 2026-09-09, POSITIVE 12 仓): HFDLYS/BJTUselfService (MIT) +
- * wan300/bjtu_mis_Android (MIT) 双仓独立证实:
- *   GET /course_selection/courseselect/stuschedule/        本学期课表 (HTML 表格)
- *   GET /course_selection/courseselecttask/schedule/       选课任务课表 (全学期)
- * 两端点无学期/周次参数 — 服务端按会话决定; 登录失效时 302 到 /client/login/。
- *
- * 流程 (复用 __sleepyBridge.onWiseduResult 同一回调通道, payload 同为 {ok, data, periods}):
- *   1) host 校验 bjtu.edu.cn (schools.json url = https://aa.bjtu.edu.cn/, CAS 登录后
- *      落回 aa origin — 同源 fetch 直通; 落在 cas/mis 域时报"请先到 aa.bjtu.edu.cn")
- *   2) 并行 fetch 两端点 (credentials include)
- *   3) 双双命中登录页 (/client/login/ 且无 星期一 表头) → 报"登录已失效"
- *   4) 双双 <200 字符 → 报"课表页为空"
- *   5) 拼组合源 '<!--sleepy-bjtu-doc:stuschedule-->' + a + '<!--sleepy-bjtu-doc:schedule-->' + b
- *   6) 节次时间: DOMParser 解析行首格 `第N节 ... [HH:MM-HH:MM]` (页面自带, 3 仓实锚)
- *   7) __sleepyBridge.onWiseduResult({ok, data, periods})
- *
- * 跨语言 invariant (SOP 铁律 3): LABEL_RE / TIME_RE 的 JS 字符串字面量与
- * JwBjtuParser.PERIOD_LABEL_RE_SRC / PERIOD_TIME_RE_SRC 逐字符相等 —
- * JS 字符串字面量里的 \\s 在字符串求值后即 Kotlin 常量值里的 \s;
- * JwBjtuParserTest 按源码字面文本断言锁死。
- */
 private const val BJTU_FETCH_JS = """
 (function(){
   function finish(payload) {
@@ -1966,10 +1901,6 @@ private const val BJTU_FETCH_JS = """
 })();
 """
 
-/**
- * wisedu fetch 结果 JS 桥。@JavascriptInterface 回调跑在 WebView JS 线程，
- * post 到主线程后再回调 Compose，避免线程问题。
- */
 private class WiseduBridge(private val onResult: (String) -> Unit) {
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -1979,17 +1910,13 @@ private class WiseduBridge(private val onResult: (String) -> Unit) {
     }
 }
 
-/** 页面内网络 recorder 的批量结果桥。记录本身留在 JS，避免每个请求跨 bridge。 */
 internal class DiagnosticNetworkBridge {
     @android.webkit.JavascriptInterface
     fun onNetworkRecord(json: String) {
-        // The recorder is intentionally pull-based; this callback is a compatibility hook
-        // for pages that choose to flush incrementally. The authoritative export uses pull.
         JwDiagnosticSession.recordJsNetwork(json)
     }
 }
 
-/** 导出诊断资源重取结果的 JS 桥；每次导出创建一次，避免跨页面串包。 */
 internal class DiagnosticReplayBridge(private val onResult: (String) -> Unit) {
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -1999,14 +1926,6 @@ internal class DiagnosticReplayBridge(private val onResult: (String) -> Unit) {
     }
 }
 
-/**
- * T7 抓取 JS — DFS 递归遍历 frame+iframe, 跨域记 blocked, 输出 FrameSnapshotList JSON。
- *
- * 与 FrameSnapshotList.fromJson 的字段契约(改任一侧必须同步):
- *   {ok: true, url: location.href, depth: N, frames: [
- *     {name, src, depth, path:[], html, blocked}]}
- * blocked 非空 = 跨域或读取失败; html null = 同上。两者互斥。
- */
 private const val CAPTURE_FRAMES_JS_TEMPLATE = """
 (function(maxDepth){
   function snap(win, name, src, depth, path){
@@ -2049,13 +1968,6 @@ private const val CAPTURE_FRAMES_JS_TEMPLATE = """
 })
 """
 
-/**
- * 排查包专用 — DOM 可点元素清单 (issue #45 现场报告反循)。
- * 失败弹窗触发点 evaluateJavascript(本 JS) — 报告学生当时看的页面。
- * 输出 JSON: {url, items:[{tag, id, name, type, text, onclick, href, disabled, hidden}], counts:{byTag:{}}}
- * 不跨 frame (与 CAPTURE_FRAMES_JS 配套, 后者在 frames/ 落 outerHTML)
- * 不动登录密码字段 — 1B 完全不脱敏,字段原文保留供排查 EID/UID 异常。
- */
 const val DOM_INVENTORY_JS = """
 (function(){
   function safe(t){return t==null?'':String(t);}
@@ -2106,11 +2018,6 @@ const val DOM_INVENTORY_JS = """
 })
 """
 
-/**
- * 排查包专用 — Web Storage 全量 (2026-09-18 用户: 排查包信息量对齐桌面 collector 5-storage/)。
- * sessionStorage + localStorage 全键值, 1B 不脱敏 — 学号/token 明文恰是排查材料。
- * 不跨 frame (storage 按 origin 隔离, 当前文档 origin 即可)。
- */
 const val STORAGE_JS = """
 (function(){
   var out = {sessionStorage:{}, localStorage:{}, url:location.href};
@@ -2125,10 +2032,6 @@ const val STORAGE_JS = """
 })
 """
 
-/**
- * 排查包专用 — 页面链接/表单动作全集 (对标桌面 collector jsLinks/jsSelects)。
- * a[href]/iframe[src]/form[action] 绝对化 → 适配者看导航面; select 枚举 → 学期码全集。
- */
 const val LINKS_JS = """
 (function(){
   function abs(h){ try { return new URL(h, location.href).href; } catch(e){ return h; } }
@@ -2152,10 +2055,6 @@ const val LINKS_JS = """
 })
 """
 
-/**
- * Passive runtime network recorder. It preserves native fetch/XHR behavior and records only
- * what the page itself can observe. Bodies are intentionally retained unredacted for diagnosis.
- */
 internal const val DIAGNOSTIC_NETWORK_INSTALL_JS = """
 (function(){
   if (window.__sleepyDiagNetworkInstalled) return;
@@ -2268,12 +2167,6 @@ internal const val DIAGNOSTIC_NETWORK_EXPORT_JS = """
 })()
 """
 
-/**
- * 排查包专用 — 重取页面已经加载过的同源文本资源。
- * 只重放 GET, 使用浏览器缓存和当前 Cookie; 不重放 POST/表单写操作。
- * 每项保留 url/status/mime/body 或 error, 失败项不能被伪造为成功响应。
- * evaluateJavascript 不等待 Promise, 所以最终 JSON 经一次性 JS bridge 回传。
- */
 const val RESOURCE_REPLAY_JS = """
 (function(){
   var entries=[];
@@ -2314,7 +2207,6 @@ const val RESOURCE_REPLAY_JS = """
 })()
 """
 
-/** 单次抓取: evaluateJavascript → FrameSnapshot.fromJson → selectBestFrame。回调已在主线程。 */
 private fun captureOnce(wv: WebView, onResult: (FrameCaptureResult) -> Unit) {
     wv.evaluateJavascript(
         CAPTURE_FRAMES_JS_TEMPLATE + "(8);",
@@ -2326,7 +2218,6 @@ private fun captureOnce(wv: WebView, onResult: (FrameCaptureResult) -> Unit) {
                 return@ValueCallback
             }
             try {
-                // evaluateJavascript 回传的是 JSON 字符串字面量(带引号+转义), 先解一层
                 val unquoted = if (raw.startsWith("\""))
                     org.json.JSONTokener(raw).nextValue().toString()
                 else raw
@@ -2340,15 +2231,12 @@ private fun captureOnce(wv: WebView, onResult: (FrameCaptureResult) -> Unit) {
         })
 }
 
-/** 带重试的抓取: 空壳 iframe / 延迟渲染容器按 1500ms 间隔重试, 至多 3 次。 */
 private fun captureWithRetry(wv: WebView, retryCount: Int, onResult: (FrameCaptureResult) -> Unit) {
     captureOnce(wv) { first ->
-        // ① 空壳 iframe: 先于 Readiness 判定(about:blank 壳不属于"容器空")
         val shell = first.html.isBlank() || RenderReadinessChecker.checkBlankShell(first.html)
-        // ② readiness 只看选中 frame 的 html
         val readiness = when {
             retryCount >= 3 -> RenderReadinessChecker.Readiness.GIVE_UP
-            shell -> RenderReadinessChecker.Readiness.DELAY   // 空壳 → 等导航
+            shell -> RenderReadinessChecker.Readiness.DELAY
             else -> RenderReadinessChecker.check(first.html, retryCount)
         }
         when (readiness) {

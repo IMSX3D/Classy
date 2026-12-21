@@ -7,12 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * issue#44 第二轮: HolidayTransferEntry 模型与互斥编解码。
- * - entry 三字段 (sourceDate / targetDate / segmentId)
- * - encode/decode 纯函数, 坏行跳过; 同 sourceDate 重复只留最后一条
- * - 应用层互斥写 (`withTargetExclusivity`) 按 targetDate 去重, 后写覆盖前写
- */
 class HolidayTransferOpsTest {
 
     private val d = { m: Int, day: Int -> LocalDate.of(2026, m, day) }
@@ -40,7 +34,6 @@ class HolidayTransferOpsTest {
             ]
         """.trimIndent()
         val out = Ops.decodeTransfers(json)
-        // 1/3 重复, 留 last "second" → 1/5
         assertEquals(2, out.size)
         assertEquals(HolidayTransferEntry(d(1, 1), d(1, 4), "a"), out[0])
         assertEquals(HolidayTransferEntry(d(1, 3), d(1, 5), "second"), out[1])
@@ -61,7 +54,6 @@ class HolidayTransferOpsTest {
         )
         val new = HolidayTransferEntry(d(1, 3), d(1, 4), "seg-y")
         val out = Ops.withTargetExclusivity(prior, new)
-        // 1/4 之前是 1/1 → 1/4 现在被 1/3 → 1/4 替换; 1/1 这条没了; 1/2 → 1/5 保留
         assertEquals(2, out.size)
         assertTrue(out.any { it.sourceDate == d(1, 3) && it.targetDate == d(1, 4) })
         assertTrue(out.any { it.sourceDate == d(1, 2) && it.targetDate == d(1, 5) })
@@ -97,7 +89,6 @@ class HolidayTransferOpsTest {
 
     @Test
     fun effectiveDayOfWeek_uses_sourceDate_on_target_and_empties_source() {
-        // 周日补周四；被移走的周四没有课程。
         val transfers = listOf(HolidayTransferEntry(d(1, 1), d(1, 4), "a"))
         assertEquals(4, Ops.effectiveDayOfWeek(d(1, 4), transfers))
         assertEquals(0, Ops.effectiveDayOfWeek(d(1, 1), transfers))
@@ -106,14 +97,13 @@ class HolidayTransferOpsTest {
     @Test
     fun effectiveDayOfWeek_falls_back_to_natural_when_unmapped() {
         val transfers = listOf(HolidayTransferEntry(d(1, 1), d(1, 4), "a"))
-        // 1/2 是周五, 未映射 → 自然星期 5
         assertEquals(5, Ops.effectiveDayOfWeek(d(1, 2), transfers))
     }
 
     @Test
     fun isOrphanFor_returns_true_when_sourceDate_not_in_year_holidays() {
         val e = HolidayTransferEntry(d(1, 1), d(1, 4), "a")
-        val yearHolidays = setOf(d(1, 2), d(1, 3)) // 1/1 不在
+        val yearHolidays = setOf(d(1, 2), d(1, 3))
         assertTrue(Ops.isOrphanFor(e, yearHolidays))
     }
 

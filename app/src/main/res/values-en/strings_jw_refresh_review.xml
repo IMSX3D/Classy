@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jw_refresh_review_source">Source · %1$s</string>
+    <string name="jw_refresh_review_confirm_term">I confirm these courses and “%1$s” are for the same term (start date %2$s)</string>
+    <string name="jw_refresh_review_periods">Periods %1$d–%2$d</string>
+    <string name="jw_refresh_review_week">Week %1$d</string>
+    <string name="jw_refresh_review_location">Location %1$s</string>
+    <string name="jw_refresh_review_teacher">Teacher %1$s</string>
+</resources>

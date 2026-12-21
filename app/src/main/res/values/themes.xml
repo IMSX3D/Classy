@@ -23,7 +23,7 @@
          注意 parent 不挂 Theme.Sleepy: SplashScreen 系自带窗口底衬与
          状态栏语义, 沿用旧父链会把 logo 底衬带回运行时窗口。 -->
     <style name="NightAdjusted.Theme.Sleepy.Splash" parent="Theme.SplashScreen">
-        <!-- UI-4v：
+        <!-- 冷启动背景
              冷启动的底衬由**系统**画（App 代码还没跑），它按**系统**配置解析资源 ——
              所以"应用内深色 + 系统浅色"时永远是浅底（-night 选不中）。
              这里把底衬改成**透明**：不再有任何模式相关的底色，深浅两侧都只剩系统自己的

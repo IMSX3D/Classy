@@ -1,12 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_day_empty">No classes</string>
+    <string name="widget_today_empty">No classes today</string>
+    <string name="widget_period_single">Period %1$d</string>
+    <string name="widget_period_range">Periods %1$d–%2$d</string>
+    <plurals name="widget_course_count">
+        <item quantity="one">%1$d class</item>
+        <item quantity="other">%1$d classes</item>
+    </plurals>
     <string name="widget_day_today">Today</string>
     <string name="widget_day_tomorrow">Tomorrow</string>
+    <string name="widget_week_grid_empty">No classes this week</string>
+    <string name="widget_week_grid_holiday_date">%1$d</string>
+    <string name="widget_week_grid_workday_date">%1$d</string>
+    <string name="widget_week_grid_holiday_short">Off</string>
+    <string name="widget_week_grid_workday_short">Work</string>
     <string name="widget_add_title">Add to home screen</string>
+    <string name="widget_add_variant">Add %1$s</string>
     <string name="widget_add_help">Choose a style and follow the system prompt. If no prompt appears, use the manual steps below.</string>
-    <string name="widget_pin_requested">Request sent. If no confirmation appears, open the help below to add from your home screen.</string>
-    <string name="widget_pin_unsupported">This launcher requires manual setup. Open the help below.</string>
+    <string name="widget_pin_requested">Request sent. If no confirmation appears, touch and hold an empty area on your home screen, open Widgets, and choose Classy.</string>
+    <string name="widget_pin_unsupported">This launcher requires manual setup. Touch and hold an empty area on your home screen, open Widgets, and choose Classy.</string>
     <string name="widget_pin_failed">The request failed. Open the help below to add manually.</string>
     <string name="widget_diagnostics">Help adding widgets</string>
     <string name="widget_system_registered">The system recognizes all widgets. Check the launcher widget list or try adding above; registration does not guarantee launcher visibility.</string>

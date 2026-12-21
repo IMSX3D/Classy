@@ -4,18 +4,11 @@ import com.imsx3d.classy.util.TimeTableUtils
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * issue #28 P2 数据链路守卫: 自动模式"添加课间"依赖的推导链
- * SmartPeriodConfig.copy(breaks/transitionAssignments).derive() → buildTimeJsonFromRows
- * 必须真实生效 — 导入确认框导入路径曾因 smartConfig 回调没接线而整条链路哑掉(见
- * ImportConfirmDialog / JwImportActivity 的 TimeSlotEditor 调用), 本测试锁死
- * 该链路本身的语义, 接线修复后按钮改动经此链路落到行。
- */
 class Ics28SmartPeriodBreakTest {
 
     private val withBreak = SmartPeriodConfig(
         breaks = listOf(BreakOption(minutes = 20)),
-        transitionAssignments = List(11) { i -> if (i == 1) 0 else null } // 第2节后加大课间
+        transitionAssignments = List(11) { i -> if (i == 1) 0 else null }
     )
 
     @Test
@@ -33,12 +26,9 @@ class Ics28SmartPeriodBreakTest {
         val base = SmartPeriodConfig().derive()
         val rows = withBreak.derive()
 
-        // 课间之前的节次不动
         assertEquals(base[0].start to base[0].end, rows[0].start to rows[0].end)
         assertEquals(base[1].start to base[1].end, rows[1].start to rows[1].end)
-        // 第2节后加 20min → 第3节开始 09:30 → 09:50
         assertEquals("09:50" to "10:35", rows[2].start to rows[2].end)
-        // 之后所有节次整体后移 20min (末节结束 17:00 → 17:20)
         assertEquals("17:20", rows.last().end)
     }
 

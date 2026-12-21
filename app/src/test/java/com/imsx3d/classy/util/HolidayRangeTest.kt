@@ -5,14 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/** 范围化覆盖纯逻辑: 聚合/合并/集合展开/序列化 (不触 Context/网络) */
 class HolidayRangeTest {
 
     private fun d(m: Int, day: Int) = LocalDate.of(2025, m, day)
     private fun entry(m: Int, day: Int, name: String, type: String) =
         HolidayEntry(d(m, day), name, type)
 
-    // ===== 网络段聚合 =====
 
     @Test
     fun aggregate_merges_consecutive_same_name_same_type() {
@@ -34,9 +32,9 @@ class HolidayRangeTest {
             listOf(
                 entry(5, 1, "劳动节", HolidayManager.TYPE_PUBLIC_HOLIDAY),
                 entry(5, 2, "劳动节", HolidayManager.TYPE_PUBLIC_HOLIDAY),
-                entry(5, 4, "劳动节", HolidayManager.TYPE_PUBLIC_HOLIDAY), // 5/3 断档
-                entry(5, 5, "劳动节(青年节)", HolidayManager.TYPE_PUBLIC_HOLIDAY), // 名称变
-                entry(4, 27, "班", HolidayManager.TYPE_TRANSFER_WORKDAY), // 类型变+乱序
+                entry(5, 4, "劳动节", HolidayManager.TYPE_PUBLIC_HOLIDAY),
+                entry(5, 5, "劳动节(青年节)", HolidayManager.TYPE_PUBLIC_HOLIDAY),
+                entry(4, 27, "班", HolidayManager.TYPE_TRANSFER_WORKDAY),
             )
         )
         assertEquals(4, segments.size)
@@ -50,7 +48,6 @@ class HolidayRangeTest {
         assertEquals(d(1, 1), one[0].startDate)
     }
 
-    // ===== 合并 =====
 
     @Test
     fun merge_adds_new_range() {
@@ -64,7 +61,6 @@ class HolidayRangeTest {
 
     @Test
     fun merge_replaces_network_segment_via_sourceKey() {
-        // 网络: 春节 2/10-2/14; 用户改成 2/10-2/12
         val ov = HolidayRange("id1", "春节", d(2, 10), d(2, 12),
             HolidayManager.TYPE_PUBLIC_HOLIDAY, sourceKey = "holiday:${d(2, 10)}")
         val result = HolidayRangeOps.mergeSegments(
@@ -100,12 +96,10 @@ class HolidayRangeTest {
             HolidayManager.TYPE_PUBLIC_HOLIDAY, sourceKey = "holiday:${d(2, 10)}")
         val result = HolidayRangeOps.mergeSegments(
             (10..14).map { entry(2, it, "春节", HolidayManager.TYPE_PUBLIC_HOLIDAY) }, listOf(a, b))
-        // 后应用的覆盖前者: active 里只剩 id2
         assertEquals(1, result.active.size)
         assertEquals("id2", result.active[0].id)
     }
 
-    // ===== 集合展开 =====
 
     @Test
     fun toSets_expands_ranges_and_splits_types() {
@@ -118,7 +112,6 @@ class HolidayRangeTest {
         assertEquals(setOf(d(1, 26)), workdays)
     }
 
-    // ===== 序列化 =====
 
     @Test
     fun overrides_roundtrip_through_json() {
@@ -135,11 +128,9 @@ class HolidayRangeTest {
     fun decodeOverrides_survives_garbage_and_bad_rows() {
         assertTrue(HolidayRangeOps.decodeOverrides("{not json").isEmpty())
         assertTrue(HolidayRangeOps.decodeOverrides("[]").isEmpty())
-        // start > end 的段跳过
         assertTrue(HolidayRangeOps.decodeOverrides(
             """[{"id":"x","name":"n","start":"2025-03-09","end":"2025-03-08","type":"public_holiday"}]"""
         ).isEmpty())
-        // 类型不认的跳过
         assertTrue(HolidayRangeOps.decodeOverrides(
             """[{"id":"x","name":"n","start":"2025-03-08","end":"2025-03-08","type":"weird"}]"""
         ).isEmpty())

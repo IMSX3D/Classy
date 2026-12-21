@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paper_greet">和折角课页打招呼</string>
+    <string name="today_make_up_source_week">补第 %1$d 周的课</string>
+    <string name="today_completed_view">已上完 %1$d 节 ▸</string>
+    <plurals name="today_class_count">
+        <item quantity="other">今天 %1$d 节</item>
+    </plurals>
+    <string name="today_loading">正在加载课表</string>
+    <string name="today_minutes_left">还剩 %1$d 分钟</string>
+    <string name="today_minutes_to_start">还有 %1$d 分钟</string>
+    <string name="today_clock_ends">下课时间</string>
+    <string name="today_clock_resumes">继续上课</string>
+    <string name="today_clock_starts">上课时间</string>
+    <string name="today_now_current">正在上</string>
+    <string name="today_now_break">课间</string>
+    <string name="today_now_next">下一节</string>
+    <string name="today_future_class">下一节课</string>
+    <string name="today_up_next">接下来</string>
+    <string name="today_done">今天的课上完了</string>
+    <string name="today_free">今天没有课</string>
+    <string name="today_holiday">今天放假</string>
+    <string name="today_no_table">还没有课表</string>
+    <string name="today_import">导入课表</string>
+    <string name="today_term_start">%1$s开学</string>
+    <string name="today_term_done">这学期的课都上完了</string>
+    <string name="today_next_date">下次上课：%1$s</string>
+    <string name="today_next_lesson_details_room">%1$s · %2$s · %3$s</string>
+    <string name="today_tomorrow_heading">明天 · %1$s</string>
+    <string name="today_tomorrow_empty">明天没有课</string>
+</resources>

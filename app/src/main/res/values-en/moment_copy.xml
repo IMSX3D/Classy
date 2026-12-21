@@ -1,0 +1,29 @@
+<resources>
+    <string name="course_holiday">Holiday</string>
+    <string name="moment_break">Class break · resumes %1$s</string>
+    <string name="settings_show_current_course">Show current class hint</string>
+    <string name="moment_current_room">{course} · {room} · %1$d min left</string>
+    <string name="moment_current">{course} · %1$d min left</string>
+    <string name="moment_soon_room">{course} in %1$d min · {room}</string>
+    <string name="moment_soon">{course} in %1$d min</string>
+    <string name="moment_next_room">Next %1$s {course} · {room}</string>
+    <string name="moment_next">Next %1$s {course}</string>
+    <string name="moment_tomorrow_room">Tomorrow %1$s {course} · {room}</string>
+    <string name="moment_tomorrow">Tomorrow %1$s {course}</string>
+    <string name="moment_upcoming">Next %1$s %2$s {course}</string>
+    <string name="moment_holiday">On break</string>
+    <string-array name="moment_done_warmth">
+        <item>Done for today, nice work</item><item>That\'s a wrap for today</item><item>All classes done — take a break</item>
+    </string-array>
+    <string-array name="moment_free_warmth">
+        <item>No classes today, enjoy</item><item>A free day today</item><item>Nothing on the schedule today</item>
+    </string-array>
+    <string-array name="moment_night_warmth">
+        <item>Sleep well</item><item>Good night</item><item>See you tomorrow</item>
+    </string-array>
+    <string-array name="moment_holiday_warmth">
+        <item>On break — relax</item><item>Enjoy the holiday</item><item>Holiday mode</item>
+    </string-array>
+    <string name="moment_before_term">The semester has not started</string>
+    <string name="moment_after_term">The semester has ended</string>
+</resources>

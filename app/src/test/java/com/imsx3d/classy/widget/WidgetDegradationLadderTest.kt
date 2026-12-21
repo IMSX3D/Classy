@@ -7,15 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * 步骤 7 契约测试: 降级阶梯全尺寸同构 (设计 §4.4 / §11 步骤7)。
- *
- * 三档尺寸契约 (40×40 resize 最小地板 · 70×80 中档 · 600×600 大档):
- * - WeekGrid 位图: 几何纯函数, 40/80 高 → 色带档 (非空白), 600 → 常规文字档 (时间列可见);
- * - 四族 FIXED 窗口: 负 availH → forceFirst 保锚行不崩、无纯页脚;
- *   小正 availH → best-effort (保行优先于页脚); 大 availH → 全显无页脚。
- * JVM-safe: 只测纯函数; 位图绘制管线由编译 + 源码审查兜底 (同 WidgetVariantRenderTest 口径)。
- */
 class WidgetDegradationLadderTest {
 
     private fun course(id: Long) = CourseEntity(
@@ -23,7 +14,6 @@ class WidgetDegradationLadderTest {
         day = 1, startNode = (((id - 1) % 10) * 2 + 1).toInt(), step = 1,
         startWeek = 1, endWeek = 20, color = "blue",
         ownTime = true, isIrregularTime = true,
-        // 节点+时间按 id 错峰, 防 ConflictLayoutEngine 同节次并行为同一 lane 行
         startTime = "%02d:%02d".format((480 + ((id - 1) % 10) * 100) / 60, (480 + ((id - 1) % 10) * 100) % 60),
         endTime = "%02d:%02d".format((580 + ((id - 1) % 10) * 100) / 60, (580 + ((id - 1) % 10) * 100) % 60)
     )
@@ -35,7 +25,6 @@ class WidgetDegradationLadderTest {
     private fun h(mm: String): Int =
         mm.substringBefore(':').toInt() * 60 + mm.substringAfter(':').toInt()
 
-    // ---- WeekGrid 位图几何 (px 口径, 密度无关的档位断言) ----
 
     @Test
     fun `weekgrid room label stays inside reserve band on short cards`() {
@@ -96,7 +85,6 @@ class WidgetDegradationLadderTest {
         }
     }
 
-    // ---- 四族 FIXED 窗口: 三档尺寸全尺寸同构 (无崩溃 + 锚行保底 + 页脚 best-effort) ----
 
     private fun todayData(n: Int) = WidgetData(
         date = LocalDate.now(),

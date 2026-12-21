@@ -4,10 +4,6 @@ import com.imsx3d.classy.data.entity.CourseEntity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * issue#26 保存路径: buildCourseEntity 的 alias 参数 → CourseEntity.alias。
- * buildCourseEntity/MeetingBlockDraft 本次改 internal (先例: internal groupSlotsForEdit 同包直测)。
- */
 class BuildCourseEntityAliasTest {
 
     private fun block(): MeetingBlockDraft = MeetingBlockDraft(
@@ -48,7 +44,6 @@ class BuildCourseEntityAliasTest {
 
     @Test
     fun default_alias_keeps_original_name() {
-        // 不传 alias(默认 "")→ 行为与旧版本完全一致
         val e = buildCourseEntity(
             tableId = 1L,
             groupId = "g1",

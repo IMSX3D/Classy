@@ -3,7 +3,6 @@ package com.imsx3d.classy.util
 import java.util.Locale
 import org.json.JSONObject
 
-/** Version codes are monotonic; reopening, rotation and downgrades are not updates. */
 object ReleaseNotesPolicy {
     fun shouldShow(current: Long, acknowledged: Long?, wasUpdated: Boolean): Boolean =
         if (acknowledged == null) wasUpdated else current > acknowledged

@@ -6,9 +6,21 @@
     <string name="reminder_exact_needed">Reminders may be delayed. Allow alarms and reminders for on-time delivery.</string>
     <string name="reminder_allow_exact">Allow on-time reminders</string>
     <string name="reminder_quiet_mode">Do Not Disturb is on. Reminders may appear without sound or banners.</string>
-    <string name="reminder_background_vivo">Missing reminders after closing the app? Under Battery → Background power management, allow background usage. Also allow auto-start in system settings.</string>
+    <string name="reminder_background_vivo">Your system may pause reminders after you leave Classy. Go to Battery → Background power consumption management and select Allow background power consumption. Keep Classy in recent apps; swiping it away may stop reminders.</string>
     <string name="reminder_background_help">Missing reminders after closing the app? Allow Classy to run in the background and auto-start in system settings. Names vary by device.</string>
     <string name="reminder_background_settings">Background settings</string>
     <string name="reminder_promotion_blocked">Promoted live notifications are off. A regular course card is available; island display still depends on your phone.</string>
     <string name="reminder_promotion_settings">Live notification settings</string>
+    <string name="reminder_background_notice_title">Set up background reminders</string>
+    <string name="reminder_go_settings">Open settings</string>
+    <string name="reminder_already_configured">I have set this up</string>
+    <string name="reminder_understood">Got it</string>
+    <string name="reminder_missed_title">A reminder did not arrive on time</string>
+    <string name="reminder_missed_today">Today</string>
+    <string name="reminder_missed_before_class">Before-class Reminder</string>
+    <string name="reminder_missed_daily">Today summary</string>
+    <string name="reminder_missed_tomorrow">Tomorrow preview</string>
+    <string name="reminder_missed_description">%1$s at %2$s: the %3$s did not arrive on time. Your system may have restricted background activity.</string>
+    <string name="reminder_missed_vivo_help">Go to Battery → Background power consumption management and select Allow background power consumption. Keep Classy in recent apps; swiping it away may stop reminders.</string>
+    <string name="reminder_missed_generic_help">Allow Classy to run in the background in system settings. The setting name varies by device.</string>
 </resources>

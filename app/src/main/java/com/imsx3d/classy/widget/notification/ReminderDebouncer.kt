@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 
-/** Coalesce writes, but never cancel a reschedule that is already touching AlarmManager. */
 @OptIn(kotlinx.coroutines.FlowPreview::class)
 internal class ReminderDebouncer(scope: CoroutineScope, action: suspend () -> Unit) {
     private val requests = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)

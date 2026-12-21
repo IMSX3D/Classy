@@ -6,9 +6,21 @@
     <string name="reminder_exact_needed">未允许准时提醒，通知可能延迟。请开启“闹钟和提醒”权限。</string>
     <string name="reminder_allow_exact">允许准时提醒</string>
     <string name="reminder_quiet_mode">系统勿扰已开启，提醒可能没有声音或横幅。</string>
-    <string name="reminder_background_vivo">退出后收不到提醒？请在“电量 → 后台耗电管理”中选择“允许后台耗电”，并在系统中允许自启动。</string>
+    <string name="reminder_background_vivo">Your system may pause reminders after you leave Classy. Go to Battery → Background power consumption management and select Allow background power consumption. Keep Classy in recent apps; swiping it away may stop reminders.</string>
     <string name="reminder_background_help">退出后收不到提醒？请在系统中允许 Classy 后台运行和自启动。不同手机的设置名称可能不同。</string>
     <string name="reminder_background_settings">后台运行设置</string>
     <string name="reminder_promotion_blocked">系统尚未允许突出显示实时通知，当前会显示普通课程卡片。开启后能否进入原子岛等区域，仍由手机系统决定。</string>
     <string name="reminder_promotion_settings">实时通知设置</string>
+    <string name="reminder_background_notice_title">Set up background reminders</string>
+    <string name="reminder_go_settings">Open settings</string>
+    <string name="reminder_already_configured">I have set this up</string>
+    <string name="reminder_understood">Got it</string>
+    <string name="reminder_missed_title">A reminder did not arrive on time</string>
+    <string name="reminder_missed_today">Today</string>
+    <string name="reminder_missed_before_class">Before-class Reminder</string>
+    <string name="reminder_missed_daily">Today summary</string>
+    <string name="reminder_missed_tomorrow">Tomorrow preview</string>
+    <string name="reminder_missed_description">%1$s at %2$s: the %3$s did not arrive on time. Your system may have restricted background activity.</string>
+    <string name="reminder_missed_vivo_help">Go to Battery → Background power consumption management and select Allow background power consumption. Keep Classy in recent apps; swiping it away may stop reminders.</string>
+    <string name="reminder_missed_generic_help">Allow Classy to run in the background in system settings. The setting name varies by device.</string>
 </resources>

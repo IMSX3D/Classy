@@ -21,7 +21,6 @@ data class WidgetDiscoverySnapshot(val state: WidgetDiscoveryState, val report: 
 
 enum class WidgetPinResult { REQUESTED, UNSUPPORTED, REJECTED, ERROR }
 
-/** Only queries this app's providers; no course contents or device identifiers are collected. */
 object WidgetDiscovery {
     fun inspect(context: Context): WidgetDiscoverySnapshot {
         val manager = AppWidgetManager.getInstance(context)
@@ -75,7 +74,6 @@ object WidgetDiscovery {
         return WidgetDiscoverySnapshot(state, report)
     }
 
-    /** true from requestPinAppWidget means accepted for handling, never confirmed placement. */
     fun requestPin(context: Context, variant: WidgetVariantInfo): WidgetPinResult = try {
         val manager = AppWidgetManager.getInstance(context)
         if (!manager.isRequestPinAppWidgetSupported) WidgetPinResult.UNSUPPORTED

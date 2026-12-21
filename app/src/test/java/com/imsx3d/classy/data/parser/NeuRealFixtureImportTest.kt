@@ -6,7 +6,7 @@ import org.junit.Test
 
 class NeuRealFixtureImportTest {
     @Test
-    fun syntheticNeuIcs_mapsKnownDailyTimeBlocksToActualSections() {
+    fun realNeuIcs_mapsKnownDailyTimeBlocksToActualSections() {
         val ics = javaClass.getResourceAsStream("/neu-schedule-2026-2027-1.ics")
             ?.bufferedReader()
             ?.use { it.readText() }

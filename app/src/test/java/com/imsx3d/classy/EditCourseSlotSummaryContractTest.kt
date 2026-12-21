@@ -1,71 +1,33 @@
 package com.imsx3d.classy
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import androidx.compose.runtime.mutableStateListOf
+import com.imsx3d.classy.ui.screen.edit.*
+import org.junit.Assert.*
 import org.junit.Test
-import java.io.File
 
-/**
- * 编辑课程时段摘要的纯 JVM 接线契约。
- *
- * 仓库目前没有 Compose UI 测试环境，因此这里锁定最容易回退的产品语义：
- * 卡头必须读取草稿实时状态，并覆盖周次、节次/时间、教师和地点。
- */
 class EditCourseSlotSummaryContractTest {
-
-    private val source: String by lazy {
-        sequenceOf(
-            File("app/src/main/java/com/imsx3d/classy/ui/screen/edit/AddCourseScreen.kt"),
-            File("src/main/java/com/imsx3d/classy/ui/screen/edit/AddCourseScreen.kt")
-        ).first { it.isFile }.readText()
+    private fun draft()=MeetingBlockDraft(1,mutableStateListOf(1,3),1,2,"08:00","09:40",startWeek=1,endWeek=16)
+    @Test fun summaryTracksLiveDaysPeriodsAndWeeks() {
+        val draft=draft()
+        assertEquals(listOf(1,3),editorMeetingSummary(draft).days)
+        assertEquals(1..2,editorMeetingSummary(draft).periods)
+        draft.days.add(5);draft.startNode=3;draft.step=3;draft.endWeek=8;draft.weekType=1
+        val changed=editorMeetingSummary(draft)
+        assertEquals(listOf(1,3,5),changed.days);assertEquals(3..5,changed.periods)
+        assertEquals(1..8,changed.weeks);assertEquals(1,changed.weekType)
     }
-
-    private val summarySource: String by lazy {
-        source.substringAfter("private fun MeetingBlockSummary(")
-            .substringBefore("/** 非常规选项折叠栏")
+    @Test fun customClockAndEdgeNodeRemainIndependent() {
+        val draft=draft();draft.isIrregularNode=true;draft.selectedEdgeNode=0
+        assertEquals(0..0,editorMeetingSummary(draft).periods)
+        assertNull(editorMeetingSummary(draft).customTime)
+        draft.isIrregularTime=true;draft.startTime="07:13";draft.endTime="07:49"
+        assertEquals("07:13" to "07:49",editorMeetingSummary(draft).customTime)
     }
-
-    @Test
-    fun `slot header uses the live two-line summary`() {
-        assertTrue(source.contains("MeetingBlockSummary(block = block, timeJson = timeJson)"))
-        assertTrue(summarySource.contains("text = calendarSummary"))
-        assertTrue(summarySource.contains("text = detailSummary"))
-        assertFalse("旧卡头不能只显示已选星期", source.contains("R.string.selected_days"))
-    }
-
-    @Test
-    fun `summary covers calendar range and every timing mode`() {
-        listOf(
-            "block.days",
-            "block.startWeek",
-            "block.endWeek",
-            "block.weekType",
-            "block.startNode",
-            "block.step",
-            "block.isIrregularNode",
-            "block.isIrregularTime",
-            "block.effectiveRange(timeJson)"
-        ).forEach { state ->
-            assertTrue("summary must react to $state", summarySource.contains(state))
-        }
-
-        listOf(
-            "slot_summary_week_single",
-            "slot_summary_week_range",
-            "slot_summary_period_single",
-            "slot_summary_period_range",
-            "slot_summary_time_range"
-        ).forEach { key ->
-            assertTrue("summary must render $key", summarySource.contains("R.string.$key"))
-        }
-    }
-
-    @Test
-    fun `teacher and room appear only when filled`() {
-        assertTrue(summarySource.contains("block.teacherState.isBlank()"))
-        assertTrue(summarySource.contains("block.roomState.isBlank()"))
-        assertTrue(summarySource.contains("R.string.slot_summary_teacher"))
-        assertTrue(summarySource.contains("R.string.slot_summary_room"))
-        assertTrue(summarySource.contains("listOfNotNull(timingSummary, teacherSummary, roomSummary)"))
+    @Test fun missingTeacherOrRoomDoesNotLeaveASeparator() {
+        val draft=draft()
+        assertEquals("",editorMeetingSummary(draft).location)
+        draft.roomState="A101";assertEquals("A101",editorMeetingSummary(draft).location)
+        draft.teacherState="Wang";assertEquals("A101 · Wang",editorMeetingSummary(draft).location)
+        draft.roomState=" ";assertEquals("Wang",editorMeetingSummary(draft).location)
     }
 }

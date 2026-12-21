@@ -2,7 +2,6 @@ package com.imsx3d.classy.util
 
 import android.content.Context
 
-/** Tutorial history is separate from appearance resets. Existing installs are never interrupted. */
 object GuidePrefs {
     fun shouldOffer(decided: Boolean, firstInstall: Long, lastUpdate: Long, external: Boolean) =
         !decided && firstInstall > 0 && firstInstall == lastUpdate && !external

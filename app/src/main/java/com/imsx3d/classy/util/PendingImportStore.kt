@@ -4,9 +4,6 @@ import android.content.Context
 import java.io.File
 import java.util.UUID
 
-/** Small token in the Intent; bounded document on disk survives process recreation.
- * Only confirmation applies data. Reopening an unfinished draft never imports it automatically.
- */
 object PendingImportStore {
     private fun prefs(context: Context) = context.getSharedPreferences("pending_external_import", Context.MODE_PRIVATE)
     private fun file(context: Context, token: String): File {

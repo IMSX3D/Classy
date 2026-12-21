@@ -1,25 +1,8 @@
 package com.imsx3d.classy.data.jw
 
-/**
- * issue #25 — 把 typed URL 映射回 schools.json 目录条目。
- *
- * 失败链:
- *   1. 用户输入 https://one.hfut.edu.cn/ (HFUT 统一信息门户, 非教务)
- *   2. SchoolSelectScreen.UrlDirectRow 命中 → 创建自定义条目 type=null
- *   3. WebView 跳到门户 → 通用抓取 → 0 课
- *
- * 修复:
- *   解析 typed URL 的 host, 取注册域, 在目录条目中查找相同注册域的 supported+有 URL 条目。
- *   命中后用目录条目替代自定义条目 (拿到权威 URL + 协议 type)。
- *
- * 这里只做学校目录候选匹配，不是公共后缀库，也不得用于证书或安全边界判断。
- */
 object SchoolDomainMatch {
 
-    /**
-     * 学校目录的注册域启发式，仅用于候选选择。
-     * 取末两段 (edu.cn / edu.hk / ac.uk / edu.tw / edu.jp 等多段后缀取末三段)。
-     */
+    // 仅用于学校目录候选匹配，不得用于证书或安全边界判断。
     fun registrableDomain(host: String): String {
         val h = host.lowercase().trim().trimEnd('.')
         if (h.isEmpty()) return ""
@@ -35,7 +18,6 @@ object SchoolDomainMatch {
         return parts.takeLast(2).joinToString(".")
     }
 
-    /** 抽 host: 处理 https?:// 前缀、尾部 /path、空白。空返回空串。 */
     fun hostOf(url: String): String {
         var u = url.trim()
         if (u.isEmpty()) return ""
@@ -47,7 +29,6 @@ object SchoolDomainMatch {
         return if (colon < 0) hostAndPort else hostAndPort.substring(0, colon)
     }
 
-    /** 是否 WebVPN 重写 host (不可见原 host, 不可参与目录映射)。 */
     fun isVpnRewrite(host: String): Boolean {
         if (host.isBlank()) return false
         return host.contains("/webvpn/")
@@ -55,20 +36,33 @@ object SchoolDomainMatch {
             || host.startsWith("webvpn.")
     }
 
-    /**
-     * 在 [catalog] 中查找: 同注册域, supported (含 grad_supported), 有 URL。
-     * WebVPN / 未知域 / 空白 host → null。
-     */
     fun matchSchool(url: String, catalog: List<JwSchoolInfo>): JwSchoolInfo? {
         val host = hostOf(url)
         if (host.isBlank()) return null
         if (isVpnRewrite(host)) return null
         val targetReg = registrableDomain(host)
         if (targetReg.isBlank()) return null
-        // 唯一性: 同注册域多条候选 → 返回排序第一 (schools.json 已按拼音排序, 可接受)
         return catalog.firstOrNull { s ->
             s.isSupported && s.hasUrl &&
                 registrableDomain(hostOf(s.url)) == targetReg
         }
+    }
+
+    fun matchSchoolForUrlEntry(
+        url: String,
+        detectedType: String?,
+        catalog: List<JwSchoolInfo>,
+    ): JwSchoolInfo? {
+        val host = hostOf(url).lowercase().trimEnd('.')
+        if (registrableDomain(host) == "chaoxing.com") {
+            return catalog.singleOrNull { school ->
+                school.isSupported && school.hasUrl &&
+                    hostOf(school.url).lowercase().trimEnd('.') == host &&
+                    (detectedType.isNullOrBlank() || school.type == detectedType)
+            }
+        }
+        val matched = matchSchool(url, catalog) ?: return null
+        if (!detectedType.isNullOrBlank() && matched.type != detectedType) return null
+        return matched
     }
 }

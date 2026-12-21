@@ -3,34 +3,67 @@ package com.imsx3d.classy.widget
 import com.imsx3d.classy.util.CourseCompletion
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlin.math.roundToInt
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color as AndroidColor
+import android.net.Uri
 import android.util.Log
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.imsx3d.classy.R
 import com.imsx3d.classy.data.entity.CourseEntity
-import com.imsx3d.classy.util.CourseColorUtil
 import com.imsx3d.classy.util.TimeTableUtils
 
-/**
- * 可滚动课程列表组件 · 数据工厂（M1 新实现，2026-09-22）。
- *
- * 与既有 [ScrollStripService] 的根本区别：
- *   ScrollStripService = 把整块内容画成**一张长位图**塞进单行 ListView，行高靠
- *     setViewLayoutHeight 钉死（API31+ 独占，作者注释里记录 OPPO 真机翻车三次）。
- *     内容仍是位图 → 尺寸一变就整体缩放（用户实测「变形严重」），小尺寸下只能
- *     把课名压成一个字 + 省略号（「中…」「习…」）。
- *   本服务 = **每一行是真实布局**（widget_course_row.xml），行高由内容自然决定：
- *     · 不缩放 → 不变形（行宽跟随组件，文字自己换行）
- *     · 原生滚动 → 内容多往下滑，不压缩、不需要「还有 N 门课」兜底
- *     · 课名最多两行 → 不再退化成单字截断
- *     不依赖 setViewLayoutHeight，所以 API26+ 与各厂商 launcher 行为一致。
- *
- * 数据源复用应用既有同步读取入口（TodayWidgetReceiver/TwoDayWidgetReceiver
- * 的 loadDataSync），不新开数据库路径。
- */
+internal data class CourseRowPalette(
+    val isDark: Boolean,
+    val primary: Int,
+    val name: Int,
+    val detail: Int
+) {
+    companion object {
+        private const val EXTRA_PALETTE = "course_row_palette"
+
+        fun from(scheme: WidgetScheme) = CourseRowPalette(
+            scheme.isDark, scheme.primary.toArgb(), scheme.onSurface.toArgb(),
+            scheme.onSurfaceVariant.toArgb()
+        )
+
+        fun read(intent: Intent): CourseRowPalette? {
+            val values = intent.getIntArrayExtra(EXTRA_PALETTE)?.takeIf { it.size == 4 } ?: return null
+            return CourseRowPalette(values[0] != 0, values[1], values[2], values[3])
+        }
+    }
+
+    fun bind(intent: Intent, widgetId: Int, scope: String, surface: Int, date: LocalDate) {
+        val values = intArrayOf(if (isDark) 1 else 0, primary, name, detail)
+        intent.putExtra(EXTRA_PALETTE, values)
+        intent.data = Uri.Builder().scheme("classy-course-row").authority("adapter")
+            .appendPath(widgetId.toString()).appendPath(scope).appendPath(date.toString())
+            .appendPath(values.joinToString("_") + "_" + surface).build()
+    }
+}
+
+internal fun courseRowAdapterIntent(
+    context: Context,
+    widgetId: Int,
+    scope: String,
+    scheme: WidgetScheme,
+    date: LocalDate,
+    rowLayout: Int = 0,
+): Intent = Intent(context, CourseRowWidgetService::class.java).apply {
+    putExtra(CourseRowWidgetService.CourseRowFactory.EXTRA_WIDGET_ID, widgetId)
+    putExtra(CourseRowWidgetService.CourseRowFactory.EXTRA_SCOPE, scope)
+    CourseRowPalette.from(scheme).bind(this, widgetId, scope, scheme.bg.toArgb(), date)
+    putExtra(CourseRowWidgetService.CourseRowFactory.EXTRA_ROW_LAYOUT, rowLayout)
+    if (scope == CourseRowWidgetService.CourseRowFactory.SCOPE_TODAY) {
+        data = data!!.buildUpon().appendQueryParameter("row_layout", rowLayout.toString())
+            .appendQueryParameter("completed", CompletedWidgetCourses.isRevealed(context, widgetId, date).toString()).build()
+    }
+}
+
 class CourseRowWidgetService : RemoteViewsService() {
 
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
@@ -38,13 +71,16 @@ class CourseRowWidgetService : RemoteViewsService() {
 
     class CourseRowFactory(
         private val context: Context,
-        intent: Intent
+        intent: Intent,
+        private val todayData: WidgetData? = null,
+        private val twoDayData: TwoDayData? = null,
     ) : RemoteViewsFactory {
 
         companion object {
             private const val TAG = "CourseRowWidget"
             const val EXTRA_WIDGET_ID = "widget_id"
             const val EXTRA_SCOPE = "scope"
+            const val EXTRA_ROW_LAYOUT = "row_layout"
             const val SCOPE_TODAY = "today"
             const val SCOPE_TWODAY = "twoday"
             const val SCOPE_LEFT = "twoday_left"
@@ -53,21 +89,32 @@ class CourseRowWidgetService : RemoteViewsService() {
 
         private val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, -1)
         private val scope = intent.getStringExtra(EXTRA_SCOPE) ?: SCOPE_TODAY
-        private val compactRows = scope == SCOPE_LEFT || scope == SCOPE_RIGHT ||
-            android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetInfo(widgetId)?.provider?.className == TodaySmallWidgetReceiver::class.java.name
+        private val boundPalette = CourseRowPalette.read(intent)
+        private val rowLayout = intent.getIntExtra(EXTRA_ROW_LAYOUT, 0).takeIf {
+            it == R.layout.widget_course_row || it == R.layout.widget_course_row_compact || it == R.layout.widget_course_row_short
+        } ?: if (scope == SCOPE_LEFT || scope == SCOPE_RIGHT ||
+            android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetInfo(widgetId)?.provider?.className == TodaySmallWidgetReceiver::class.java.name)
+            R.layout.widget_course_row_compact else R.layout.widget_course_row
+        private val compactRows = rowLayout != R.layout.widget_course_row
 
-        /** 预解析行 — 文案与颜色都在 onDataSetChanged 算完，getViewAt 只做赋值。 */
+        private fun widgetDimensions(): Pair<Int, Int> {
+            val options = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
+            return RemoteViewsWidgetHelper.computeSizeDp(options)
+        }
+
+        private var dimensions = 0 to 0
+
         private data class Row(
+            val id: Long,
             val name: String,
             val meta: String,
             val time: String,
             val barColor: Int,
+            val period: String,
             val nameColor: Int,
-            val metaColor: Int,
-            val cardColor: Int
+            val metaColor: Int
         )
 
-        /** 一天的数据切片（今日档只有一片，近日档两片）。 */
         private data class Slice(
             val label: String?,
             val date: LocalDate,
@@ -78,90 +125,82 @@ class CourseRowWidgetService : RemoteViewsService() {
         @Volatile
         private var rows: List<Row> = emptyList()
 
-        /**
-         * 行尾**填充行**数量（UI-6c）：课程行装不满组件时，ListView 下方那片空白会吃掉触摸
-         * （点它打不开 app，用户报障"近日组件点击无法打开 app"）。用透明填充行把剩余高度铺满，
-         * 每行都带 fill-in intent → 点哪都能进应用。
-         * 真实行 0 条时**不加填充**：空态视图是 ListView 的兄弟节点，由容器点击兜住（已验证）。
-         */
-        @Volatile
-        private var fillerRows: Int = 0
-
-        /** 一行真实内容的高度估算（真实行是 wrap_content，实测 ≈64dp）。 */
-        private val rowHeightDp = 64
-        /** 表头 + 上下内边距的高度估算（widget_course_list.xml：上下安全边距 16+16、表头两行 ≈30dp）。 */
-        private val chromeHeightDp = 62
-
         override fun onCreate() {}
 
         override fun onDestroy() {}
 
         override fun onDataSetChanged() {
-            // binder 线程边界：本方法抛异常 = 直接杀进程，必须全捕获。
             try {
-                val built = buildRows()
-                rows = built
-                fillerRows = if (built.isEmpty()) 0 else {
-                    val hDp = runCatching {
-                        val opts = android.appwidget.AppWidgetManager.getInstance(context)
-                            .getAppWidgetOptions(widgetId)
-                        RemoteViewsWidgetHelper.computeSizeDp(opts).second
-                    }.getOrDefault(0)
-                    val contentDp = chromeHeightDp + built.size * rowHeightDp
-                    // 余量除行高 + 1：多补一行确保盖满（多出的那行只是把可滚动区微微拉长，无副作用）
-                    ((hDp - contentDp).coerceAtLeast(0) / rowHeightDp) + 1
-                }
+                val appearanceToken = com.imsx3d.classy.data.StudioCommitGate.token()
+                if (compactRows) dimensions = widgetDimensions()
+                val next = buildRows()
+                com.imsx3d.classy.data.StudioCommitGate.publishIfCurrent(appearanceToken) { rows = next }
             } catch (t: Throwable) {
                 Log.e(TAG, "onDataSetChanged failed id=$widgetId scope=$scope", t)
-                rows = emptyList()
-                fillerRows = 0
             }
         }
 
         private fun buildRows(): List<Row> {
-            val scheme: WidgetScheme
+            val copy = widgetCopyContext(context)
+            val palette: CourseRowPalette
             val slices: List<Slice>
+            val courseColors: WidgetCourseColors
             if (scope in setOf(SCOPE_TWODAY, SCOPE_LEFT, SCOPE_RIGHT)) {
-                val d = TwoDayWidgetReceiver.loadDataSync(context, widgetId)
-                scheme = resolveSchemePublic(context, d.themeKey, d.isDark)
+                val d = twoDayData ?: TwoDayWidgetReceiver.loadDataSync(context, widgetId)
+                palette = paletteFor(d.themeKey, d.isDark)
+                courseColors = WidgetCourseColors(context,d.colorCourses,palette.isDark,Color(palette.primary),
+                    com.imsx3d.classy.util.CourseAppearance.BAR)
                 val selectedDays = when (scope) {
                     SCOPE_LEFT -> d.days.take(1)
                     SCOPE_RIGHT -> d.days.drop(1).take(1)
                     else -> d.days
                 }
+                val firstDate = d.days.firstOrNull()?.date
                 slices = selectedDays.map { day ->
-                    val label = when {
-                        day.isToday -> "今天"
-                        day.isTomorrow -> "明天"
-                        else -> day.dayLabel
-                    }
-                    Slice(if (scope == SCOPE_TWODAY) label else null, day.date, day.courses, day.timeJson)
+                    val label = if (scope == SCOPE_TWODAY && firstDate != null)
+                        widgetTwoDayTitle(copy, day.date, firstDate, includeDate = false) else null
+                    Slice(label, day.date, day.courses, day.timeJson)
                 }
             } else {
-                val d = TodayWidgetReceiver.loadDataSync(context, widgetId)
-                scheme = resolveSchemePublic(context, d.themeKey, d.isDark)
+                val d = todayData ?: TodayWidgetReceiver.loadDataSync(context, widgetId)
+                palette = paletteFor(d.themeKey, d.isDark)
+                courseColors = WidgetCourseColors(context,d.colorCourses,palette.isDark,Color(palette.primary),
+                    com.imsx3d.classy.util.CourseAppearance.BAR)
                 slices = listOf(Slice(null, d.date, d.courses, d.timeJson))
             }
             val now = LocalDateTime.now()
             return slices.flatMap { slice ->
                 val holiday = com.imsx3d.classy.util.ScheduleHolidaySnapshot.load(context, slice.date.toString(), 1)
-                slice.courses.sortedBy { it.startNode }
-                    .map { rowFor(slice.label, it, slice.timeJson, scheme, CourseCompletion.isCompleted(it, slice.date, slice.timeJson, now), holiday.grey(slice.date, com.imsx3d.classy.util.AppPrefs.getHolidayTransfers(context, it.tableId))) }
+                val seen = HashSet<Long>()
+                val ordered = slice.courses.filter { it.id == 0L || seen.add(it.id) }.let { courses ->
+                    if (scope == SCOPE_TODAY) courses.sortedWith(
+                        compareBy<CourseEntity> { courseRowStartMinute(it, slice.timeJson) ?: Int.MAX_VALUE }
+                            .thenBy { it.startNode }.thenBy { it.id })
+                    else courses.sortedBy { it.startNode }
+                }
+                val conflicts = com.imsx3d.classy.util.ConflictLayoutEngine.findClusters(ordered, slice.timeJson)
+                    .flatMap { it.courses }.toSet()
+                ordered
+                    .map { rowFor(copy, slice.label, it, it in conflicts, slice.timeJson, courseColors, palette, CourseCompletion.isCompleted(it, slice.date, slice.timeJson, now), holiday.grey(slice.date, com.imsx3d.classy.util.AppPrefs.getHolidayTransfers(context, it.tableId))) }
             }
         }
 
+        private fun paletteFor(themeKey: String, isDark: Boolean): CourseRowPalette =
+            boundPalette ?: CourseRowPalette.from(resolveSchemePublic(context, themeKey, isDark))
+
         private fun rowFor(
+            copy: Context,
             dayLabel: String?,
             course: CourseEntity,
+            conflict: Boolean,
             timeJson: String,
-            scheme: WidgetScheme,
+            courseColors: WidgetCourseColors,
+            palette: CourseRowPalette,
             completed: Boolean,
             holidayGrey: Boolean
         ): Row {
-            val bg = CourseColorUtil.pickCourseColorCompose(
-                course, scheme.isDark, scheme.surfaceVariant
-            )
-            val name = if (course.alias.isNotBlank()) course.alias else course.courseName
+            val skin = courseColors.skin(course,completed,holidayGrey)
+            val name = if (com.imsx3d.classy.util.AppPrefs.isWidgetUseAlias(context) && course.alias.isNotBlank()) course.alias else course.courseName
             val compact = compactRows
             val place = (if (compact) listOf(course.room) else listOf(course.room, course.teacher)).filter { it.isNotBlank() }
             val meta = buildString {
@@ -171,50 +210,63 @@ class CourseRowWidgetService : RemoteViewsService() {
                 }
                 append(place.joinToString(" · "))
             }
-            val nodes = "第${course.startNode}-${course.startNode + course.step - 1}节"
             val clock = TimeTableUtils.courseTimeString(
                 course.startNode, course.step, timeJson,
                 course.ownTime, course.startTime, course.endTime
             )
-            // Blend colors rather than remote View.setAlpha (not supported by every host).
-            fun tone(color: androidx.compose.ui.graphics.Color): Int =
-                com.imsx3d.classy.util.CourseDimming.color(color, scheme.bg, completed, holidayGrey).toArgb()
             return Row(
-                name = name,
-                // 极端情况（导入数据缺地点/教师）也给一行可见文案，不留空行
+                id = course.id,
+                name = if (conflict) "! $name" else name,
                 meta = meta.ifBlank { "—" },
-                time = if (clock.isNullOrBlank()) nodes else if (compact) clock else "$nodes · $clock",
-                barColor = tone(bg),
-                nameColor = tone(scheme.onSurface),
-                metaColor = tone(scheme.onSurfaceVariant),
-                cardColor = scheme.bg.toArgb()
+                time = widgetRowTimeText(copy, course.startNode, course.startNode + course.step - 1, clock, true),
+                period = if (clock.isNullOrBlank()) "" else widgetRowTimeText(copy, course.startNode,
+                    course.startNode + course.step - 1, null, false),
+                barColor = (skin.stripe ?: skin.fill).toArgb(),
+                nameColor = palette.name,
+                metaColor = palette.detail
             )
         }
 
-        override fun getCount(): Int = rows.size + fillerRows
+        override fun getCount(): Int = rows.size
 
-        override fun getViewAt(position: Int): RemoteViews {
-            // onDataSetChanged 与 getViewAt 是不同 binder 池线程 → 先取局部快照，越界回退空白
-            val snapshot = rows
-            // 填充行：透明 + 带 fill-in intent（点它同样进应用）
-            if (position >= snapshot.size || position < 0) {
-                val filler = RemoteViews(context.packageName, R.layout.widget_course_row_filler)
-                filler.setOnClickFillInIntent(R.id.widget_row_filler_root, Intent())
-                return filler
-            }
-            val compact = compactRows
-            val views = RemoteViews(context.packageName, if (compact) R.layout.widget_course_row_compact else R.layout.widget_course_row)
-            val r = snapshot[position]
+        override fun getViewAt(position: Int): RemoteViews? {
+            val r = rows.getOrNull(position) ?: return null
+            val views = RemoteViews(context.packageName, rowLayout)
             views.apply {
                 setTextViewText(R.id.widget_row_name, r.name)
                 setTextViewText(R.id.widget_row_meta, r.meta)
                 setTextViewText(R.id.widget_row_time, r.time)
-                setInt(R.id.widget_row_root, "setBackgroundColor", r.cardColor)
-                setInt(R.id.widget_row_bar, "setBackgroundColor", r.barColor)
+                setInt(R.id.widget_row_root, "setBackgroundColor", AndroidColor.TRANSPARENT)
+                if (!compactRows || rowLayout == R.layout.widget_course_row_short) {
+                    setInt(R.id.widget_row_bar, "setBackgroundColor", r.barColor)
+                } else {
+                    val single = scope == SCOPE_TODAY
+                    val scale = context.resources.configuration.fontScale
+                    val stack = single || dimensions.first < 320 * scale
+                    setViewVisibility(R.id.widget_row_meta, if (stack) android.view.View.GONE else android.view.View.VISIBLE)
+                    setInt(R.id.widget_row_time, "setMaxLines", if (stack) 2 else 1)
+                    if (stack) setTextViewText(R.id.widget_row_time, r.time + "\n" + r.meta)
+                    if (!single) {
+                        setInt(R.id.widget_row_name, "setMaxLines", if (dimensions.second < 128 * scale) 1 else 2)
+                    } else {
+                        val cramped = dimensions.first < 125 * scale || dimensions.second < 120 * scale
+                        val padding = if (cramped) 0 else (8 * context.resources.displayMetrics.density).roundToInt()
+                        setViewPadding(R.id.widget_row_root, 0, padding, 0, padding)
+                        setInt(R.id.widget_row_name, "setMaxLines", if (cramped) 1 else 2)
+                        setTextViewTextSize(R.id.widget_row_name, android.util.TypedValue.COMPLEX_UNIT_SP, if (cramped) 14f else 17f)
+                        setTextViewTextSize(R.id.widget_row_time, android.util.TypedValue.COMPLEX_UNIT_SP, if (cramped) 12f else 14f)
+                    }
+                }
+                if (!compactRows) {
+                    setTextViewText(R.id.widget_row_period, r.period)
+                    setTextColor(R.id.widget_row_period, r.metaColor)
+                }
                 setTextColor(R.id.widget_row_name, r.nameColor)
                 setTextColor(R.id.widget_row_meta, r.metaColor)
-                setTextColor(R.id.widget_row_time, r.metaColor)
-                // 空 fill-in intent → 合并进 ListView 的 PendingIntentTemplate（点行进应用）
+                setTextColor(R.id.widget_row_time, if (compactRows) r.metaColor else r.nameColor)
+                val name = if (r.name.startsWith("! ")) widgetCopyContext(context).getString(R.string.import_conflicts) +
+                    ", " + r.name.drop(2) else r.name
+                setContentDescription(R.id.widget_row_root, listOf(name, r.time, r.meta).joinToString(", "))
                 setOnClickFillInIntent(R.id.widget_row_root, Intent())
             }
             return views
@@ -222,11 +274,58 @@ class CourseRowWidgetService : RemoteViewsService() {
 
         override fun getLoadingView(): RemoteViews? = null
 
-        // A factory emits one course layout plus the distinct filler layout.
-        override fun getViewTypeCount(): Int = 2
+        override fun getViewTypeCount(): Int = 1
 
-        override fun getItemId(position: Int): Long = position.toLong()
+        override fun getItemId(position: Int): Long =
+            if (hasStableIds()) rows.getOrNull(position)?.id ?: -1L else position.toLong()
 
-        override fun hasStableIds(): Boolean = false
+        override fun hasStableIds(): Boolean = scope != SCOPE_TWODAY
     }
+}
+
+internal enum class PaperState { Ready, Reading, Waiting, Attention, Complete, Rest }
+
+internal fun paperMark(state: PaperState, tomorrow: Boolean = false): android.graphics.Bitmap {
+    val b = android.graphics.Bitmap.createBitmap(144, 132, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(b)
+    c.scale(3f, 3f)
+    c.rotate(when {
+        state == PaperState.Attention -> 0f
+        tomorrow -> 9f
+        state == PaperState.Waiting -> -15f
+        else -> -9f
+    }, 24f, 22f)
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    p.color = when {
+        state == PaperState.Attention -> 0xffad4d28.toInt()
+        tomorrow -> 0xff7656ce.toInt()
+        else -> 0xff1967cc.toInt()
+    }
+    val sheet = android.graphics.Path().apply {
+        moveTo(12f, 4f); lineTo(29f, 4f); lineTo(40f, 15f); lineTo(40f, 34f)
+        quadTo(40f, 40f, 34f, 40f); lineTo(12f, 40f); quadTo(6f, 40f, 6f, 34f)
+        lineTo(6f, 10f); quadTo(6f, 4f, 12f, 4f); close()
+    }
+    c.drawPath(sheet, p)
+    p.color = 0x99ffffff.toInt()
+    c.drawPath(android.graphics.Path().apply {
+        moveTo(29f, 4f); lineTo(29f, 11f); quadTo(29f, 15f, 33f, 15f); lineTo(40f, 15f); close()
+    }, p)
+    p.color = AndroidColor.WHITE
+    p.strokeCap = android.graphics.Paint.Cap.ROUND
+    p.strokeWidth = 3.4f
+    for (x in listOf(18f, 28f)) {
+        if (state == PaperState.Complete) {
+            c.drawLine(x - 2f, 24f, x, 21f, p)
+            c.drawLine(x, 21f, x + 2f, 24f, p)
+        } else if (state == PaperState.Waiting) c.drawLine(x, 24f, x + 2f, 23f, p)
+        else if (state == PaperState.Attention) c.drawLine(x, 20f, x, 26f, p)
+        else if (state == PaperState.Reading) c.drawLine(x + 2f, 24f, x + 2f, 27f, p)
+        else if (state == PaperState.Rest) c.drawLine(x - 2f, 25f, x + 2f, 25f, p)
+        else if (tomorrow && x == 28f) {
+            c.drawLine(x - 2f, 21f, x + 1f, 23f, p)
+            c.drawLine(x + 1f, 23f, x - 2f, 25f, p)
+        } else c.drawLine(x, 21f, x, 25f, p)
+    }
+    return b
 }

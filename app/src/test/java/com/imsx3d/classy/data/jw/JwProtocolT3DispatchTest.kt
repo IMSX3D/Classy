@@ -4,10 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * T3 协议分发集成测试 — 纯 JVM（不实例化 AndroidViewModel）
- * 验证 parseHtml 分发表 + tryAllParsers 兜底名单已接入 CF/PKU/BNUZ/HNUST
- */
 class JwProtocolT3DispatchTest {
 
     private fun res(path: String): String =
@@ -18,7 +14,6 @@ class JwProtocolT3DispatchTest {
     private val bnuzHtml = res("jw/pku-bnuz/bnuz_normal.html")
     private val hnustHtml = res("jw/hnust-urp/hnust_kbtable_hidden_div.html")
 
-    // ── dispatchParser：选学校后不再"协议 xx 暂不支持" ──────
 
     @Test
     fun dispatch_cf() {
@@ -57,13 +52,11 @@ class JwProtocolT3DispatchTest {
         assertEquals("hnust", JwProtocol.TYPE_HNUST)
         assertEquals("湖南科大教务", JwProtocol.displayName(JwProtocol.TYPE_HNUST))
         assertEquals("hnust", JwProtocol.category(JwProtocol.TYPE_HNUST))
-        // 原有三协议显示名不被 T3 破坏
         assertEquals("青果教务", JwProtocol.displayName(JwProtocol.TYPE_CF))
         assertEquals("北京大学", JwProtocol.displayName(JwProtocol.TYPE_PKU))
         assertEquals("北师珠", JwProtocol.displayName(JwProtocol.TYPE_BNUZ))
     }
 
-    // ── tryAllParsers 兜底：4 类页面都必须能被兜底解析出课程 ──
 
     @Test
     fun tryAllParsers_cf_pku_bnuz_hnust_四类页面非空() {
@@ -75,7 +68,6 @@ class JwProtocolT3DispatchTest {
 
     @Test
     fun tryAllParsers_cf页面_课程数正确_未被JwNewZfParser抢吃() {
-        // 回归：JwNewZfParser 的 "kbxx" marker 不得把 CF 页面解析成空/乱数据后胜出
         val best = JwImportViewModel.tryAllParsersForTest(cfHtml)
         assertEquals(2, best.size)
         assertTrue(best.all { it.name == "高等数学" || it.name == "大学英语" })

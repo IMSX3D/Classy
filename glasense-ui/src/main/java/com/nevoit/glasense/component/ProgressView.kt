@@ -1,4 +1,7 @@
+// Modified by Classy from Nevodev/Cresto (Apache-2.0). See glasense-ui/NOTICE.
 package com.nevoit.glasense.component
+
+import com.kyant.shapes.RoundedCornerStyle
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -75,7 +78,7 @@ internal fun IndeterminateProgressView(
     modifier: Modifier = Modifier,
     dark: Boolean,
     durationMillis: Int = 1000,
-    tickShape: Shape = Capsule()
+    tickShape: Shape = Capsule(RoundedCornerStyle.Continuous)
 ) {
     val color = when (dark) {
         true -> Color.Black.copy(.6f)
@@ -163,8 +166,8 @@ internal fun LinearDeterminateProgressView(
             .defaultMinSize(minWidth = 64.dp)
             .then(modifier)
     ) {
-        val trackOutline = Capsule().createOutline(size, layoutDirection, this)
-        val progressOutline = Capsule().createOutline(
+        val trackOutline = Capsule(RoundedCornerStyle.Continuous).createOutline(size, layoutDirection, this)
+        val progressOutline = Capsule(RoundedCornerStyle.Continuous).createOutline(
             Size(width = size.width * animatedProgress, height = size.height),
             layoutDirection,
             this

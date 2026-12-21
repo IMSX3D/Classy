@@ -20,6 +20,7 @@ class ScheduleBackgroundStoreTest {
         val context = object : ContextWrapper(base) {
             override fun getFilesDir() = directory
             override fun getCacheDir() = directory
+            override fun getSharedPreferences(name: String, mode: Int) = base.getSharedPreferences("${directory.name}-$name",mode)
         }
         try {
             val source = File(directory, "source.png")
@@ -45,6 +46,9 @@ class ScheduleBackgroundStoreTest {
             assertFalse(directory.listFiles()!!.any { it.name.startsWith("wallpaper-") })
             ScheduleBackgroundStore.clear(context)
             assertFalse(saved.exists())
-        } finally { directory.deleteRecursively() }
+        } finally {
+            directory.deleteRecursively()
+            for (name in listOf("schedule_image_look", "schedule_background_adjustments")) base.deleteSharedPreferences("${directory.name}-$name")
+        }
     }
 }

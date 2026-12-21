@@ -58,14 +58,14 @@ class EditorWriteLifecycleTest {
             }
             if (delete) {
                 compose.onNodeWithText(context.getString(R.string.cancel)).assertIsNotEnabled()
-                compose.onNodeWithText(context.getString(R.string.course_deleting)).assertIsDisplayed()
+                compose.onNodeWithText(context.getString(R.string.u13_working)).assertIsDisplayed()
             } else compose.onNodeWithText("Saving fixture").assertIsDisplayed()
             compose.runOnIdle { gate.complete(Unit) }
             if (delete) {
                 compose.waitUntil(5000) { operations.deletion.error != null }
                 scenario.recreate()
                 compose.onNodeWithText(context.getString(R.string.course_delete_failed)).assertIsDisplayed()
-                compose.onNodeWithText(context.getString(R.string.delete)).performClick()
+                compose.onNodeWithText(context.getString(R.string.u13_retry)).performClick()
             }
             compose.waitUntil(5000) { completions == 1 }
             scenario.recreate()

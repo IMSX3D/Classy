@@ -28,7 +28,6 @@ import com.imsx3d.classy.R
 import com.imsx3d.classy.ui.theme.noRippleClickable
 import com.imsx3d.classy.util.AppIdentity
 
-/** An optional letter opens locally; exploring it never navigates away from About. */
 @Composable
 fun DeveloperLetter() {
     var open by rememberSaveable { mutableStateOf(false) }

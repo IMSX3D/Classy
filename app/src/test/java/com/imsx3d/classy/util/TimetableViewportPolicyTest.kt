@@ -7,6 +7,25 @@ import org.junit.Test
 import java.time.LocalTime
 
 class TimetableViewportPolicyTest {
+    @Test fun emptyRunsKeepKnownSinglePeriodsAndNeverFoldAnUnresolvedCourse() {
+        val slots = TimeTableUtils.timeSlotsFor(TimeTableUtils.DEFAULT_TIME_JSON)
+        val runs = TimetableViewportPolicy.emptyEveningRuns(slots, emptyList(), true)
+        assertTrue(runs.isNotEmpty())
+        assertTrue(runs.flatMap { it.toList() }.all { slots[it].start >= TimetableViewportPolicy.EVENING_START })
+        assertEquals(emptyList<IntRange>(), TimetableViewportPolicy.emptyEveningRuns(slots, listOf(null), true))
+        assertEquals(emptyList<IntRange>(), TimetableViewportPolicy.emptyEveningRuns(slots, emptyList(), false))
+        val first = runs.first().first
+        val lesson = ScheduleMoment.lesson(course(9, startNode = slots[first].nodeStart), timeJson)!!
+        assertTrue(TimetableViewportPolicy.emptyEveningRuns(slots, listOf(lesson), true).none { first in it })
+    }
+    @org.junit.Test fun wideViewportStopsAtOneAndAHalfRegularRows() {
+        val weights = List(8) { 1f } + List(4) { .55f }
+        val row = TimetableViewportPolicy.wideRowHeightDp(1000f, weights, 1f)
+        org.junit.Assert.assertEquals(TimetableViewportPolicy.FIXED_ROW_DP * 1.5f, row, .01f)
+        org.junit.Assert.assertTrue(row * weights.sum() < 1000f)
+        org.junit.Assert.assertEquals(row, TimetableViewportPolicy.wideRowHeightDp(1000f, listOf(1f, 1f), 1f), .01f)
+    }
+
 
     private val timeJson = TimeTableUtils.DEFAULT_TIME_JSON
     private val slots = TimeTableUtils.timeSlotsFor(timeJson)
@@ -34,6 +53,26 @@ class TimetableViewportPolicyTest {
         startTime = startTime,
         endTime = endTime
     )
+
+    @Test
+    fun empty_evening_compresses_but_daytime_and_unknown_times_do_not() {
+        val night = slots.first { it.start >= TimetableViewportPolicy.EVENING_START }
+        assertEquals(.55f, TimetableViewportPolicy.compressEveningWeight(1f, night, emptyList(), true), .001f)
+        assertEquals(1f, TimetableViewportPolicy.compressEveningWeight(1f, night, listOf(null), true), .001f)
+        assertEquals(1f, TimetableViewportPolicy.compressEveningWeight(1f, slots.first(), emptyList(), true), .001f)
+        assertEquals(1f, TimetableViewportPolicy.compressEveningWeight(1f, night, emptyList(), false), .001f)
+    }
+
+    @Test
+    fun an_own_time_course_overlapping_evening_retains_the_row() {
+        val night = slots.first { it.start >= TimetableViewportPolicy.EVENING_START }
+        val lesson = ScheduleMoment.lesson(course(1, ownTime = true,
+            startTime = night.start.minusMinutes(10).toString(), endTime = night.start.plusMinutes(10).toString()), timeJson)
+        assertTrue(lesson != null)
+        assertEquals(1f, TimetableViewportPolicy.compressEveningWeight(1f, night, listOf(lesson), true), .001f)
+        val touching = lesson!!.copy(end = night.start)
+        assertEquals(.55f, TimetableViewportPolicy.compressEveningWeight(1f, night, listOf(touching), true), .001f)
+    }
 
     @Test
     fun no_term_evening_course_hides_trailing_evening_slots() {
@@ -259,6 +298,15 @@ class TimetableViewportPolicyTest {
             TimetableViewportPolicy.baseRowHeightDp(adaptive = true, fitRowHeightDp = 40f, contentScale = 1f),
             0.001f
         )
+    }
+
+    @Test
+    fun auto_proportion_uses_the_visible_card_width_and_preserves_manual_sizes() {
+        val row = TimetableViewportPolicy.proportionedAutoRowHeightDp(true, 60f, 83f, 1f)
+        assertEquals(1.75f, (row * 2f - 4f - 3f) / (83f - 3f), .001f)
+        assertEquals(60f, TimetableViewportPolicy.proportionedAutoRowHeightDp(false, 60f, 83f, 1f), 0f)
+        assertEquals(60f, TimetableViewportPolicy.proportionedAutoRowHeightDp(true, 60f, 35f, 1f), 0f)
+        assertEquals(96f, TimetableViewportPolicy.proportionedAutoRowHeightDp(true, 60f, 300f, 1f), 0f)
     }
 
     @Test

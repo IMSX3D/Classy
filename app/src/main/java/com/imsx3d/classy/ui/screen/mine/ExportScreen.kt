@@ -1,37 +1,26 @@
 package com.imsx3d.classy.ui.screen.mine
 
 import android.content.Intent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.automirrored.outlined.TextSnippet
 import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
 import com.imsx3d.classy.data.entity.CourseEntity
 import com.imsx3d.classy.SleepyApp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,24 +29,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.imsx3d.classy.R
 import com.imsx3d.classy.data.parser.ScheduleExporter
 import com.imsx3d.classy.data.parser.SleepyNativeExporter
 import com.imsx3d.classy.ui.component.SectionHeader
-import com.imsx3d.classy.ui.component.SettingsScaffold
+import com.imsx3d.classy.ui.classy.ClassyScrollingPage
+import com.imsx3d.classy.ui.component.SettingsGroupCard
+import com.imsx3d.classy.ui.component.SettingsGroupRow
+import com.imsx3d.classy.ui.component.SupportingText
 import com.imsx3d.classy.ui.screen.schedule.ScheduleViewModel
 import com.imsx3d.classy.ui.theme.SleepyTheme
-import com.imsx3d.classy.ui.theme.noRippleClickable
+import com.imsx3d.classy.ui.theme.LocalDefaultUiPalette
+import com.imsx3d.classy.ui.theme.rememberDefaultUiPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -68,12 +57,6 @@ import java.util.Locale
 import com.imsx3d.classy.ui.component.GlasenseSnackbarHost
 import com.imsx3d.classy.ui.component.settingsCard
 
-/**
- * 导出页 — 2026-09-16 用户重构:
- * 顶部展开框上半列全部课表、横向分隔线、下半列全部作息表(优先课表全部展开完)。
- * 选中课表 → 四个格式项(JSON/分享文本/ICS/原生); 选中作息表 → 自动只剩两项
- * (Sleepy 原生 + JSON), 其余格式对纯作息无意义。
- */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ExportScreen(
@@ -81,18 +64,40 @@ fun ExportScreen(
     viewModel: ScheduleViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
-    val allPeriodTables by viewModel.allPeriodTables.collectAsState()
+    val periodTablesSnapshot by viewModel.periodTablesSnapshot.collectAsState()
+    val allPeriodTables = periodTablesSnapshot.orEmpty()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val periodTablesTitle = stringResource(R.string.period_tables_title)
     val periodTableNodesCount = stringResource(R.string.period_table_nodes_count)
     val exportCourseCount = stringResource(R.string.export_course_count)
     val exportStartDate = stringResource(R.string.export_start_date)
-    val colors = MaterialTheme.colorScheme
+    val defaultPalette = rememberDefaultUiPalette(forScheduleDisplay = true)
+    val colors = MaterialTheme.colorScheme.let { inherited ->
+        defaultPalette?.let {
+            it.scheduleDisplayScheme(inherited).copy(
+                background = it.surfaces.base,
+                surface = it.surfaces.card,
+                onSurface = it.text,
+                onSurfaceVariant = it.secondaryText,
+                outlineVariant = it.divider,
+                surfaceContainer = it.surfaces.card
+            )
+        } ?: inherited
+    }
     val snackbarHostState = remember { SnackbarHostState() }
+    var exporting by remember { mutableStateOf(false) }
+    fun launchExport(action: suspend () -> Unit) {
+        if (exporting) return
+        exporting = true
+        scope.launch {
+            try { action() } finally { exporting = false }
+        }
+    }
+    val reportExport: suspend (String) -> Unit = { message ->
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
 
-    // 导出目标 — 本地选择, 不污染主页 selectedTableId/widget 默认表。
-    // 二元选择: courseTableId(课表) / periodTableId(作息表); null,null = 未选(跟随当前课表)
     var exportTableId by rememberSaveable { mutableStateOf<Long?>(null) }
     var exportPeriodTableId by rememberSaveable { mutableStateOf<Long?>(null) }
     val effectiveId = if (exportPeriodTableId != null) null else (exportTableId ?: state.selectedTableId)
@@ -100,7 +105,6 @@ fun ExportScreen(
     val selectedPeriodTable = allPeriodTables.find { it.id == exportPeriodTableId }
     val tables = state.tables
 
-    // A source owns its loading state; never borrow courses from the active table.
     var loadedCourses by remember(effectiveId) { mutableStateOf<List<CourseEntity>?>(null) }
     var loadFailed by remember(effectiveId) { mutableStateOf(false) }
     var loadAttempt by remember(effectiveId) { mutableStateOf(0) }
@@ -120,120 +124,101 @@ fun ExportScreen(
 
     var showTablePicker by rememberSaveable { mutableStateOf(false) }
 
-    // UI-7b: 页头统一成「我的」页那套 32sp 大标题 + 返回行（原来 M3 小标题顶栏）
-    SettingsScaffold(
+    ClassyScrollingPage(
         title = stringResource(R.string.export_title),
         onBack = onBack,
-        // UI-24a：12dp → 16dp —— 与其它设置页同一套卡间距（用户报"卡片与卡片之间太紧、没呼吸感"）
         verticalSpacing = 16.dp,
+        headerSurface = defaultPalette?.navigationControlSurface,
+        defaultAppearanceContent = defaultPalette != null,
+        containerColor = defaultPalette?.surfaces?.base ?: colors.background,
         snackbarHost = { GlasenseSnackbarHost(snackbarHostState) }
     ) {
+        if (periodTablesSnapshot == null || (state.loading && table == null && exportPeriodTableId == null)) {
+            item { SupportingText(stringResource(R.string.loading)) }
+            return@ClassyScrollingPage
+        }
         if (table == null && selectedPeriodTable == null) {
             item {
-                Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                    Column {
-                        Text(stringResource(R.string.export_no_table), color = colors.onSurfaceVariant)
+                Column {
+                        SupportingText(stringResource(R.string.export_no_table))
                         if (tables.isNotEmpty() || allPeriodTables.isNotEmpty()) {
                             androidx.compose.material3.TextButton(onClick = { showTablePicker = true }) {
                                 Text(stringResource(R.string.export_pick_table))
                             }
                         }
-                    }
                 }
             }
-            return@SettingsScaffold
+            return@ClassyScrollingPage
         }
 
         item {
-            // 标题不重复页面大标题：这张卡说的是"要导出哪张表"，所以叫「数据源」
-            // （与节假日页同一命名口径）
-            // UI-25a：本页第一个分组标题 → topSpacing 0（页头已带 12dp 底边距，避免叠成 40dp）
             SectionHeader(
                 title = stringResource(R.string.export_section_source),
                 topSpacing = 0.dp
             )
         }
 
-        // 顶部信息卡 — 点击拉出「课表/作息表」展开框(上半课表+分隔线+下半作息表)
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(SleepyTheme.shapes.large)
-                    .background(colors.primaryContainer)
-                    .noRippleClickable { showTablePicker = true }
-                    .padding(20.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = selectedPeriodTable?.name ?: table?.name ?: "",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.onPrimaryContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.ExpandMore,
-                        contentDescription = stringResource(R.string.export_pick_table),
-                        tint = colors.onPrimaryContainer
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = if (selectedPeriodTable != null) {
-                        periodTablesTitle + " · " +
-                            periodTableNodesCount.format(selectedPeriodTable.nodesPerDay)
-                    } else if (loadedCourses == null) {
-                        stringResource(if (loadFailed) R.string.export_source_load_failed else R.string.loading)
-                    } else {
-                        "${exportCourseCount.format(courses.size)} · ${exportStartDate.format(table?.startDate ?: "")}"
+            val sourceName = selectedPeriodTable?.name ?: table?.name.orEmpty()
+            val sourceSummary = if (selectedPeriodTable != null) {
+                periodTablesTitle + " · " + periodTableNodesCount.format(selectedPeriodTable.nodesPerDay)
+            } else if (loadedCourses == null) {
+                stringResource(if (loadFailed) R.string.export_source_load_failed else R.string.loading)
+            } else {
+                "${exportCourseCount.format(courses.size)} · ${exportStartDate.format(table?.startDate.orEmpty())}"
+            }
+            SettingsGroupCard {
+                SettingsGroupRow(
+                    title = sourceName,
+                    subtitle = sourceSummary,
+                    onClick = if (exporting) null else ({ showTablePicker = true }),
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.Outlined.ExpandMore,
+                            contentDescription = stringResource(R.string.export_pick_table),
+                            tint = colors.onSurfaceVariant,
+                        )
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onPrimaryContainer
                 )
             }
         }
 
-        // 格式选项 — 选中作息表 → 只剩 JSON + 原生两项(用户 2026-09-16);
-        // 选中课表 → 完整四项
+        if (exporting) item { SupportingText(stringResource(R.string.editor_working)) }
+
         if (selectedPeriodTable != null) {
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .settingsCard(colors.surfaceContainer)
-                ) {
+                Column(Modifier.fillMaxWidth().settingsCard(colors.surfaceContainer)) {
                     ExportItem(
-                        icon = Icons.Outlined.Star,
+                        icon = Icons.AutoMirrored.Outlined.DriveFileMove,
                         title = stringResource(R.string.period_table_share_native_title),
                         subtitle = stringResource(R.string.period_table_share_native_sub),
                         onClick = {
-                            scope.launch {
+                            launchExport {
                                 exportAndShare(
                                     ctx = ctx,
                                     fileName = "classy_${selectedPeriodTable.name}_${stamp()}.txt",
                                     mime = "text/plain",
                                     content = SleepyNativeExporter.exportPeriodTableShareText(selectedPeriodTable),
                                     displayName = selectedPeriodTable.name,
-                                    onResult = { msg -> snackbarHostState.showSnackbar(msg) }
+                                    onResult = reportExport
                                 )
                             }
                         }
                     )
-                    Divider(colors.outlineVariant.copy(alpha = SleepyTheme.Alpha.hairline))
+                    ExportRowDivider()
                     ExportItem(
                         icon = Icons.Outlined.Code,
                         title = stringResource(R.string.period_table_share_json_title),
                         subtitle = stringResource(R.string.period_table_share_json_sub),
                         onClick = {
-                            scope.launch {
+                            launchExport {
                                 exportAndShare(
                                     ctx = ctx,
                                     fileName = "classy_${selectedPeriodTable.name}_${stamp()}.json",
                                     mime = "application/json",
                                     content = SleepyNativeExporter.exportPeriodTableJson(selectedPeriodTable),
                                     displayName = selectedPeriodTable.name,
-                                    onResult = { msg -> snackbarHostState.showSnackbar(msg) }
+                                    onResult = reportExport
                                 )
                             }
                         }
@@ -254,78 +239,72 @@ fun ExportScreen(
             )
         }
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .settingsCard(colors.surfaceContainer)
-            ) {
+            Column(Modifier.fillMaxWidth().settingsCard(colors.surfaceContainer)) {
                 ExportItem(
-                    icon = Icons.Outlined.Code,
+                    icon = Icons.AutoMirrored.Outlined.InsertDriveFile,
                     title = stringResource(R.string.export_json_title),
                     subtitle = stringResource(R.string.export_json_subtitle),
                     onClick = {
-                        scope.launch {
+                        launchExport {
                             exportAndShare(
                                 ctx = ctx,
                                 fileName = "classy_${table.name}_${stamp()}.json",
                                 mime = "application/json",
                                 content = ScheduleExporter.exportWakeUpJson(table, courses),
                                 displayName = table.name,
-                                onResult = { msg -> snackbarHostState.showSnackbar(msg) }
+                                onResult = reportExport
                             )
                         }
                     }
                 )
-                Divider(colors.outlineVariant.copy(alpha = SleepyTheme.Alpha.hairline))
+                ExportRowDivider()
                 ExportItem(
-                    icon = Icons.Outlined.Share,
+                    icon = Icons.AutoMirrored.Outlined.TextSnippet,
                     title = stringResource(R.string.export_share_title),
                     subtitle = stringResource(R.string.export_share_subtitle),
                     onClick = {
-                        scope.launch {
+                        launchExport {
                             shareText(
                                 ctx = ctx,
                                 content = ScheduleExporter.exportWakeUpShareText(table, courses),
                                 subject = table.name,
-                                onResult = { msg -> snackbarHostState.showSnackbar(msg) }
+                                onResult = reportExport
                             )
                         }
                     }
                 )
-                Divider(colors.outlineVariant.copy(alpha = SleepyTheme.Alpha.hairline))
+                ExportRowDivider()
                 ExportItem(
                     icon = Icons.Outlined.CalendarMonth,
                     title = stringResource(R.string.export_ics_title),
                     subtitle = stringResource(R.string.export_ics_subtitle),
                     onClick = {
-                        scope.launch {
+                        launchExport {
                             exportAndShare(
                                 ctx = ctx,
                                 fileName = "classy_${table.name}_${stamp()}.ics",
                                 mime = "text/calendar",
                                 content = ScheduleExporter.exportIcs(table, courses, com.imsx3d.classy.util.AppPrefs.getHolidayTransfers(ctx, table.id)),
                                 displayName = table.name,
-                                onResult = { msg -> snackbarHostState.showSnackbar(msg) }
+                                onResult = reportExport
                             )
                         }
                     }
                 )
-                Divider(colors.outlineVariant.copy(alpha = SleepyTheme.Alpha.hairline))
+                ExportRowDivider()
                 ExportItem(
-                    icon = Icons.Outlined.Star,
-                    title = stringResource(R.string.export_native_title),
-                    subtitle = stringResource(R.string.export_native_subtitle),
+                    icon = Icons.AutoMirrored.Outlined.DriveFileMove,
+                    title = stringResource(R.string.export_option_classy_title),
+                    subtitle = stringResource(R.string.export_option_classy_subtitle),
                     onClick = {
-                        scope.launch {
+                        launchExport {
                             exportAndShare(
                                 ctx = ctx,
                                 fileName = "classy_${table.name}_${stamp()}.txt",
                                 mime = "text/plain",
-                                // MIME 用 text/plain 规避 ImportReceiverActivity MIME 收窄问题(调查报告 P3)
                                 content = SleepyNativeExporter.exportFile(
                                     table.name, table.startDate, table.maxWeek, table.nodesPerDay,
                                     table.timeJson, courses,
-                                    // issue#40 §6: 绑定了独立时间节次表时携带 P 区块(共享关系可往返)
                                     periodTable = state.tables
                                         .firstOrNull { it.id == table.id }
                                         ?.periodTableId
@@ -338,7 +317,7 @@ fun ExportScreen(
                                         }
                                 ),
                                 displayName = table.name,
-                                onResult = { msg -> snackbarHostState.showSnackbar(msg) }
+                                onResult = reportExport
                             )
                         }
                     }
@@ -348,160 +327,68 @@ fun ExportScreen(
         }
     }
 
-    // 2026-09-16 展开框重构: 上半 = 全部课表展开, 横向分隔线, 下半 = 全部作息表。
-    // 用户指定顺序 — 课表优先展开完, 再作息表; 行样式对齐 TableSwitcherDialog(用户定版视觉)。
     if (showTablePicker) {
-        AlertDialog(
-            onDismissRequest = { showTablePicker = false },
-            titleContentColor = colors.onSurface,
-            textContentColor = colors.onSurfaceVariant,
-            title = { Text(stringResource(R.string.export_pick_table)) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 480.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    // ---- 上半: 全部课表 ----
-                    tables.forEach { t ->
-                        val isSelected = exportPeriodTableId == null && t.id == effectiveId
-                        PickerRow(
-                            title = t.name,
-                            subtitle = if (t.id == state.selectedTableId) stringResource(R.string.export_current_table_badge) else null,
-                            isSelected = isSelected,
-                            onClick = {
-                                exportPeriodTableId = null
-                                exportTableId = t.id
-                                showTablePicker = false
-                            }
-                        )
-                    }
-                    // ---- 横向分隔线 ----
-                    if (allPeriodTables.isNotEmpty()) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 8.dp),
-                            thickness = 0.5.dp,
-                            color = colors.outlineVariant
-                        )
-                    }
-                    // ---- 下半: 全部作息表 ----
-                    allPeriodTables.forEach { pt ->
-                        val isSelected = exportPeriodTableId == pt.id
-                        PickerRow(
-                            title = pt.name,
-                            subtitle = stringResource(R.string.period_tables_title),
-                            isSelected = isSelected,
-                            onClick = {
-                                exportPeriodTableId = pt.id
-                                exportTableId = null
-                                showTablePicker = false
-                            }
-                        )
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {}
-        )
+        val initial = exportPeriodTableId?.let { "period:$it" } ?: "table:$effectiveId"
+        val dialog = com.imsx3d.classy.ui.classy.rememberClassyOverlayState(initial, initiallyOpen = true)
+        val options = tables.map { table ->
+            com.imsx3d.classy.ui.classy.ClassySheetOption("table:${table.id}", table.name,
+                if (table.id == state.selectedTableId) stringResource(R.string.export_current_table_badge) else null)
+        } + allPeriodTables.map { period ->
+            com.imsx3d.classy.ui.classy.ClassySheetOption("period:${period.id}", period.name,
+                stringResource(R.string.period_tables_title))
+        }
+        com.imsx3d.classy.ui.classy.ClassySheet.List(dialog,
+            title = stringResource(R.string.export_pick_table), options = options,
+            onSelected = { selected ->
+                val value = selected.single()
+                val id = value.substringAfter(':').toLong()
+                if (value.startsWith("period:")) { exportPeriodTableId = id; exportTableId = null }
+                else { exportTableId = id; exportPeriodTableId = null }
+            }, onClosed = { showTablePicker = false })
     }
 }
 
-/** 展开框行 — 课表/作息表共用视觉(选中态 primaryContainer 色块+对勾, 禁描边规则) */
-@Composable
-private fun PickerRow(title: String, subtitle: String?, isSelected: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(SleepyTheme.shapes.small)
-            .background(if (isSelected) colors.primaryContainer else colors.surfaceContainer)
-            .noRippleClickable(onClick)
-            .padding(vertical = 10.dp, horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
-                maxLines = 2
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant
-                )
-            }
-        }
-        if (isSelected) {
-            Icon(
-                imageVector = Icons.Outlined.Check,
-                contentDescription = null,
-                tint = colors.primary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
+private val ExportRowInset = 16.dp
+private val ExportIconSize = 24.dp
 
-/** internal: 顶栏分享底部弹窗(ShareScheduleSheet)复用同款条目视觉 */
 @Composable
-internal fun ExportItem(
+private fun ExportItem(
     icon: ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .noRippleClickable(onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(SleepyTheme.shapes.medium)
-                // 对齐 MineScreen.SettingsItem 同语义图标容器（primaryContainer），
-                // 之前 primary.copy(0.12f) 与本文件顶部信息卡的 primaryContainer 也不一致
-                .background(colors.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
+    val iconColor = LocalDefaultUiPalette.current?.secondaryText ?: MaterialTheme.colorScheme.onSurfaceVariant
+    SettingsGroupRow(
+        title = title,
+        subtitle = subtitle,
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 64.dp),
+        horizontalPadding = ExportRowInset,
+        leading = {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = colors.onPrimaryContainer
+                modifier = Modifier.size(ExportIconSize),
+                tint = iconColor,
             )
-        }
-        Spacer(modifier = Modifier.size(16.dp))
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        }
-    }
+        },
+    )
 }
 
 @Composable
-private fun Divider(color: Color) {
+private fun ExportRowDivider() {
+    val foreground = LocalDefaultUiPalette.current?.secondaryText ?: MaterialTheme.colorScheme.onSurfaceVariant
     HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        thickness = 0.5.dp,
-        color = color
+        modifier = Modifier.padding(start = ExportRowInset + ExportIconSize + 8.dp, end = ExportRowInset),
+        thickness = 1.dp,
+        color = foreground.copy(alpha = SleepyTheme.Alpha.hairline),
     )
 }
 
 internal fun stamp(): String =
     SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
 
-/** 用 MediaStore API 写到公共 Downloads 目录（无需存储权限，Android 10+），然后触发分享。
- *  API 26-28 无 MediaStore.Downloads → 回退写到应用 cache 目录经 FileProvider 分享
- *  internal: 顶栏分享底部弹窗(ShareScheduleSheet)复用 */
 internal suspend fun exportAndShare(
     ctx: android.content.Context,
     fileName: String,
@@ -509,7 +396,7 @@ internal suspend fun exportAndShare(
     content: String,
     displayName: String,
     onResult: suspend (String) -> Unit
-) {
+): Boolean =
     withContext(Dispatchers.IO) {
         val uri = withContext(Dispatchers.IO) {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
@@ -522,7 +409,7 @@ internal suspend fun exportAndShare(
             withContext(Dispatchers.Main) {
                 onResult(ctx.getString(R.string.export_failed))
             }
-            return@withContext
+            return@withContext false
         }
         withContext(Dispatchers.Main) {
             val send = Intent(Intent.ACTION_SEND).apply {
@@ -536,15 +423,13 @@ internal suspend fun exportAndShare(
                 !opened && android.os.Build.VERSION.SDK_INT >= 29 -> ctx.getString(R.string.export_saved_share_failed, fileName)
                 !opened -> ctx.getString(R.string.export_share_failed)
                 android.os.Build.VERSION.SDK_INT >= 29 -> ctx.getString(R.string.export_saved_to, fileName)
-                else -> null // Cache-only export: the system chooser owns the next action.
+                else -> null
             }
             result?.let { onResult(it) }
+            opened
         }
     }
-}
 
-/** 仅在 Q(29)+ 被调用(API<29 由 exportAndShare 分流到 writeToCacheViaFileProvider):
- *    MediaStore.Downloads 整族 API 29 新增, 函数内不再需要 Q 判断 */
 @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
 private fun writeToDownloads(
     ctx: android.content.Context,
@@ -579,7 +464,6 @@ private fun writeToDownloads(
     }
 }
 
-/** API 26-28 回退: 写入应用 cache 目录, 经 FileProvider(cache-path, 见 xml/file_paths.xml)生成 content Uri 供分享 */
 private fun writeToCacheViaFileProvider(
     ctx: android.content.Context,
     fileName: String,
@@ -596,21 +480,21 @@ private fun writeToCacheViaFileProvider(
     }
 }
 
-/** 直接分享文本 (internal: 顶栏分享底部弹窗复用) */
 internal suspend fun shareText(
     ctx: android.content.Context,
     content: String,
     subject: String,
     onResult: suspend (String) -> Unit
-) {
+): Boolean {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, content)
         putExtra(Intent.EXTRA_SUBJECT, subject)
     }
-    withContext(Dispatchers.Main) {
-        // Opening a chooser is not a completed share; cancellation needs no stale prompt.
-        if (!openShareChooser(ctx, intent)) onResult(ctx.getString(R.string.export_share_failed))
+    return withContext(Dispatchers.Main) {
+        val opened = openShareChooser(ctx, intent)
+        if (!opened) onResult(ctx.getString(R.string.export_share_failed))
+        opened
     }
 }
 

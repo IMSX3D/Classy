@@ -4,17 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Parser 单元测试 — 不依赖 Android Context / 数据库 / 模拟器
- *
- * 目的：
- *   1. 验证 URP 协议 JSON 解析能跑通（HEU 用）
- *   2. 验证强智 HTML 解析能跑通（QZ 系学校用）
- *   3. 给后续 mock 测试做基线
- */
 class JwParserTest {
 
-    // --- Mock HEU 课表 HTML（嵌入 JSON，模拟 wisedu URP） ---
     private val mockHeuHtml = """
 <!DOCTYPE html><html><head><title>个人课表</title>
 <script>
@@ -77,13 +68,11 @@ var kbxx_json = {
 
     @Test
     fun `JwNewUrpParser parses HEU mock HTML`() {
-        // 直接在测试里调 extractJsonFromHtml
         val parser = JwNewUrpParser(mockHeuHtml)
         val json = parser.extractJsonForTest(mockHeuHtml)
         println("DEBUG: extractJson length = ${json?.length}")
         println("DEBUG: extractJson preview = ${json?.take(150)}")
         if (json == null) {
-            // 退到直接 JSONObject 解析试试
             try {
                 val marker = "dateList"
                 val idx = mockHeuHtml.indexOf(marker)
@@ -102,7 +91,6 @@ var kbxx_json = {
 
         assertEquals("3 门课", 3, courses.size)
 
-        // 第 1 门：高等数学
         val c1 = courses[0]
         assertEquals("高等数学", c1.name)
         assertEquals("张三", c1.teacher)
@@ -112,11 +100,10 @@ var kbxx_json = {
         assertTrue("周次应包含 1-20", c1.startWeek == 1 && c1.endWeek >= 16)
         assertEquals(0, c1.type)
 
-        // 第 2 门：大学物理 type=1
         val c2 = courses[1]
         assertEquals("大学物理", c2.name)
         assertEquals(3, c2.day)
-        assertEquals(1, c2.type)  // 单周
+        assertEquals(1, c2.type)
     }
 
     @Test
@@ -137,7 +124,6 @@ var kbxx_json = {
         assertEquals(0, result.size)
     }
 
-    // --- Mock 强智 HTML ---
     private val mockQzHtml = """
 <html><body>
 <table id="kbtable">

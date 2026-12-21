@@ -4,11 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * v7.10.16k 无损解析 — 用户 2026-09-03「导入导出都应该是无损的」:
- * 课程实际到达 13 节, 解析结果就必须承认 13 节 —
- * 即使粘贴文本没有任何作息时间块。没时间 ≠ 没节次。
- */
 class ParseNodesLosslessTest {
 
     @Test
@@ -28,7 +23,6 @@ class ParseNodesLosslessTest {
 
     @Test
     fun time_block_nodes_do_not_shrink_below_course_reach() {
-        // TIME 块只声明到 10 节, 但课程到达 13 节 → 仍取 13
         val text = """
             <<<SLEEPY-TIME-BEGIN>>>
             第1节 08:00-08:45

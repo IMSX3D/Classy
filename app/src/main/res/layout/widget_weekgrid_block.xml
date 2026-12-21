@@ -24,6 +24,7 @@
 
     <ImageView
         android:id="@+id/wg_blk_bg"
+        android:scaleType="fitXY"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_alignTop="@id/wg_blk_sizer"
@@ -43,7 +44,6 @@
         android:layout_marginBottom="7dp"
         android:src="@drawable/widget_course_indicator"
         android:scaleType="fitXY"
-        android:importantForAccessibility="no"
         android:visibility="gone" />
 
     <!-- Flow layout reserves the real scaled room height instead of overlapping two layers. -->
@@ -52,21 +52,23 @@
         android:layout_height="match_parent"
         android:layout_alignTop="@id/wg_blk_sizer"
         android:layout_alignBottom="@id/wg_blk_sizer"
+        android:gravity="center_vertical"
         android:orientation="vertical"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp">
+        android:paddingTop="@dimen/widget_grid_block_padding"
+        android:paddingBottom="@dimen/widget_grid_block_padding">
         <TextView
             android:id="@+id/wg_blk_name"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
             android:gravity="top|center_horizontal"
             android:maxLines="5"
             android:ellipsize="end"
             android:includeFontPadding="false"
+            android:fallbackLineSpacing="false"
+            android:fontFamily="sans-serif"
             android:paddingStart="1dp"
             android:paddingEnd="1dp"
-            android:textSize="10sp"
+            android:textSize="@dimen/widget_grid_block_name_size"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/wg_blk_room"
@@ -76,7 +78,9 @@
             android:maxLines="1"
             android:ellipsize="end"
             android:includeFontPadding="false"
-            android:paddingTop="2dp"
-            android:textSize="8sp" />
+            android:fallbackLineSpacing="false"
+            android:fontFamily="sans-serif"
+            android:paddingTop="@dimen/widget_grid_block_room_spacing"
+            android:textSize="@dimen/widget_grid_block_room_size" />
     </LinearLayout>
 </RelativeLayout>

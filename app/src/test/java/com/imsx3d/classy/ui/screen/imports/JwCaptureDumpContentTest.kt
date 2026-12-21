@@ -7,11 +7,6 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 
-/**
- * 验证 buildZip 产出确实含五文件 + summary 字段 (不只是契约层)。
- *
- * 是源码扫描测试的补充 — 契约测试锁"必有这些代码",内容测试锁"代码运行起来确实产生这些文件"。
- */
 class JwCaptureDumpContentTest {
 
     private fun stubSchool() = JwSchoolInfo(
@@ -123,13 +118,13 @@ class JwCaptureDumpContentTest {
         )
         val names = zipNames(bytes)
         assertTrue("desktop parity: INDEX.txt", names.contains("INDEX.txt"))
-        assertTrue("desktop parity: full cookies", names.contains("cookies-full.txt"))
+        assertTrue("desktop parity: full cookies", names.contains("cookies-names.txt"))
         assertTrue("desktop parity: storage", names.contains("5-storage/storage.json"))
         assertTrue("desktop parity: links/selects", names.contains("2-inline/links.json"))
         assertTrue("device environment", names.contains("env/device.txt"))
-        assertTrue("manifest must list all files", readEntry(bytes, "INDEX.txt").contains("cookies-full.txt"))
-        assertTrue("cookie value must remain unredacted", readEntry(bytes, "cookies-full.txt").contains("full-cookie-value"))
-        assertTrue("storage value must remain unredacted", readEntry(bytes, "5-storage/storage.json").contains("full-token"))
+        assertTrue("manifest must list all files", readEntry(bytes, "INDEX.txt").contains("cookies-names.txt"))
+        assertTrue("cookie value must be removed", !readEntry(bytes, "cookies-names.txt").contains("full-cookie-value"))
+        assertTrue("storage value must be removed", !readEntry(bytes, "5-storage/storage.json").contains("full-token"))
     }
 
     @Test
@@ -198,7 +193,6 @@ class JwCaptureDumpContentTest {
         assertTrue(entry.has("timings"))
         assertTrue(entry.getJSONObject("request").has("queryString"))
         assertTrue(entry.getJSONObject("response").has("redirectURL"))
-        // HAR 1.2 spec: response.content.size is a REQUIRED number.
         val content = entry.getJSONObject("response").getJSONObject("content")
         assertTrue("HAR content.size (spec-required) must exist", content.has("size"))
         assertTrue(content.getLong("size") == content.getString("text").toByteArray(Charsets.UTF_8).size.toLong())
@@ -289,7 +283,6 @@ class JwCaptureDumpContentTest {
         assertTrue(zipNames(bytes).contains("4-net-replay-weeks/manifest.json"))
     }
 
-    /** 审计#2: 裸数组形态(exportJsNetwork 默认值)必须归一成 {live:[…]}, 不能静默清空。 */
     @Test
     fun buildZip_network_live_accepts_bare_array_shape() {
         val runtime = """[{"url":"https://yjspy.xju.edu.cn/a","method":"GET","status":200,"responseHeaders":{"Content-Type":"text/plain"},"responseBody":"bodyA"}]"""
@@ -306,11 +299,8 @@ class JwCaptureDumpContentTest {
         assertTrue(readEntry(bytes, "4-net-live/1.body").contains("bodyA"))
     }
 
-    /** 审计#1: 双引号包裹的 eval 结果(快照路径原样回传)必须解包后再解析。 */
     @Test
     fun buildZip_network_live_accepts_double_quoted_eval_result() {
-        // evaluateJavascript returns the stringified result *as a quoted JSON string literal*:
-        // e.g. input {"live":[…]} comes back as "{\"live\":[…]}" (leading + trailing quote).
         val inner = """{"live":[{"url":"https://yjspy.xju.edu.cn/b","method":"GET","status":200,"responseBody":"bodyB"}]}"""
         val runtime = "\"" + inner.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
         val bytes = JwCaptureDump.buildZip(
@@ -348,6 +338,5 @@ class JwCaptureDumpContentTest {
         }
     }
 
-    /** buildZip 不消费 ctx (纯逻辑), 直接传 null。 */
     private fun androidContext(): android.content.Context? = null
 }

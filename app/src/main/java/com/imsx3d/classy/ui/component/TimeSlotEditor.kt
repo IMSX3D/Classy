@@ -11,20 +11,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,11 +31,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.imsx3d.classy.R
+import com.imsx3d.classy.ui.classy.ClassySpace
+import com.imsx3d.classy.ui.classy.ClassyType
 import com.imsx3d.classy.data.entity.SmartPeriodConfig
 import com.imsx3d.classy.ui.theme.SleepyTheme
 import com.imsx3d.classy.ui.theme.noRippleClickable
@@ -48,15 +50,6 @@ import com.imsx3d.classy.ui.component.GlasenseIconButton
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
 
-/**
- * issue#23 Task 4: 进自动模式的配置归一 —— 手动行与智慧节次配置双向同步的纯逻辑。
- *
- * 1) stored 配置仍能 derive 出当前标准行(节点/起止逐行相等) → 原样保留
- *    (保住用户已调好的分组、标签; edge 行不参与比对, 永远留在手动模式);
- * 2) 否则从当前行重新推断(edge 行被排除), stored 作为 previous 传入以按分钟
- *    承接既有分组标签;
- * 3) 行不可推断(畸形/倒序/断号) → 返回 null, 调用方回退最简默认或维持原配置。
- */
 fun resolveAutoPeriodConfig(
     rows: List<TimeSlotRow>,
     stored: SmartPeriodConfig?
@@ -77,7 +70,6 @@ fun resolveAutoPeriodConfig(
     return TimeTableUtils.inferSmartPeriodConfig(standard, stored)
 }
 
-/** Replace standard rows with automatic output while retaining manual edge rows. */
 fun mergeAutoRows(
     existingRows: List<TimeSlotRow>,
     derivedStandardRows: List<TimeSlotRow>
@@ -96,13 +88,11 @@ fun mergeAutoRows(
     return merged
 }
 
-/** smartConfigJson -> config(null = 空串/损坏); 两处编辑页 seed 共用 */
 fun decodeSmartPeriodConfig(json: String?): SmartPeriodConfig? =
     json?.takeIf { it.isNotBlank() }?.let { raw ->
         runCatching { Json.decodeFromString<SmartPeriodConfig>(raw) }.getOrNull()
     }
 
-/** Missing imported times may be generated, but existing partial times need explicit consent. */
 fun missingTimeAutoSeed(rows: List<TimeSlotRow>): SmartPeriodConfig? {
     val standard = rows.filter { it.edgeClass == null }.sortedBy { it.node }
     if (standard.isEmpty() || standard.size > 48 ||
@@ -116,25 +106,6 @@ fun missingTimeAutoSeed(rows: List<TimeSlotRow>): SmartPeriodConfig? {
         transitionAssignments = List(standard.size - 1) { 0 })
 }
 
-/**
- * 节次编辑器 v1.0.16+ / v1.0.56 三 Tab
- *
- * 顶部 Tab 切换：
- *  - [Mode.Manual] 手动模式：原 TimeSlotEditor，逐节编辑 start/end
- *  - [Mode.Auto]   自动模式：智慧节次，三个字段 + break 分组卡片
- *  - [Mode.PeriodTable] 作息表模式(v1.0.56)：绑定一张现成作息表直接用。
- *    仅当调用方传入 [periodTableOptions] 时出现(不传=旧两 Tab, 兼容既有调用)。
- *
- * 调用方持有 rows（手动模式），config（自动模式），切换模式时通过
- * [onRowsChange]/[onConfigChange] 通知。应用自动模式后通过 [onApplyAuto]
- * 把生成的 rows 回填给手动模式。
- *
- * v1.0.56 作息表 Tab 语义:
- *  - [selectedPeriodTableId] null = 未绑定(用解析出的/本表的内置节次), 非 null = 绑定该表;
- *    选中态完全由调用方持有(确认时才落库/落 preview 值), 组件内零写库。
- *  - [onSelectPeriodTable] 点选项行回调(null = 选"未绑定")。
- *  - [excludePeriodTableId] 作息表编辑页用: 列表中排除自己(禁自引用)。
- */
 @Composable
 fun TimeSlotEditor(
     rows: List<TimeSlotRow>,
@@ -147,7 +118,8 @@ fun TimeSlotEditor(
     onSelectPeriodTable: (Long?) -> Unit = {},
     excludePeriodTableId: Long? = null,
     clearBindingOnEdit: Boolean = false,
-    scrollPeriodTableList: Boolean = true
+    scrollPeriodTableList: Boolean = true,
+    showManualCount: Boolean = true,
 ) {
     var mode by rememberSaveable {
         mutableStateOf(when {
@@ -163,16 +135,13 @@ fun TimeSlotEditor(
     val pendingSeed = decodeSmartPeriodConfig(pendingSeedJson)
     var generatedNotice by rememberSaveable { mutableStateOf(false) }
 
-    // Bug 2 fix: 自动模式下，smartConfig 一旦变化就立刻 derive 出 rows 同步给上层，
-    // 否则保存时 timeJson 用的还是旧的手动 rows，导致"保存的不是自动模式数据"。
     LaunchedEffect(mode, smartConfig) {
         if (mode == Mode.Auto) {
             onRowsChange(mergeAutoRows(rows, smartConfig.derive()))
         }
     }
 
-    // issue#23 Task 4: 手动→自动切换时, 若现有配置已经对应当前手动行则原样保留,
-    // 否则从当前手动行重新推断 —— 禁进自动即重置为全新默认配置。
+    val invalidAutoMessage = stringResource(R.string.dialogs_seed_invalid)
     val switchToAuto = {
         val resolved = resolveAutoPeriodConfig(rows, smartConfig)
         if (resolved == null) {
@@ -181,7 +150,7 @@ fun TimeSlotEditor(
                 pendingSeedJson = Json.encodeToString(seed)
                 modeError = null
             } else {
-                modeError = "当前节次不连续或时间有重叠，请先在逐节编辑中调整。原时间已保留。"
+                modeError = invalidAutoMessage
             }
         } else {
             modeError = null
@@ -191,28 +160,31 @@ fun TimeSlotEditor(
         }
     }
 
-    Column(modifier = modifier) {
-        // ===== Tab 切换 =====
-        ModeTabSwitch(
-            current = mode,
-            onChange = { next ->
-                if (clearBindingOnEdit && (selectedPeriodTableId ?: 0L) > 0L && next == Mode.Manual) onSelectPeriodTable(null)
-                if (next == Mode.Auto) switchToAuto() else mode = next
-            },
-            hasPeriodTableTab = periodTableOptions.isNotEmpty() || selectedPeriodTableId != null
-        )
-        Spacer(Modifier.height(8.dp))
-        modeError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (generatedNotice) Text(androidx.compose.ui.res.stringResource(com.imsx3d.classy.R.string.routine_generated_hint),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-        else if ((selectedPeriodTableId == null || selectedPeriodTableId <= 0) && rows.any { it.start.isBlank() || it.end.isBlank() }) Text(
-            androidx.compose.ui.res.stringResource(com.imsx3d.classy.R.string.routine_missing_hint),
-            style = MaterialTheme.typography.bodyMedium)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(ClassySpace.sectionTop)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PeriodMethodChoice(
+                current = mode,
+                onChange = { next ->
+                    if (clearBindingOnEdit && (selectedPeriodTableId ?: 0L) > 0L && next == Mode.Manual) onSelectPeriodTable(null)
+                    if (next == Mode.Auto) switchToAuto() else mode = next
+                },
+                hasPeriodTableOption = periodTableOptions.any { it.id != excludePeriodTableId } || selectedPeriodTableId != null
+            )
+            modeError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = ClassyType.callout) }
+            if (generatedNotice) Text(stringResource(R.string.routine_generated_hint),
+                style = ClassyType.callout, color = MaterialTheme.colorScheme.primary)
+            else if ((selectedPeriodTableId == null || selectedPeriodTableId <= 0) && rows.any { it.start.isBlank() || it.end.isBlank() }) {
+                SupportingText(stringResource(R.string.routine_missing_hint))
+            } else if (mode == Mode.Auto) {
+                SupportingText(stringResource(R.string.routine_auto_hint))
+            }
+        }
 
         when (mode) {
             Mode.Manual -> ManualTimeSlotEditor(
                 rows = rows,
-                onRowsChange = onRowsChange
+                onRowsChange = onRowsChange,
+                showCount = showManualCount,
             )
             Mode.Auto -> SmartPeriodEditor(
                 config = smartConfig,
@@ -227,35 +199,33 @@ fun TimeSlotEditor(
         }
     }
     pendingSeed?.let { seed ->
-        AlertDialog(onDismissRequest = { pendingSeedJson = null },
-            title = { Text("自动设置缺失的作息时间") },
-            text = { Text("已保留 ${seed.totalPeriods} 个节次。将以 ${seed.startTime} 开始、每节 45 分钟、课间 10 分钟生成可编辑示例，替换当前普通节次时间。请随后按学校作息设置午休和下午开始时间；课程内容不会改变。") },
-            confirmButton = { TextButton(onClick = {
+        val dialog = com.imsx3d.classy.ui.classy.rememberClassyOverlayState(initiallyOpen = true)
+        com.imsx3d.classy.ui.classy.ClassyDialog(dialog,
+            title = androidx.compose.ui.res.stringResource(com.imsx3d.classy.R.string.dialogs_seed_title),
+            body = androidx.compose.ui.res.stringResource(com.imsx3d.classy.R.string.dialogs_seed_body, seed.totalPeriods, seed.startTime),
+            confirmLabel = androidx.compose.ui.res.stringResource(com.imsx3d.classy.R.string.dialogs_seed_confirm),
+            onClosed = { pendingSeedJson = null }, onConfirm = {
                 if (clearBindingOnEdit && (selectedPeriodTableId ?: 0L) > 0L) onSelectPeriodTable(null)
                 onSmartConfigChange(seed)
                 generatedNotice = true
-                pendingSeedJson = null
                 mode = Mode.Auto
-            }) { Text("进入自动安排") } },
-            dismissButton = { TextButton(onClick = { pendingSeedJson = null }) { Text("取消") } })
+            })
     }
 }
 
-// TimeSlotEditorManualOnly 死包装已删（全库零调用; 导入场景直接用 TimeSlotEditor(mode=Manual)）
 
 enum class Mode { Manual, Auto, PeriodTable }
 
-/** v1.0.56 作息表 Tab 选项 — 调用方从 VM 流映射, 组件不触库 */
 data class PeriodTableOption(val id: Long, val name: String, val nodesPerDay: Int)
 
 @Composable
-private fun ModeTabSwitch(current: Mode, onChange: (Mode) -> Unit, hasPeriodTableTab: Boolean) {
-    // 全 app 统一色块禁描线 — M3 SegmentedButton 是描边风格,
-    // 换项目统一的 SegmentedSwitcher (主页周视图/网格同款)
-    val modes = if (hasPeriodTableTab) Mode.entries else listOf(Mode.Manual, Mode.Auto)
-    SegmentedSwitcher(
+private fun PeriodMethodChoice(current: Mode, onChange: (Mode) -> Unit, hasPeriodTableOption: Boolean) {
+    var expanded by remember { mutableStateOf(false) }
+    val modes = if (hasPeriodTableOption) Mode.entries else listOf(Mode.Manual, Mode.Auto)
+    SettingsChoiceRow(
+        title = stringResource(R.string.period_edit_method),
         options = modes.map {
-            it to stringResource(
+            stringResource(
                 when (it) {
                     Mode.Manual -> R.string.mode_manual
                     Mode.Auto -> R.string.mode_auto
@@ -263,17 +233,13 @@ private fun ModeTabSwitch(current: Mode, onChange: (Mode) -> Unit, hasPeriodTabl
                 }
             )
         },
-        selected = current,
-        onSelect = onChange,
-        modifier = Modifier.fillMaxWidth()
+        selectedKey = modes.indexOf(current),
+        onSelect = { index -> if (modes[index] != current) onChange(modes[index]) },
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
     )
 }
 
-/**
- * v1.0.56 作息表 Tab 内容: 未绑定选项 + 全部作息表列表。
- * 选中态=primaryContainer 色块+对勾(与 EditTableScreen 换绑卡同构, 禁描边规则)。
- * maxHeight 限制防弹窗内挤爆; 列表可滚动。
- */
 @Composable
 private fun PeriodTableBindTab(
     options: List<PeriodTableOption>,
@@ -288,7 +254,6 @@ private fun PeriodTableBindTab(
             .then(if (scrollList) Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()) else Modifier),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // 未绑定 = 不绑, 用解析出的/本表内置节次
         BindChoiceRow(
             title = stringResource(R.string.period_table_unbound),
             selected = selectedId == null,
@@ -308,7 +273,6 @@ private fun PeriodTableBindTab(
     }
 }
 
-/** 选中态=primaryContainer 色块+对勾(UI 纯色块禁描边规则, 与换绑卡 BindOptionRow 同构) */
 @Composable
 private fun BindChoiceRow(title: String, selected: Boolean, onClick: () -> Unit, subtitle: String? = null) {
     val colors = MaterialTheme.colorScheme
@@ -316,8 +280,10 @@ private fun BindChoiceRow(title: String, selected: Boolean, onClick: () -> Unit,
         modifier = Modifier
             .fillMaxWidth()
             .clip(SleepyTheme.shapes.medium)
-            .background(if (selected) colors.primaryContainer else colors.surface)
+            .background(colors.surface)
             .noRippleClickable(onClick)
+            .semantics { this.selected = selected; role = Role.RadioButton }
+            .heightIn(min = 48.dp)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -325,7 +291,7 @@ private fun BindChoiceRow(title: String, selected: Boolean, onClick: () -> Unit,
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (selected) colors.onPrimaryContainer else colors.onSurface
+                color = colors.onSurface
             )
             if (subtitle != null) {
                 Text(
@@ -340,9 +306,11 @@ private fun BindChoiceRow(title: String, selected: Boolean, onClick: () -> Unit,
             Icon(
                 Icons.Outlined.Check,
                 contentDescription = null,
-                tint = colors.onPrimaryContainer,
+                tint = colors.onSurface,
                 modifier = Modifier.size(18.dp)
             )
+        } else {
+            Spacer(modifier = Modifier.width(26.dp))
         }
     }
 }
@@ -351,53 +319,23 @@ private fun BindChoiceRow(title: String, selected: Boolean, onClick: () -> Unit,
 private fun ManualTimeSlotEditor(
     rows: List<TimeSlotRow>,
     onRowsChange: (List<TimeSlotRow>) -> Unit,
-    modifier: Modifier = Modifier
+    showCount: Boolean,
 ) {
-    val colors = MaterialTheme.colorScheme
-
-    Column(modifier = modifier) {
-        // Header
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = stringResource(R.string.n_periods, rows.size),
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant
-            )
-            // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 小号色块按钮
-            Button(
-                onClick = { onRowsChange(TimeTableUtils.appendEmptyRow(rows)) },
-                shape = SleepyTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.secondaryContainer,
-                    contentColor = colors.onSecondaryContainer
-                )
-            ) {
-                Icon(
-                    Icons.Outlined.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.add_period), style = MaterialTheme.typography.labelMedium)
-            }
+    val bottom = remember { BringIntoViewRequester() }
+    var addedNode by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(rows.size, addedNode) {
+        if (addedNode != null && rows.lastOrNull()?.node == addedNode) {
+            bottom.bringIntoView()
+            addedNode = null
         }
-
-        // Rows
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.surfaceContainerLow, SleepyTheme.shapes.large)
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            rows.forEach { row ->
+    }
+    val group: @Composable () -> Unit = {
+        SettingsGroupCard {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) SettingsRowDivider()
                 TimeSlotRowItem(
                     row = row,
+                    previousEnd = rows.getOrNull(index - 1)?.end,
                     canDelete = rows.size > 1,
                     onStartChange = { newStart ->
                         onRowsChange(rows.map { if (it.node == row.node) it.copy(start = newStart) else it })
@@ -410,25 +348,41 @@ private fun ManualTimeSlotEditor(
                     }
                 )
             }
+            if (rows.isNotEmpty()) SettingsRowDivider()
+            Column(Modifier.bringIntoViewRequester(bottom)) {
+                SettingsGroupRow(title = stringResource(R.string.add_period),
+                    leading = { Icon(Icons.Outlined.Add, null, Modifier.size(20.dp)) },
+                    onClick = {
+                        val updated = TimeTableUtils.appendEmptyRow(rows)
+                        addedNode = updated.last().node
+                        onRowsChange(updated)
+                    })
+            }
         }
+    }
+    if (showCount) {
+        SettingsSection(stringResource(R.string.n_periods, rows.size)) { group() }
+    } else {
+        group()
     }
 }
 
 @Composable
 private fun TimeSlotRowItem(
     row: TimeSlotRow,
+    previousEnd: String?,
     canDelete: Boolean,
     onStartChange: (String) -> Unit,
     onEndChange: (String) -> Unit,
     onDelete: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.course_node_format, row.node),
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
+                style = ClassyType.headline,
                 color = colors.onSurface
             )
             if (canDelete) {
@@ -436,17 +390,18 @@ private fun TimeSlotRowItem(
                     icon = Icons.Outlined.RemoveCircleOutline,
                     contentDescription = stringResource(R.string.delete_period),
                     onClick = onDelete,
-                    tint = colors.error,
-                    compact = true)
+                    tint = colors.onSurfaceVariant)
             }
         }
         AdaptiveTimeRangeFields(
+            previousEnd = previousEnd,
             start = row.start,
             end = row.end,
             startLabel = stringResource(R.string.start_label),
             endLabel = stringResource(R.string.end_label),
             onStartChange = onStartChange,
-            onEndChange = onEndChange
+            onEndChange = onEndChange,
+            valueStyle = ClassyType.importantTime,
         )
     }
 }

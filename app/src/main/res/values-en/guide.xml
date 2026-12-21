@@ -1,12 +1,22 @@
 <resources>
     <string name="guide_title">User guide</string>
     <string name="guide_subtitle">Learn by trying. Come back any time.</string>
-    <string name="guide_welcome">Hello, Classy</string>
-    <string name="guide_welcome_body">Make your schedule easy to follow. Import your timetable or explore a safe example.</string>
+    <string name="guide_welcome">Hi, Classy</string>
+    <string name="guide_welcome_body">Import your timetable to see when and where your next class meets.</string>
+    <string name="guide_welcome_sample">Example · Next class</string>
+    <string name="guide_welcome_course">Calculus</string>
+    <string name="guide_welcome_course_time">Monday 10:10–11:00 · Room A301</string>
+    <string name="guide_theme_choices">Theme colors</string>
+    <string name="guide_theme_expanded">Expanded</string>
+    <string name="guide_theme_collapsed">Collapsed</string>
+    <string name="guide_theme_immediate">Colors apply immediately. Change them any time in Appearance &amp; theme.</string>
     <string name="guide_import">Import my timetable</string>
     <string name="guide_try">Try an example</string>
-    <string name="guide_skip">Skip for now</string>
+    <string name="guide_skip">Later</string>
     <string name="guide_replay">Replay quick start</string>
+    <string name="guide_group_timetable">Timetable and courses</string>
+    <string name="guide_group_appearance">Appearance and home screen</string>
+    <string name="guide_group_planning">Reminders and planning</string>
     <string name="guide_sample">Interactive example · Your timetable stays unchanged</string>
     <string name="guide_step">Step %1$d of %2$d</string>
     <string name="guide_next">Next</string>
@@ -37,15 +47,9 @@
     <string name="guide_period">Periods 1–2 · 08:25–10:00</string>
     <string name="guide_period_alt">Periods 1–2 · 09:00–10:35</string>
     <string name="guide_switch_period">Switch example routine</string>
-    <string name="guide_import_sample">Choose an import method to learn when to use it</string>
-    <string name="guide_school">School portal</string>
-    <string name="guide_file">File / text</string>
-    <string name="guide_school_hint">Choose your school, sign in, then review courses and times before importing.</string>
-    <string name="guide_file_hint">Open Import in timetable management, then choose a file or paste supported timetable text.</string>
     <string name="guide_widget_small">Today · small</string>
     <string name="guide_widget_today">Today</string>
     <string name="guide_widget_two">Two days</string>
-    <string name="guide_widget_week">This week</string>
     <string name="guide_widget_hint">This is a content preview. Follow your launcher when adding a widget. If direct adding fails, select Classy from the home screen widget list.</string>
     <string-array name="guide_topics">
         <item>Read your timetable</item>
@@ -71,7 +75,7 @@
         <item>Choose the right week</item>
         <item>Tap for course details</item>
         <item>Understand dimming</item>
-        <item>Choose an import method</item>
+        <item>Three ways to import</item>
         <item>Review before confirming</item>
         <item>Refresh changed courses</item>
         <item>Find the course to edit</item>
@@ -97,18 +101,18 @@
         <item>Use the week control above the timetable. Return to the current week from that panel. Try switching the example below.</item>
         <item>Tap a course for its time, room and teacher, then choose Edit. Try opening the example card.</item>
         <item>Completed classes and enabled holiday dimming share one dim state. Causes never compound; weekends alone do not dim classes. Dimming does not delete a course or cancel reminders.</item>
-        <item>Open timetable management → Import. Use a supported school portal, file or text.</item>
+        <item>Me → Timetable resources → Import new timetable</item>
         <item>Check the semester start, weeks and class times before confirming. Use your actual number of periods; twelve is not required.</item>
-        <item>Use the timetable More menu → Refresh current timetable to fetch courses while keeping class times. Review how local edits are handled before confirming.</item>
-        <item>Tap a course and choose Edit, or open the course list in timetable management. Safely try editing the example name below.</item>
+        <item>Update from school is first in Schedule → More, and also in + and Me → Timetable resources, when supported. It keeps class times; review local edits before confirming. Use More → Manage this timetable to edit timetable settings.</item>
+        <item>Tap a course and choose Edit, or use Me → Timetable resources → Course list. Safely try editing the example name below.</item>
         <item>Review the name, room, weeks and periods before saving. When leaving unsaved edits, follow the prompt to keep or discard them.</item>
         <item>Edit a course for permanent changes. Use holiday adjustments in Settings for temporary moves; do not change the whole semester to move one class.</item>
         <item>Fill distinguishes classes with soft surfaces; color bars keep the grid simple. Try both below, then choose in Appearance.</item>
-        <item>Timetable and weekly widget title positions are independent. Centered titles use only the space above room and teacher details.</item>
+        <item>Center course titles in the space above the room and teacher, or align them to the top.</item>
         <item>Appearance supports a timetable background with visibility, softness, saturation and position controls. Keep course text readable first.</item>
-        <item>Today · small is for a quick glance; Today shows more; Two days helps you prepare; This week gives an overview. Try the content previews below.</item>
-        <item>Open My → Widgets. If your launcher cannot add directly, touch and hold an empty home screen area and select Classy in the widget list.</item>
-        <item>Choose the timetable and display options in widget settings. Timetable names and title alignment belong there; actual size depends on the launcher grid.</item>
+        <item>Today · small shows the essentials. Today shows more detail. Two days includes tomorrow. Open Timetable in the app for the full week.</item>
+        <item>Open Me → Widgets. If your launcher cannot add a widget directly, touch and hold an empty area of your home screen and select Classy from the widget list.</item>
+        <item>Choose a timetable and whether to show its name in widget settings. Widget size depends on the home screen grid.</item>
         <item>Before-class reminders help you leave on time; daily summaries help plan your day. This example does not send notifications.</item>
         <item>Open My → Reminders, enable the master switch, then choose reminders. Also allow system notification, sound and banner permissions. The master switch is off by default.</item>
         <item>If reminders stop in the background, follow the device guidance on the reminder page. Progress cards appear in notifications; this does not mean every phone supports a top-of-screen island.</item>
@@ -116,15 +120,8 @@
         <item>Open a course calendar, then select a date for times, room and teacher. The example below uses fixed sample weeks, not your courses.</item>
         <item>For moved classes, follow the actual date and adjustment notes in details rather than relying only on the usual weekday.</item>
         <item>Period numbers need actual start and end times for reminders and completion status. Compare two example routines below.</item>
-        <item>Manage class routines in timetable management and select the right one for your timetable. Check morning, afternoon and evening times.</item>
+        <item>Use Me → Timetable resources → Bell schedule to manage times. Select a routine in Schedule → More → Manage this timetable. Check morning, afternoon and evening times.</item>
         <item>Refreshing a timetable keeps its existing routine. If the school changes class times, update the routine separately.</item>
-    </string-array>
-    <string-array name="guide_weekdays">
-        <item>Mon</item>
-        <item>Tue</item>
-        <item>Wed</item>
-        <item>Thu</item>
-        <item>Fri</item>
     </string-array>
     <string name="guide_today">Today</string>
     <string name="guide_tomorrow">Tomorrow</string>

@@ -7,7 +7,6 @@ import org.junit.Test
 import java.sql.Connection
 import java.sql.DriverManager
 
-/** v6 → v7 import_drafts schema and data-preservation contract. */
 class ImportDraftMigrationTest {
 
     private fun createV6Schema(conn: Connection) {
@@ -117,6 +116,6 @@ class ImportDraftMigrationTest {
             assertEquals(migration.startVersion + 1, migration.endVersion)
             if (index > 0) assertEquals(chain[index - 1].endVersion, migration.startVersion)
         }
-        assertEquals(10, chain.last().endVersion)
+        assertEquals(11, chain.last().endVersion)
     }
 }

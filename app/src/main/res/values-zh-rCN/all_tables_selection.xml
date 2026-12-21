@@ -1,0 +1,4 @@
+<resources>
+    <string name="all_tables_current">当前课表</string>
+    <string name="all_tables_current_start_date">当前课表 · 开始日期：%1$s</string>
+</resources>

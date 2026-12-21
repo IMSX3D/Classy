@@ -7,7 +7,6 @@ import org.junit.Test
 import java.sql.Connection
 import java.sql.DriverManager
 
-/** v7 -> v8 独立时间节次表迁移契约(v6→v7 已被 issue#39 import_drafts 占用)。 */
 class PeriodTableMigrationTest {
 
     private fun openInMemory(): Connection =
@@ -44,7 +43,6 @@ class PeriodTableMigrationTest {
         }
     }
 
-    /** v8 末态 = v6 schema + periodTableId 列 (7→8 迁移的产物), 供 8→9 迁移测试打底 */
     private fun createV8Schema(conn: Connection) {
         createV6Schema(conn)
         MIGRATION_7_8_SCHEMA_STATEMENTS.forEach { sql ->
@@ -129,7 +127,6 @@ class PeriodTableMigrationTest {
                 }
             }
             assertTrue("preBindSnapshotJson column must be added", "preBindSnapshotJson" in columns)
-            // 旧行升级后快照列 = 空串(无快照), NOT NULL DEFAULT '' 保证不炸非空约束
             conn.createStatement().use { st ->
                 st.executeQuery("SELECT preBindSnapshotJson FROM time_tables ORDER BY id").use { rows ->
                     assertTrue(rows.next()); assertEquals("", rows.getString(1))
@@ -143,7 +140,7 @@ class PeriodTableMigrationTest {
 
     @Test
     fun migration_chain_reaches_database_version_nine() {
-        assertEquals(10, ALL_MIGRATIONS.last().endVersion)
+        assertEquals(11, ALL_MIGRATIONS.last().endVersion)
         assertTrue(ALL_MIGRATIONS.any { it.startVersion == 7 && it.endVersion == 8 })
         assertTrue(ALL_MIGRATIONS.any { it.startVersion == 8 && it.endVersion == 9 })
     }

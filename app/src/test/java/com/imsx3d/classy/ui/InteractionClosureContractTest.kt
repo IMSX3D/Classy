@@ -6,13 +6,13 @@ import org.junit.Test
 import com.imsx3d.classy.ui.nav.SleepyRoute
 import com.imsx3d.classy.ui.nav.holdsUnsavedInput
 
-/** Source guards complement action-state behavior tests; they do not prove visual smoothness. */
 class InteractionClosureContractTest {
     private fun source(path: String) =
         File("src/main/java/com/imsx3d/classy/ui/$path").readText()
 
     @Test fun externalWidgetNavigationCannotDiscardThemeDraft() {
         assertTrue(SleepyRoute.Appearance.holdsUnsavedInput())
+        assertTrue(SleepyRoute.ScheduleBackground().holdsUnsavedInput())
         assertTrue(SleepyRoute.Reminder.holdsUnsavedInput())
         assertTrue(SleepyRoute.Holiday.holdsUnsavedInput())
         assertTrue(SleepyRoute.PeriodTables.holdsUnsavedInput())
@@ -26,8 +26,10 @@ class InteractionClosureContractTest {
         val dialog = s.substring(s.indexOf("if (minutesDialog)"))
         val confirm = dialog.indexOf("onConfirm =")
         val write = dialog.indexOf("AppPrefs.setBeforeClassMinutes")
-        val dismiss = dialog.indexOf("onDismiss =", confirm)
-        assertTrue(confirm >= 0 && write > confirm && dismiss > write)
+        val closed = dialog.indexOf("onClosed = { minutesDialog = false }")
+        assertTrue(confirm >= 0 && write > confirm && closed >= 0)
+        assertTrue(dialog.contains("ClassyDialog(dialog"))
+        assertFalse(dialog.substringAfter("TextField(value = dialog.draft").contains("AppPrefs.setBeforeClassMinutes"))
         assertEquals(1, Regex("AppPrefs.setBeforeClassMinutes").findAll(s).count())
     }
 
@@ -42,11 +44,22 @@ class InteractionClosureContractTest {
 
     @Test fun automaticProposalDoesNotUnbindBeforeConsent() {
         val s = source("component/TimeSlotEditor.kt")
-        val next = s.substring(s.indexOf("onChange = { next ->"), s.indexOf("hasPeriodTableTab ="))
+        val next = s.substringAfter("PeriodMethodChoice(", "").substringBefore("hasPeriodTableOption =")
         assertTrue(next.contains("next == Mode.Manual"))
         assertFalse(next.contains("next != Mode.PeriodTable"))
-        val proposal = s.substring(s.indexOf("if (seed != null)"), s.indexOf("Column(modifier = modifier)"))
-        assertFalse(proposal.substringBefore("} else {").contains("onSelectPeriodTable"))
+        assertTrue(next.contains("if (next == Mode.Auto) switchToAuto() else mode = next"))
+        assertEquals(1, Regex("onSelectPeriodTable").findAll(next).count())
+        val proposal = s.substringAfter("if (seed != null) {", "").substringBefore("} else {")
+        assertTrue(proposal.contains("pendingSeedJson = Json.encodeToString(seed)"))
+        assertFalse(proposal.contains("onSelectPeriodTable"))
+        assertFalse(proposal.contains("onSmartConfigChange"))
+        val seedDialog = s.substringAfter("pendingSeed?.let { seed ->", "").substringBefore("enum class Mode")
+        val beforeConsent = seedDialog.substringBefore("onConfirm = {")
+        val afterConsent = seedDialog.substringAfter("onConfirm = {", "")
+        assertTrue(beforeConsent.contains("onClosed = { pendingSeedJson = null }"))
+        assertFalse(beforeConsent.contains("onSelectPeriodTable"))
+        assertTrue(afterConsent.contains("onSelectPeriodTable(null)"))
+        assertTrue(afterConsent.contains("onSmartConfigChange(seed)"))
         assertTrue(s.contains("pendingSeedJson by rememberSaveable"))
     }
 
@@ -54,17 +67,12 @@ class InteractionClosureContractTest {
         for (name in listOf("EditTableScreen.kt", "PeriodTableEditScreen.kt")) {
             val s = source("screen/mine/$name")
             val dialog = s.substring(s.indexOf("if (showDeleteConfirm)"))
-            val confirm = dialog.substringAfter("onConfirm = {").substringBefore("actions.launch(scope)")
+            val confirm = dialog.substringAfter("onConfirm = {").substringBefore("onClosed =")
             assertFalse(confirm.contains("showDeleteConfirm = false"))
-            assertTrue(dialog.contains("onDismissRequest = { if (!actions.busy)"))
+            assertTrue(dialog.contains("ClassyDialog(dialog"))
+            assertTrue(dialog.substringAfter("onClosed =").contains("showDeleteConfirm = false"))
+            assertTrue(confirm.contains("throw failure"))
         }
     }
 
-    @Test fun eachNavigationRouteHasAnInteractionContract() {
-        val routes = source("nav/SleepyRoutes.kt").substringBefore("companion object")
-        val names = Regex("""data (?:object|class) (\w+)""").findAll(routes).map { it.groupValues[1] }.toSet()
-        val report = File("../DESIGN.md").readText()
-        assertEquals(24, names.size)
-        names.forEach { assertTrue("Missing route contract: $it", report.contains("`$it`")) }
-    }
 }

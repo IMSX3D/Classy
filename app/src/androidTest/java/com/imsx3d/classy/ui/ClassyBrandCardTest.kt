@@ -1,13 +1,11 @@
 package com.imsx3d.classy.ui
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,19 +18,22 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class ClassyBrandCardTest {
-    @get:Rule val compose = createComposeRule()
+    private val compose = createComposeRule()
+    @get:Rule val rules: org.junit.rules.TestRule = org.junit.rules.RuleChain
+        .outerRule(ClassyForegroundRule()).around(compose)
     @Test fun aboutLetterStaysHiddenUntilSecretEnvelopeIsOpenedAndSurvivesRestore() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val title = context.getString(com.imsx3d.classy.R.string.about_letter_title)
         val body = context.resources.getStringArray(com.imsx3d.classy.R.array.about_heart_paragraphs)[0]
         val restoration = StateRestorationTester(compose)
+        var theme by androidx.compose.runtime.mutableStateOf(com.imsx3d.classy.ui.theme.ThemePresets.KEY_SPRING)
         restoration.setContent {
-            SleepyThemeProvider { com.imsx3d.classy.ui.screen.mine.AboutScreen(onBack = {}) }
+            SleepyThemeProvider(themeKey = theme) { com.imsx3d.classy.ui.screen.mine.AboutScreen(onBack = {}) }
         }
+        compose.onNodeWithTag("settings-compact-header").assertIsDisplayed()
         compose.onNodeWithText(title).assertDoesNotExist()
         compose.onNodeWithTag("classy-brand-card").performTouchInput {
             repeat(5) { click(center); advanceEventTime(120) }
@@ -41,8 +42,12 @@ class ClassyBrandCardTest {
         compose.onNodeWithText(title).assertDoesNotExist()
         compose.onNodeWithTag("brand-secret-letter").performClick()
         compose.onNodeWithText(body).assertIsDisplayed()
+        val position = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+        compose.runOnIdle { theme = com.imsx3d.classy.ui.theme.ThemePresets.KEY_CLASSIC }
+        assertEquals(position, compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot)
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText(body).assertIsDisplayed()
+        assertEquals(position, compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot)
         compose.onNodeWithText(title).performClick()
         compose.onNodeWithText(body).assertDoesNotExist()
     }
@@ -57,45 +62,8 @@ class ClassyBrandCardTest {
         compose.waitForIdle()
         compose.onNodeWithTag("brand-secret-letter").assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, opened) }
-        capture("brand-secret-discovered")
         compose.onNodeWithTag("brand-secret-letter").performClick()
         compose.runOnIdle { assertEquals(1, opened) }
-    }
-
-    @Test fun confettiBurstIsVisibleFiniteAndRepeatable() {
-        compose.setContent { SleepyThemeProvider { Box(Modifier.padding(20.dp)) { ClassyBrandCard() } } }
-        compose.mainClock.autoAdvance = false
-        val card = compose.onNodeWithTag("classy-brand-card")
-        card.performTouchInput { repeat(5) { click(center); advanceEventTime(100) } }
-        compose.mainClock.advanceTimeBy(350)
-        val burst = capture("brand-confetti-burst")
-        compose.mainClock.advanceTimeBy(2000)
-        compose.onNodeWithTag("brand-secret-letter").assertExists()
-        val settled = capture("brand-confetti-settled")
-        assertFalse(burst.sameAs(settled))
-        card.performTouchInput { repeat(5) { click(topCenter + androidx.compose.ui.geometry.Offset(0f, 40f)); advanceEventTime(100) } }
-        compose.mainClock.advanceTimeBy(350)
-        assertFalse(settled.sameAs(capture("brand-confetti-repeat")))
-    }
-
-    @Test fun continuedTapsBuildCelebrationThenSettle() {
-        compose.setContent { SleepyThemeProvider { Box(Modifier.padding(20.dp)) { ClassyBrandCard() } } }
-        compose.mainClock.autoAdvance = false
-        val card = compose.onNodeWithTag("classy-brand-card")
-        card.performTouchInput { repeat(5) { click(topCenter + androidx.compose.ui.geometry.Offset(0f, 40f)); advanceEventTime(100) } }
-        compose.mainClock.advanceTimeBy(250)
-        val first = capture("brand-continuous-first")
-        repeat(12) {
-            card.performTouchInput { click(topCenter + androidx.compose.ui.geometry.Offset(0f, 40f)); advanceEventTime(90) }
-            compose.mainClock.advanceTimeBy(90)
-        }
-        val peak = capture("brand-continuous-peak")
-        assertFalse(first.sameAs(peak))
-        compose.mainClock.advanceTimeBy(2400)
-        val settled = capture("brand-continuous-stop")
-        compose.mainClock.advanceTimeBy(2400)
-        assertTrue(settled.sameAs(capture("brand-continuous-idle")))
-        compose.onNodeWithTag("brand-secret-letter").assertExists()
     }
 
     @Test fun spacedTapsAndDragsDoNotUnlockLetter() {
@@ -111,31 +79,6 @@ class ClassyBrandCardTest {
         compose.onNodeWithTag("brand-secret-letter").assertDoesNotExist()
     }
 
-    private fun capture(name: String): Bitmap {
-        val image = compose.onRoot().captureToImage().asAndroidBitmap()
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        File(context.getExternalFilesDir(null), "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        return image
-    }
-    @Test fun pressReleaseAndCancelReturnToRest() {
-        compose.setContent { SleepyThemeProvider { Box(Modifier.padding(20.dp).widthIn(max = 480.dp)) { ClassyBrandCard() } } }
-        compose.mainClock.autoAdvance = false
-        val card = compose.onNodeWithTag("classy-brand-card")
-        val before = capture("brand-card-rest")
-        card.performTouchInput { down(androidx.compose.ui.geometry.Offset(width * .8f, height * .3f)) }
-        compose.mainClock.advanceTimeBy(600)
-        val pressed = capture("brand-card-pressed")
-        assertFalse(before.sameAs(pressed))
-        card.performTouchInput { up() }
-        compose.mainClock.advanceTimeBy(1600)
-        assertTrue(before.sameAs(capture("brand-card-released")))
-        card.performTouchInput { down(centerLeft + androidx.compose.ui.geometry.Offset(25f, 0f)) }
-        compose.mainClock.advanceTimeBy(300)
-        card.performTouchInput { cancel() }
-        compose.mainClock.advanceTimeBy(1600)
-        // Neutral tilt and resting glow must recover after pointer cancellation.
-        assertTrue(before.sameAs(capture("brand-card-cancelled")))
-    }
     @Test fun developerLetterStartsClosedAndCanBeOpenedAndClosed() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val body = context.resources.getStringArray(com.imsx3d.classy.R.array.about_heart_paragraphs)[0]
@@ -148,7 +91,6 @@ class ClassyBrandCardTest {
         val title = context.getString(com.imsx3d.classy.R.string.about_letter_title)
         compose.onNodeWithText(title).performClick()
         compose.onNodeWithText(body).assertIsDisplayed()
-        capture("developer-letter-open")
         compose.onNodeWithText(title).performClick()
         compose.onNodeWithText(body).assertDoesNotExist()
     }

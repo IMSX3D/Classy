@@ -3,13 +3,6 @@ package com.imsx3d.classy.data.jw
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 2026-09-11 合肥工业大学 datum HTTP 500 修复的 WebView contract test:
- * 锁定 EAMS5_FETCH_JS v2 四段链 (course-table → info/<sid> → get-data → POST datum)。
- * 根因: 参考仓 Chiu-xaH/HFUT-Schedule JxglstuService.kt 注释明言 datum 必须携带
- * 前序步骤取到的 lessonIds, 空数组直接 500 — v1 简化体从未真正可用。
- * Pattern: HfutPortalEams5WebViewContractTest - read source text, lock JS literal.
- */
 class HfutEams5DatumChainContractTest {
 
     private fun loadSourceFile(path: String): String {
@@ -59,8 +52,6 @@ class HfutEams5DatumChainContractTest {
 
     @Test
     fun `studentId falls back to redirect final url info path`() {
-        // 参考仓 dev 分支 (ZIP 实测): 302 Location = /for-std/course-table/info/<studentId>
-        // 我们的 fetch 等价物 = r.url → ctx.finalUrl, HTML 正则失败时必须走这条兜底
         val js = js()
         assertTrue(
             "must fall back to finalUrl info path",
@@ -82,14 +73,12 @@ class HfutEams5DatumChainContractTest {
     @Test
     fun `v2 chain keeps v1 empty-lessonIds fallback for other schools`() {
         val js = js()
-        // bizTypeId 解析不到 → 跳过 get-data, ids 留空数组 = v1 行为 (保护 cumtb 等共用校)
         assertTrue("must short-circuit get-data via Promise.resolve fallback", js.contains("Promise.resolve('')"))
         assertTrue("get-data must only run when biz parsed", js.contains("var chain = biz"))
     }
 
     @Test
     fun `v2 datum error message keeps original prefix`() {
-        // 反馈截图错误串 'POST schedule-table/datum 失败 HTTP 500' 的前缀必须保留, 便于用户比对
         assertTrue(js().contains("POST schedule-table/datum 失败 HTTP ' + r.status"))
     }
 }

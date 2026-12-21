@@ -8,10 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * issue#26 widget 场景别名 — 紧凑档文本(resolver 注入版)按 useAlias 取名。
- * 纯 JVM 单测, 与 WidgetVariantRenderTest 同一套单一事实来源, 只是加了 useAlias 参数。
- */
 class WidgetAliasRenderTextTest {
 
     private val resolve = { resId: Int ->
@@ -42,7 +38,6 @@ class WidgetAliasRenderTextTest {
         color = "#FF6750A4"
     )
 
-    // ── today 紧凑档 ──
 
     private val todayData = WidgetData(
         date = LocalDate.of(2026, 9, 1),
@@ -80,7 +75,6 @@ class WidgetAliasRenderTextTest {
         )
     }
 
-    // ── twoDay 紧凑档 ──
 
     private val twoDayData = TwoDayData(
         days = listOf(
@@ -112,7 +106,6 @@ class WidgetAliasRenderTextTest {
         assertEquals(listOf("高等数学", "数据结构"), texts)
     }
 
-    // ── weekList 紧凑档 ──
 
     private val weekData = WeekData(
         days = listOf(

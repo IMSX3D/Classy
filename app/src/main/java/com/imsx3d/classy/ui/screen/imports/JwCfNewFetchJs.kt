@@ -1,37 +1,5 @@
 package com.imsx3d.classy.ui.screen.imports
 
-/**
- * 新青果 NTSS (新版青果/乘方, 江西中医药大学 jiaowu.jxutcm.edu.cn) WebView 内 fetch 课表 JSON。
- *
- * 页面形态: /new/student/xsgrkb/week.page, FullCalendar agendaWeek 渲染 (2026-09 采集包实锤)。
- * 页面 DOM 无任何课表数据 — 课程行由页面脚本 $.post('/new/student/xsgrkb/getCalendarWeekDatas')
- * 异步注入, 禁走 outerHTML 抓取。
- *
- * 帧结构 (2026-09-15 用户 DOM 树实锤): 课表页深嵌同源 iframe —
- *   top(/new/welcome.page?ui=new) → iframe4(main.page) → frame(/new/student/xsgrkb/week.page?xnxqdm=202601)。
- * evaluateJavascript 只注入主 frame, 顶层 location.pathname 不含课表路径、
- * 顶层 document 无 #xnxqdm/businessHours — 本 JS 必须先下钻同源 frame 找到
- * 课表 window (findTargetWin), DOM/参数/fetch 全部以该 window 为准。
- *
- * 流程 (复用 __sleepyBridge.onWiseduResult 同一回调通道):
- *   1) 路径指纹: /new/student/xsgrkb, 否则 NOT_ON_TIMETABLE
- *   2) 学期: 课表 frame URL ?xnxqdm= → frame DOM #xnxqdm → GET week.page 抠 <select>
- *      取 selected 项 (服务端默认 = 当前学期, 无需用户交互)
- *   3) 开学日: POST /new/xlxx/getDatesOfWeek {xnxqdm, zc:'1'} → xqmc=='1' 行的 rq
- *      (第一周周一) → startDate 回传确认页预填 + 逐周 d1/d2 推算
- *   4) 节次时间: 页面 businessHours = $.parseJSON('[…]') → periods [{node,start,end}]
- *      (除回传确认页外, 同时内嵌进 envelope 供 parser 在 ps/pe 空串时按时间反推节点)
- *   5) 单请求全量: POST getCalendarWeekDatas zc='' (不带周次) → 服务端返回整学期,
- *      行 zc 为各行所属周 (2026-09-16 用户实测); 防御性检查响应含多个不同 zc 才采纳,
- *      否则回退逐周 POST zc=1..22 (行 zc == 请求周) — 兼容按周过滤的部署
- *      (传输层透传, 与 wisedu/CQU/BJTU 同级; 解码仍归 Kotlin parser)
- *   6) 合并 {"weeks":[{week,rows},…], periods:[…]} 组合源 + sleepyCfNtss 标记回传,
- *      Kotlin 路由 JwImportViewModel.parseHtml(..., "cf_new") → JwCfNewParser
- *
- * 失败兜底: 路径不对 → NOT_ON_TIMETABLE; 全部周请求失败 (登录页 HTML 解析不出 JSON)
- * → SESSION_EXPIRED; 其余异常 → FORMAT_ERROR。
- * 跨语言 invariant: JS 只做 fetch + 传输层透传, 禁止解码协议字段 (解码唯一落点 = JwCfNewParser)。
- */
 const val CF_NEW_FETCH_JS = """(function(){
   function fail(kind, err){
     window.__sleepyBridge.onWiseduResult(JSON.stringify({

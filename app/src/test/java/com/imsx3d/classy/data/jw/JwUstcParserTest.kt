@@ -14,7 +14,6 @@ class JwUstcParserTest {
     fun `parses USTC courses - total count is correct`() {
         val parser = JwUstcParser(loadJson())
         val courses = parser.generateCourseList()
-        // 4 activities: 1-16 全周 1 + 2-15单 1 + 2,4,6,8,10,12,14,16 离散 8 + 1-16双 1 = 11
         assertEquals(11, courses.size)
     }
 
@@ -23,15 +22,13 @@ class JwUstcParserTest {
         val courses = JwUstcParser(loadJson()).generateCourseList()
         val math = courses.first { it.name == "高等数学A" }
         assertEquals("王教授", math.teacher)
-        // room: 教二楼301 (customPlace=null, 取 room)
         assertEquals("教二楼301", math.room)
         assertEquals(1, math.day)
-        // lessonCode "0102" → start=1, end=2
         assertEquals(1, math.startNode)
         assertEquals(2, math.endNode)
         assertEquals(1, math.startWeek)
         assertEquals(16, math.endWeek)
-        assertEquals(0, math.type)  // weeksStr "1-16" 无单双 → type 0
+        assertEquals(0, math.type)
     }
 
     @Test
@@ -41,10 +38,9 @@ class JwUstcParserTest {
         assertEquals(3, phys.day)
         assertEquals(5, phys.startNode)
         assertEquals(6, phys.endNode)
-        // 2-15单: 单周=奇数, 2 偶 → 校正为 3, 终点 15
         assertEquals(3, phys.startWeek)
         assertEquals(15, phys.endWeek)
-        assertEquals(1, phys.type)  // weeksStr 含 "单" → type 1
+        assertEquals(1, phys.type)
     }
 
     @Test
@@ -66,15 +62,13 @@ class JwUstcParserTest {
         assertEquals(2, eng.day)
         assertEquals(9, eng.startNode)
         assertEquals(10, eng.endNode)
-        // 1-16双: 双周=偶数, 1 奇 → 校正为 2, 终点 16
         assertEquals(2, eng.startWeek)
         assertEquals(16, eng.endWeek)
-        assertEquals(2, eng.type)  // weeksStr 含 "双" → type 2
+        assertEquals(2, eng.type)
     }
 
     @Test
     fun `parses USTC courses - room falls back to customPlace when room null`() {
-        // 英语口语 room=null, customPlace="在线" → 兜底为 customPlace
         val courses = JwUstcParser(loadJson()).generateCourseList()
         val eng = courses.first { it.name == "英语口语" }
         assertEquals("在线", eng.room)
@@ -102,15 +96,11 @@ class JwUstcParserTest {
         """.trimIndent()
         val courses = JwUstcParser(json).generateCourseList()
         assertEquals(1, courses.size)
-        // 多教师以空格连接 (与 wakeup/SEU 风格一致)
         assertEquals("张老师 王老师", courses[0].teacher)
     }
 
     @Test
     fun `parses USTC courses - malformed lessonCode falls back to start end time inference`() {
-        // lessonCode 并非协议契约 (上游 json_version.py 只把它拼进 description,
-        // 节次实际从 startDate/endDate HH:mm 推) — 4 位定宽解读是自创假设。
-        // 缺失/不合式时不得整行丢弃, 用 startTime/endTime 推断节次。
         val json = """
         {
           "studentTableVm": {

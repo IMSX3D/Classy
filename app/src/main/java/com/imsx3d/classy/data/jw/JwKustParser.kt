@@ -7,7 +7,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Parser for KMUST unified portal weekly timetable grid. */
 class JwKustParser(source: String) : JwParser(source) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 

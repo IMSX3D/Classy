@@ -14,10 +14,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SchoolRefreshMigrationTest {
     @Test fun populatedVersionNineOpensWithoutLosingAnyExistingColumn() = verifyMigration(9)
+    @Test fun versionTenCoursesBecomeLegacyWithoutChangingAnyExistingColumn() = verifyMigration(10)
 
-    /** Historical fixtures reconstructed from the additive migrations, not archived user DBs.
-     * Exercises every registered starting version against Room's complete current schema.
-     */
     @Test fun allEarlierRegisteredVersionsRetainTheirRowsAndRoutineBinding() {
         for (version in 3..8) verifyMigration(version)
     }
@@ -28,7 +26,7 @@ class SchoolRefreshMigrationTest {
         val name = "refresh-migration-$version-test.db"
         context.deleteDatabase(name)
         val schema = JSONObject(instrumentation.context.assets.open(
-            "com.imsx3d.classy.data.AppDatabase/9.json").bufferedReader().use { it.readText() }).getJSONObject("database")
+            "com.imsx3d.classy.data.AppDatabase/10.json").bufferedReader().use { it.readText() }).getJSONObject("database")
         val expected = linkedMapOf<String, Map<String, String>>()
         try {
             val file = context.getDatabasePath(name)
@@ -48,6 +46,7 @@ class SchoolRefreshMigrationTest {
                         if (table == "time_tables") {
                             if (version < 8) add("periodTableId")
                             if (version < 9) add("preBindSnapshotJson")
+                            if (version < 10) add("jwSourceJson")
                         }
                     }
                     var createSql = entity.getString("createSql").replace("\${TABLE_NAME}", table)
@@ -79,15 +78,16 @@ class SchoolRefreshMigrationTest {
             val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
                 .addMigrations(*ALL_MIGRATIONS).build()
             try {
-                    val migrated = db.openHelper.writableDatabase // Room validates the complete v10 schema.
-                    assertEquals(10, migrated.version)
+                    val migrated = db.openHelper.writableDatabase
+                    assertEquals(11, migrated.version)
                     expected.forEach { (table, columns) ->
                         migrated.query("SELECT * FROM `$table`").use { cursor ->
                             assertTrue(cursor.moveToFirst())
                             columns.forEach { (column, value) ->
                                 assertEquals("$table.$column", value, cursor.getString(cursor.getColumnIndexOrThrow(column)))
                             }
-                            if (table == "time_tables") assertEquals("", cursor.getString(cursor.getColumnIndexOrThrow("jwSourceJson")))
+                            if (table == "time_tables" && version < 10) assertEquals("", cursor.getString(cursor.getColumnIndexOrThrow("jwSourceJson")))
+                            if (table == "courses") assertEquals("legacy", cursor.getString(cursor.getColumnIndexOrThrow("colorRenderVersion")))
                             assertFalse(cursor.moveToNext())
                         }
                     }

@@ -667,6 +667,18 @@
   },
   {
     "sortKey": "G",
+    "name": "广西机电职业技术学院",
+    "url": "https://sec.gxcme.edu.cn/frontend_static/frontend/login/index.html#/login",
+    "type": "zf_new",
+    "aliases": [
+      "gxcme",
+      "广西机电",
+      "机电职院"
+    ],
+    "sortKeyFull": "guangxijidianzhiyexueyuan"
+  },
+  {
+    "sortKey": "G",
     "name": "广西科技师范学院",
     "url": "http://jw.gxstnu.edu.cn/jsxsd/",
     "type": "qz",
@@ -1122,6 +1134,14 @@
     "type": "qz",
     "aliases": [],
     "sortKeyFull": "hubeigongyezhiyejishuxueyuan"
+  },
+  {
+    "sortKey": "H",
+    "name": "湖北理工学院",
+    "url": "https://jwglnew.hbpu.edu.cn/xtgl/login_slogin.html",
+    "type": "zf_new",
+    "aliases": ["hbpu"],
+    "sortKeyFull": "hubeiligongxueyuan"
   },
   {
     "sortKey": "H",
@@ -1828,6 +1848,17 @@
     "type": "zf_new",
     "aliases": [],
     "sortKeyFull": "shandongnongyedaxue"
+  },
+  {
+    "sortKey": "S",
+    "name": "山东轻工职业学院",
+    "url": "https://jiaowu.sdlivc.cn/jsxsd/",
+    "type": "qz",
+    "aliases": [
+      "山东强智学院",
+      "sdlivc"
+    ],
+    "sortKeyFull": "shandongqinggongzhiyexueyuan"
   },
   {
     "sortKey": "S",

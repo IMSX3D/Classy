@@ -12,44 +12,27 @@ import java.net.URL
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/**
- * 节假日管理器 - 从网络获取法定节假日，App 内判断是否显示灰显。
- *
- * API: https://unpkg.com/holiday-calendar/data/CN/{year}.json
- * 格式: {"year":2025,"region":"CN","dates":[{"date":"2025-01-01","name":"元旦","type":"public_holiday"}]}
- *
- * 数据源：https://gitcode.com/zy-mayong/publicHoliday (MIT, 商用 OK)
- */
 
-/** 带名称的节假日/补班日条目 */
 data class HolidayEntry(val date: LocalDate, val name: String, val type: String)
 
 object HolidayManager {
-    /** API 条目类型: 法定节假日 / 补班日(周末但要上课) */
     const val TYPE_PUBLIC_HOLIDAY = "public_holiday"
     const val TYPE_TRANSFER_WORKDAY = "transfer_workday"
 
     private const val BASE_URL = "https://unpkg.com/holiday-calendar/data/CN/"
-    /** 与 AppPrefs 同一个 SharedPreferences 文件 */
     private const val PREFS_NAME = "sleepy_prefs"
     private const val CONNECT_TIMEOUT_MS = 5000
     private const val READ_TIMEOUT_MS = 5000
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
     private val entriesCache = java.util.concurrent.ConcurrentHashMap<Int, List<HolidayEntry>>()
-    /** 各年数据是否拉取成功过(空结果+成功=false => 网络失败) */
     private val yearFetchFailed = java.util.concurrent.ConcurrentHashMap<Int, Boolean>()
     private val _revision = MutableStateFlow(0L)
     val revision = _revision.asStateFlow()
 
-    /** Local-only snapshot for first layout. Call on IO; network must not gate a timetable. */
     fun cachedYearEntries(ctx: Context, year: Int): List<HolidayEntry> =
         entriesCache[year] ?: diskCache(ctx, year)?.also { entriesCache[year] = it }.orEmpty()
 
-    /**
-     * 磁盘缓存 — 拉成功一次即落盘, 进程重启后仍有效。
-     * 刷新走 [refreshYearEntries] 强制绕过内存+磁盘。
-     */
     private const val CACHE_KEY_PREFIX = "holiday_entries_"
     private const val CACHE_LOADED_SUFFIX = "_loaded"
     private fun cacheKey(year: Int) = CACHE_KEY_PREFIX + year
@@ -57,7 +40,6 @@ object HolidayManager {
 
     private fun diskCache(ctx: Context, year: Int): List<HolidayEntry>? {
         val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        // loaded 标记与数据同写: 空年份(该年确实无数据)也视为已缓存, 否则每次启动都会重复请求
         if (!prefs.getBoolean(loadedKey(year), false)) return null
         val json = prefs.getString(cacheKey(year), null) ?: return null
         return try {
@@ -80,13 +62,10 @@ object HolidayManager {
             .apply()
     }
 
-    /** 判断某日期是否为周末 */
     fun isWeekend(date: LocalDate): Boolean {
         return date.dayOfWeek.value == 6 || date.dayOfWeek.value == 7
     }
 
-    /** 判断某日期是否应该灰显（根据用户设置，含用户范围化覆盖）。
-     *  [tableId] 给定时同时查该表调休映射: 补课目标日要上课，不灰显。 */
     suspend fun shouldGrey(ctx: Context, date: LocalDate, tableId: Long? = null): Boolean {
         val ranges = AppPrefs.getHolidayRanges(ctx)
         val networkEntries = getYearEntries(ctx, date.year)
@@ -105,19 +84,6 @@ object HolidayManager {
         )
     }
 
-    /**
-     * 休息日 / 补班日短标（星期头小角标用）—— **只认节假日数据，与三个"灰显"开关解耦**：
-     *   "休" = 法定节假日（含用户自定义假期段）
-     *   "补" = 补班日（transfer_workday：周末但要上课，调休换来的工作日）
-     *   null = 普通日 / 普通周末
-     *
-     * 职责划分（2026-09-26 用户报障后定稿）：
-     *   · 「整列变淡」= 用户偏好，由 [shouldGrey] 的假期显示偏好决定，可以关；
-     *   · 「休/补 角标」= 客观事实（这天是不是法定假日/补班日），常显。
-     * 之前角标挂在 [shouldGrey] 上，等于把事实绑在偏好上 —— 用户关掉灰显，
-     * 角标一起消失；而让课程"看着像被取消"的恰恰是变淡本身，不是角标。
-     * 普通周末不再打"休"（周末本就是休息日，不需要角标解释）。
-     */
     suspend fun dayMarker(ctx: Context, date: LocalDate): String? {
         val ranges = AppPrefs.getHolidayRanges(ctx)
         val merged = HolidayRangeOps.mergeSegments(getYearEntries(ctx, date.year), ranges)
@@ -129,27 +95,12 @@ object HolidayManager {
         }
     }
 
-    /**
-     * 某天的**法定节日名**（如"国庆节"），非节日 / 无数据 → null。
-     *
-     * UI-6b：wakeup 的组件会在日名处直接标
-     * 节日名（截图里 9/30「烈士纪念日」、10/1「国庆节」），比只有休/补一个字信息量大。
-     * 取数走 [getYearEntries]（内存 → 磁盘 → 网络, 拉成功一次永久缓存），只认
-     * [TYPE_PUBLIC_HOLIDAY]：补班日(type=transfer_workday)不出名字, 由 [dayMarker] 的"补"表达。
-     * 组件链路可用：pusher 已在后台协程里调它，且节日数据早已被休/补角标预热过。
-     */
     suspend fun dayHolidayName(ctx: Context, date: LocalDate): String? {
         val entries = runCatching { getYearEntries(ctx, date.year) }.getOrNull() ?: return null
         return entries.firstOrNull { it.date == date && it.type == TYPE_PUBLIC_HOLIDAY }
             ?.name?.trim()?.takeIf { it.isNotEmpty() }
     }
 
-    /**
-     * 获取某年全部原始网络条目(节假日+补班日, 带名称, 不含用户覆盖)。
-     * 取数顺序: 内存缓存 → 磁盘缓存(拉成功一次即永久) → 网络。
-     * 空列表 + [yearFetchFailed] 为 true 表示网络失败而非"该年无数据"。
-     * 灰显判定与设置页共用的唯一取数路径; 覆盖合并由调用方用 [HolidayRangeOps.mergeSegments] 完成。
-     */
     suspend fun getYearEntries(ctx: Context, year: Int): List<HolidayEntry> {
         entriesCache[year]?.let { return it }
         diskCache(ctx, year)?.let {
@@ -158,7 +109,6 @@ object HolidayManager {
         }
         val entries = fetchEntries(year)
         if (entries.isNotEmpty() || !isYearFetchFailed(year)) {
-            // 成功(含空年份, loaded 标记保证空数据也算已缓存)才落盘; 网络失败不缓存失败态
             entriesCache[year] = entries
             writeDiskCache(ctx, year, entries)
             _revision.update { it + 1 }
@@ -166,17 +116,14 @@ object HolidayManager {
         return entries
     }
 
-    /** 某年数据是否因网络原因拉取失败 */
     fun isYearFetchFailed(year: Int): Boolean = yearFetchFailed[year] == true
 
-    /** 强制重新拉取某年条目(设置页"刷新"按钮用): 绕过内存+磁盘缓存 */
     suspend fun refreshYearEntries(ctx: Context, year: Int): List<HolidayEntry> {
         entriesCache.remove(year)
         yearFetchFailed.remove(year)
         return getYearEntries(ctx, year)
     }
 
-    /** 拉取并解析某年全部条目(带名称), 供二级页展示 */
     private suspend fun fetchEntries(year: Int): List<HolidayEntry> = withContext(Dispatchers.IO) {
         val url = "$BASE_URL$year.json"
         val conn = try {
@@ -197,7 +144,6 @@ object HolidayManager {
             val json = conn.inputStream.bufferedReader().use { it.readText() }
             val entries = parseEntries(json)
             if (entries.isEmpty() && !json.contains("\"dates\"")) {
-                // 返回体异常(非预期结构)视为失败
                 yearFetchFailed[year] = true
             }
             entries
@@ -209,7 +155,6 @@ object HolidayManager {
         }
     }
 
-    /** 解析 API JSON 为条目列表(纯函数, 单测覆盖) */
     fun parseEntries(json: String): List<HolidayEntry> {
         return try {
             val root = JSONObject(json)
@@ -238,17 +183,11 @@ object HolidayManager {
         null
     }
 
-    /** 预加载当前年和明年的节假日数据 */
     suspend fun preload(ctx: Context) {
         val year = LocalDate.now().year
         getYearEntries(ctx, year); getYearEntries(ctx, year + 1)
     }
 
-    /**
-     * 灰显判定纯函数(无 Context/网络, 单测覆盖)。
-     * [greyHoliday] controls holiday decoration; weekend/workday flags are legacy compatibility only.
-     * [workdays] always remain normal, independently of weekday.
-     */
     fun decideGrey(
         date: LocalDate,
         holidays: Set<LocalDate>,
@@ -258,8 +197,6 @@ object HolidayManager {
         ignoreWorkday: Boolean,
         dateHasTransfer: Boolean = false
     ): Boolean {
-        // Explicit teaching days take precedence over holiday decoration. Weekend alone
-        // never means a class is cancelled. Legacy boolean arguments are ignored.
         if (dateHasTransfer || date in workdays) return false
         return greyHoliday && date in holidays
     }

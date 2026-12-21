@@ -1,0 +1,7 @@
+<resources>
+    <string name="import_qr">Scan a timetable QR code</string>
+    <string name="import_qr_help">Requires a ZXing-compatible scanner. Timetable text only.</string>
+    <string name="import_qr_missing">Could not open a compatible scanner. Paste timetable text below.</string>
+    <string name="import_qr_cancelled">Scan canceled. You can paste timetable text below.</string>
+    <string name="import_qr_invalid">No timetable found. Scan a QR code containing courses or paste timetable text below.</string>
+</resources>

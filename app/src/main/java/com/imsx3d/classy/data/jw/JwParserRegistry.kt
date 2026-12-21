@@ -1,11 +1,5 @@
 package com.imsx3d.classy.data.jw
 
-/**
- * T8 — 统一解析分发与兜底裁决。
- *
- * 单一来源：协议 type → parser 工厂；type 为空时跑全部候选按 confidence/课程数裁决。
- * ParserAttempt 快照供 T9 诊断（JwParseDiagnostics.classify）消费。
- */
 object JwParserRegistry {
     data class ParserAttempt(
         val parserName: String,
@@ -17,6 +11,7 @@ object JwParserRegistry {
     )
 
     private val TYPE_PRIORITY: Map<String, Int> = linkedMapOf(
+        JwProtocol.TYPE_CELL_GRID to 2,
         JwProtocol.TYPE_GXZYXYSY to 1,
         JwProtocol.TYPE_KINGO_NEW to 8,
         JwProtocol.TYPE_JZ to 9,
@@ -44,6 +39,7 @@ object JwParserRegistry {
         JwProtocol.TYPE_YETHAN to 38,
         JwProtocol.TYPE_BNUZ to 40,
         JwProtocol.TYPE_CF_NEW to 45,
+        JwProtocol.TYPE_CHAOXING_KB to 46,
         JwProtocol.TYPE_CF to 50,
         JwProtocol.TYPE_HNUST to 60,
         JwProtocol.TYPE_HNIU to 65,
@@ -63,6 +59,7 @@ object JwParserRegistry {
     )
 
     private val FACTORIES: Map<String, (String) -> JwParser> = linkedMapOf(
+        JwProtocol.TYPE_CELL_GRID to ::JwCellGridParser,
         JwProtocol.TYPE_GXZYXYSY to ::JwGxzyxysyParser,
         JwProtocol.TYPE_KINGO_NEW to ::JwKingoParser,
         JwProtocol.TYPE_JZ to ::JwJzParser,
@@ -76,6 +73,7 @@ object JwParserRegistry {
         JwProtocol.TYPE_WHUT to ::JwWhutParser,
         JwProtocol.TYPE_CQU to ::JwCquParser,
         JwProtocol.TYPE_CHAOXING to ::JwChaoxingParser,
+        JwProtocol.TYPE_CHAOXING_KB to ::JwChaoxingKbParser,
         JwProtocol.TYPE_BOYA_PP to ::JwBoyaPpParser,
         JwProtocol.TYPE_EAMS5 to ::JwEams5Parser,
         JwProtocol.TYPE_CLASSIC_EAMS to ::JwClassicEamsParser,

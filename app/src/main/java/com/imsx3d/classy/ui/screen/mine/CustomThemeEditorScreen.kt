@@ -1,5 +1,6 @@
 package com.imsx3d.classy.ui.screen.mine
 
+import com.imsx3d.classy.ui.classy.ClassyShapes
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.core.graphics.toColorInt
@@ -15,14 +16,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,22 +44,13 @@ import androidx.compose.ui.unit.dp
 import com.imsx3d.classy.R
 import com.imsx3d.classy.data.CustomTheme
 import com.imsx3d.classy.ui.component.ColorPickerDialog
-import com.imsx3d.classy.ui.component.SettingsScaffold
+import com.imsx3d.classy.ui.classy.ClassyScrollingPage
 import com.imsx3d.classy.ui.theme.CustomSchemeDeriver
 import com.imsx3d.classy.ui.theme.SleepyTheme
 import com.imsx3d.classy.ui.theme.noRippleClickable
 import kotlin.random.Random
-import com.imsx3d.classy.ui.theme.selectedSurfaceColors
+import com.imsx3d.classy.ui.theme.primaryFilledButtonColors
 
-/**
- * 自定义主题创建/微调编辑器 — 外观页弹出(overlay 全屏页,样式仿现有 Screen)。
- *
- * 三动作区:随机生成 / 选主色生成整套 / 逐角色手选。
- * 草稿语义:全部改动只改内存草稿 [draft],底部「保存」才落 CustomThemeStore。
- * 主色生成整套的邻近色逻辑:secondary = 色相 +40°、tertiary = 色相 −40°
- * (M3 邻近色思想:同主题氛围内拉开间隔,避免互补色刺眼),表面用该色相低 chroma。
- * 删除区(errorContainer 整宽色块,全 app 纯色块禁描边)→ 确认对话框。
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomThemeEditorScreen(
@@ -69,21 +58,19 @@ fun CustomThemeEditorScreen(
     nextThemeNumber: Int,
     onBack: () -> Unit,
     onSaved: (CustomTheme) -> Unit,
-    onDeleted: (String) -> Unit
+    onDeleted: (String) -> Unit,
+    onDeletionClosed: () -> Unit = {},
+    isSelectedTheme: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
 
-    // 系统返回手势: 编辑器是 AppearanceScreen 内部 overlay(不在 MainActivity overlayStack),
-    // 不拦截的话返回键会命中外层 handler 把整个外观页弹掉。此处拦截先关编辑器回外观页
-    // (Compose BackHandler 后组合者优先生效)。
 
 
-    // ── 草稿:所有改动只动这里,保存才落盘 ──
     val defaultName = stringResource(R.string.theme_custom_default_name, nextThemeNumber)
     var draft by rememberSaveable(editing?.id, stateSaver = CustomThemeDraftSaver) {
         mutableStateOf(
             editing ?: CustomTheme(
-                id = "",   // 保存时由调用方生成
+                id = "",
                 name = defaultName,
                 primary = "#7C4DFF",
                 secondary = "#546E7A",
@@ -104,18 +91,16 @@ fun CustomThemeEditorScreen(
         onDiscard = { showDiscard = false; onBack() }
     )
 
-    // 取色器状态:null = 关闭;非 null = 正在编辑该角色的种子
     var pickingRole by rememberSaveable { mutableStateOf<String?>(null) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var manualExpanded by rememberSaveable { mutableStateOf(false) }
 
-    // UI-7b: 页头统一成「我的」页那套 32sp 大标题 + 返回行（原来 M3 小标题顶栏）
-    SettingsScaffold(
+    ClassyScrollingPage(
         title = stringResource(if (editing == null) R.string.theme_new else R.string.theme_custom_edit),
         onBack = requestBack,
+        containerColor = colors.background.copy(alpha = 1f),
         verticalSpacing = 12.dp
     ) {
-        // ── 命名 ──
         item {
             TextField(
                 value = draft.name,
@@ -127,7 +112,6 @@ fun CustomThemeEditorScreen(
             )
         }
 
-        // ── 实时预览:迷你课表样例(顶栏条 + 胶囊 + 卡片)用草稿派生 scheme 渲染 ──
         item {
             Text(
                 stringResource(R.string.theme_editor_preview),
@@ -138,7 +122,6 @@ fun CustomThemeEditorScreen(
             DraftPreview(draft)
         }
 
-        // ── 三动作区 ──
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActionEntry(
@@ -162,7 +145,6 @@ fun CustomThemeEditorScreen(
             }
         }
 
-        // ── 逐角色手选(展开后四个角色行) ──
         if (manualExpanded) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -194,18 +176,13 @@ fun CustomThemeEditorScreen(
             }
         }
 
-        // ── 底部动作:保存 ──
         item {
             Button(
                 onClick = {
                     val id = draft.id.ifBlank { java.util.UUID.randomUUID().toString() }
                     onSaved(draft.copy(id = id))
                 },
-                colors = ButtonDefaults.buttonColors(
-                    // UI-4t: 深色下不再实心亮主色（见 ui/theme/SelectedSurface.kt）
-                    containerColor = selectedSurfaceColors().container,
-                    contentColor = selectedSurfaceColors().content
-                ),
+                colors = primaryFilledButtonColors(),
                 shape = SleepyTheme.Buttons.shape,
                 modifier = Modifier.fillMaxWidth().height(SleepyTheme.Buttons.ctaHeight)
             ) {
@@ -213,7 +190,6 @@ fun CustomThemeEditorScreen(
             }
         }
 
-        // ── 删除区(仅微调既有主题时;displayed errorContainer 整宽色块,禁描边) ──
         if (editing != null) {
             item {
                 Button(
@@ -233,7 +209,6 @@ fun CustomThemeEditorScreen(
         }
     }
 
-    // ── 取色器弹窗(公共组件) ──
     pickingRole?.let { role ->
         BackHandler { pickingRole = null }
         ColorPickerDialog(
@@ -242,7 +217,7 @@ fun CustomThemeEditorScreen(
                 ROLE_SECONDARY -> draft.secondary
                 ROLE_TERTIARY -> draft.tertiary
                 ROLE_SURFACE -> surfacePreviewHex(draft.surfaceHue, draft.surfaceChroma)
-                else -> draft.primary   // ROLE_SEED_PRIMARY:以当前主色为起点
+                else -> draft.primary
             },
             onConfirm = { hex ->
                 val (hr, gr, br) = Triple(parseHexChannel(hex, 0), parseHexChannel(hex, 2), parseHexChannel(hex, 4))
@@ -252,13 +227,10 @@ fun CustomThemeEditorScreen(
                     ROLE_PRIMARY -> draft.copy(primary = hex)
                     ROLE_SECONDARY -> draft.copy(secondary = hex)
                     ROLE_TERTIARY -> draft.copy(tertiary = hex)
-                    // 表面中性色:选完自动降饱和 — 只取色相,chroma 钳回低饱和区间(4-12 推荐,钳 0-48)
                     ROLE_SURFACE -> draft.copy(
                         surfaceHue = seedHue,
-                        // 表面中性色:选完自动降饱和 — chroma 钳回低饱和推荐区间(4-12)
                         surfaceChroma = draft.surfaceChroma.coerceIn(4.0, 12.0)
                     )
-                    // 选主色生成整套:secondary 色相 +40°、tertiary 色相 −40°(M3 邻近色,见文件头注释)
                     ROLE_SEED_PRIMARY -> draft.copy(
                         primary = hex,
                         secondary = hexAtHue(seedHue + 40.0, 0.45, 0.45),
@@ -274,34 +246,19 @@ fun CustomThemeEditorScreen(
         )
     }
 
-    // ── 删除确认 ──
-    // 返回分层: 弹层开着时返回先关弹层(后组合的 BackHandler 优先), 都没开才退出编辑器
     if (showDeleteConfirm) {
-        BackHandler { showDeleteConfirm = false }
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(R.string.theme_editor_delete_confirm), color = colors.onSurface) },
-            text = {
-                androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.theme_editor_delete_confirm_body), color = colors.onSurfaceVariant)
-                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(12.dp))
-                    // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 统一色块按钮行
-                    com.imsx3d.classy.ui.component.DialogActionButtons(
-                        confirmText = stringResource(R.string.delete),
-                        onConfirm = { editing?.let { onDeleted(it.id) } },
-                        dismissText = stringResource(R.string.cancel),
-                        onDismiss = { showDeleteConfirm = false },
-                        destructive = true
-                    )
-                }
-            },
-            confirmButton = {},
-            dismissButton = {}
-        )
+        val dialog = com.imsx3d.classy.ui.classy.rememberClassyOverlayState(initiallyOpen = true)
+        com.imsx3d.classy.ui.classy.ClassyDialog(dialog,
+            title = stringResource(R.string.theme_editor_delete_confirm),
+            body = if (isSelectedTheme) stringResource(R.string.theme_editor_delete_confirm_body) else null,
+            destructive = true,
+            confirmLabel = stringResource(R.string.delete),
+            onConfirm = { editing?.let { onDeleted(it.id) } },
+            onClosed = { showDeleteConfirm = false },
+            onClosedWithReason = { if (it == com.imsx3d.classy.ui.classy.ClassyDialogCloseReason.Confirm) onDeletionClosed() })
     }
 }
 
-// ── 角色常量(取色器路由) ──
 private const val ROLE_SEED_PRIMARY = "seed_primary"
 private const val ROLE_PRIMARY = "primary"
 private const val ROLE_SECONDARY = "secondary"
@@ -309,7 +266,6 @@ private const val ROLE_TERTIARY = "tertiary"
 private const val ROLE_SURFACE = "surface"
 
 
-/** 动作入口卡 — 图标 + 标题 + 说明,整卡可点 */
 @Composable
 private fun ActionEntry(
     icon: @Composable () -> Unit,
@@ -333,7 +289,6 @@ private fun ActionEntry(
     }
 }
 
-/** 角色行 — 角色名 + 说明 + 当前色块,点击弹取色器 */
 @Composable
 private fun RoleRow(title: String, desc: String, swatchHex: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -351,14 +306,10 @@ private fun RoleRow(title: String, desc: String, swatchHex: String, onClick: () 
             Text(desc, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
-        Box(Modifier.size(32.dp).clip(CircleShape).background(swatch))
+        Box(Modifier.size(32.dp).clip(ClassyShapes.capsule).background(swatch))
     }
 }
 
-/**
- * 迷你实时预览 — 顶栏条 + 一个胶囊 + 一张卡片样例,用草稿派生 scheme 渲染。
- * isDark 跟随当前页面模式(编辑器所见即所得的深浅一致)。
- */
 @Composable
 private fun DraftPreview(draft: CustomTheme) {
     val pageColors = MaterialTheme.colorScheme
@@ -368,12 +319,11 @@ private fun DraftPreview(draft: CustomTheme) {
     Column(
         modifier = Modifier.fillMaxWidth().clip(SleepyTheme.shapes.large).background(scheme.surface)
     ) {
-        // 顶栏条
         Row(
             modifier = Modifier.fillMaxWidth().background(scheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(scheme.primary))
+            Box(Modifier.size(10.dp).clip(ClassyShapes.capsule).background(scheme.primary))
             Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(R.string.theme_editor_preview),
@@ -382,9 +332,8 @@ private fun DraftPreview(draft: CustomTheme) {
             )
         }
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // 当前周胶囊(primary 族)
             Box(
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.primary).padding(horizontal = 12.dp, vertical = 4.dp)
+                modifier = Modifier.clip(ClassyShapes.capsule).background(scheme.primary).padding(horizontal = 12.dp, vertical = 4.dp)
             ) {
                 Text(
                     stringResource(R.string.schedule_week_prefix, 8),
@@ -392,7 +341,6 @@ private fun DraftPreview(draft: CustomTheme) {
                     color = scheme.onPrimary
                 )
             }
-            // 课程卡样例(secondaryContainer 底 + tertiary 节次 chip)
             Column(
                 modifier = Modifier.fillMaxWidth().clip(SleepyTheme.shapes.medium).background(scheme.secondaryContainer).padding(10.dp)
             ) {
@@ -402,9 +350,9 @@ private fun DraftPreview(draft: CustomTheme) {
                     color = scheme.onSecondaryContainer
                 )
                 Spacer(Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.tertiary).padding(horizontal = 8.dp, vertical = 1.dp)
+                        modifier = Modifier.alignByBaseline().clip(ClassyShapes.capsule).background(scheme.tertiary).padding(horizontal = 8.dp, vertical = 1.dp)
                     ) {
                         Text(
                             "1-2",
@@ -414,6 +362,7 @@ private fun DraftPreview(draft: CustomTheme) {
                     }
                     Text(
                         stringResource(R.string.theme_editor_preview_card_room),
+                        modifier = Modifier.alignByBaseline(),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSecondaryContainer
                     )
@@ -423,9 +372,7 @@ private fun DraftPreview(draft: CustomTheme) {
     }
 }
 
-// ── 草稿生成工具 ──
 
-/** 随机生成:4 源角色各随机 — 色相均匀随机、primary 高饱和、表面低 chroma(4-12) */
 private fun randomDraft(current: CustomTheme): CustomTheme {
     val r = Random.Default
     val pHue = r.nextFloat() * 360f
@@ -436,21 +383,18 @@ private fun randomDraft(current: CustomTheme): CustomTheme {
         secondary = hexAtHue(sHue.toDouble(), 0.40, 0.50),
         tertiary = hexAtHue(tHue.toDouble(), 0.50, 0.55),
         surfaceHue = (r.nextFloat() * 360f).toDouble(),
-        surfaceChroma = 4.0 + r.nextDouble() * 8.0   // 4-12 低饱和推荐区间
+        surfaceChroma = 4.0 + r.nextDouble() * 8.0
     )
 }
 
-/** 表面倾向的预览 hex(编辑器里展示用)— 用当前页面浅色端 V 反推 */
 private fun surfacePreviewHex(hue: Double, chroma: Double): String =
     hexAtHue(hue, chroma.coerceIn(0.0, 48.0) / 100.0, 0.92)
 
-/** HSV → "#RRGGBB"(自定义主题编辑器专用;纯 Kotlin 实现,与派生引擎同源) */
 private fun hexAtHue(hue: Double, saturation: Double, value: Double): String {
     val c = CustomSchemeDeriver.hsvToColor(hue.toFloat(), saturation.toFloat(), value.toFloat())
     return String.format("#%02X%02X%02X", (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())
 }
 
-/** "#RRGGBB" 第 i 通道 0-255;非法输入回退 0(取色器起点容错) */
 private fun parseHexChannel(hex: String, index: Int): Float {
     val body = hex.removePrefix("#")
     return if (body.length >= index + 2) {

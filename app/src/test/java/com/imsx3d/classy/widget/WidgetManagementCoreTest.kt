@@ -6,14 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Pure-JVM tests for [WidgetManagementCore] — issue #24 Feature 1
- * (R1 list, R2 per-id binding display, R6 distinct bindings visible).
- *
- * The ViewModel keeps Android specifics (AppWidgetManager enumeration,
- * Room lookups, Dispatchers) and delegates all row-building decisions
- * to the core under test here.
- */
 class WidgetManagementCoreTest {
 
     private fun variant(
@@ -58,7 +50,6 @@ class WidgetManagementCoreTest {
             bindingFor = { null },
             tableNameFor = { null }
         )
-        // only today has any ids, but the row must carry today's variant
         assertEquals(1, rows.size)
         assertEquals(today, rows[0].variant)
     }
@@ -87,12 +78,11 @@ class WidgetManagementCoreTest {
 
     @Test
     fun `deleted-table binding renders as null without throwing`() {
-        // bound id points at a table that was deleted (lazy invalidation)
         val rows = WidgetManagementCore.buildPlacedItems(
             variants = listOf(today),
             idsFor = { ids(1) },
             bindingFor = { 42L },
-            tableNameFor = { null /* repo.getTable returned null */ }
+            tableNameFor = { null }
         )
         assertNull(rows.single().tableName)
     }
@@ -119,9 +109,6 @@ class WidgetManagementCoreTest {
 
     @Test
     fun `widget id is the row identity passed through verbatim`() {
-        // Same widget id repeated across two variants must NOT collapse; the
-        // row identity is widgetId, but ids come from each variant's system
-        // enumeration and are independent. Pin that nothing aggregates.
         val rows = WidgetManagementCore.buildPlacedItems(
             variants = listOf(today, twoday),
             idsFor = { variant ->

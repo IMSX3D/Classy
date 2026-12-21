@@ -18,7 +18,6 @@ class GroupSlotsForEditTest {
         color = "#FF6750A4", ownTime = ownTime, startTime = startTime, endTime = endTime
     )
 
-    // 用户报告场景：1-5周1-3节 + 6-10周5-7节 → 2 组，周次保留
     @Test
     fun userReportedCase_twoGroups() {
         val courses = listOf(
@@ -29,7 +28,6 @@ class GroupSlotsForEditTest {
         assertEquals(2, groups.size)
     }
 
-    // 同节次同周次的两天 → 1 组
     @Test
     fun sameSlotDifferentDays_oneGroup() {
         val courses = listOf(
@@ -39,7 +37,6 @@ class GroupSlotsForEditTest {
         assertEquals(1, groupSlotsForEdit(courses).size)
     }
 
-    // 同节次但周次不同 → 2 组（旧逻辑会错误合并）
     @Test
     fun sameNodeDifferentWeeks_twoGroups() {
         val courses = listOf(
@@ -49,7 +46,6 @@ class GroupSlotsForEditTest {
         assertEquals(2, groupSlotsForEdit(courses).size)
     }
 
-    // 同节次同周次但单双周不同 → 2 组
     @Test
     fun sameRangeDifferentType_twoGroups() {
         val courses = listOf(
@@ -59,7 +55,6 @@ class GroupSlotsForEditTest {
         assertEquals(2, groupSlotsForEdit(courses).size)
     }
 
-    // ownTime 课按时间区分
     @Test
     fun ownTimeDifferentTimes_twoGroups() {
         val courses = listOf(
@@ -69,7 +64,6 @@ class GroupSlotsForEditTest {
         assertEquals(2, groupSlotsForEdit(courses).size)
     }
 
-    // 组内 days 去重聚合的原料：同组两条 day=1/day=3
     @Test
     fun groupMembersPreserved() {
         val courses = listOf(

@@ -5,12 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * v1.0.56 全局唯一名(T2):课表∪作息表全域查重,排己契约。
- *
- * - isTableNameTaken: 名称在两表任一存在即 true;excludeId 排除自己(编辑改名不撞自己)。
- * - suggestUniqueName: 撞名自动顺延 2/3/4…(导入自动建表用),不撞原样返回。
- */
 class UniqueTableNameTest {
 
     private val tableNames = listOf("春季课表", "考试周", "作息表2")
@@ -33,7 +27,6 @@ class UniqueTableNameTest {
 
     @Test
     fun exclude_self_row_by_id() {
-        // 自己占用自己名字:排除后不算撞(编辑页改回来时必经路径)
         assertFalse(
             TimeTableUtils.isTableNameTaken(
                 "春季课表", tableNames, periodNames,
@@ -54,7 +47,6 @@ class UniqueTableNameTest {
 
     @Test
     fun exclusion_only_skips_named_row_not_others() {
-        // 排除 id=7 后,同名不同 id 的其他行仍算撞
         assertTrue(
             TimeTableUtils.isTableNameTaken(
                 "春季课表", tableNames, periodNames,
@@ -70,7 +62,6 @@ class UniqueTableNameTest {
 
     @Test
     fun suggest_appends_2_when_base_taken() {
-        // '作息表' 被作息表占; '作息表2' 恰好也被某课表占 → 跳到 '作息表3'
         assertEquals("作息表3", TimeTableUtils.suggestUniqueName("作息表", tableNames, periodNames))
     }
 
@@ -81,7 +72,6 @@ class UniqueTableNameTest {
 
     @Test
     fun suggest_increments_until_free() {
-        // 作息表 与 作息表2 都被占 → 作息表3
         assertEquals("作息表3", TimeTableUtils.suggestUniqueName("作息表", tableNames, periodNames))
     }
 
@@ -92,7 +82,6 @@ class UniqueTableNameTest {
 
     @Test
     fun suggest_avoids_both_paren_and_plain_variants() {
-        // 兼容导入路径历史生成的 "名字(2)" 形态 — 顺延时两种都要避开
         val t = listOf("作息表", "作息表2", "作息表(2)")
         assertEquals("作息表3", TimeTableUtils.suggestUniqueName("作息表", t, emptyList()))
     }

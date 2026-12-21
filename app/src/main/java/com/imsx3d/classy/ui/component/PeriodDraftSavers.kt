@@ -8,7 +8,6 @@ import com.imsx3d.classy.util.TimeTableUtils
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** Saves unfinished input verbatim; restoration never writes to the database. */
 val PeriodRowsSaver = Saver<SnapshotStateList<TimeTableUtils.TimeSlotRow>, String>(
     save = { TimeTableUtils.buildTimeJsonFromRows(it.toList()) },
     restore = { json -> mutableStateListOf<TimeTableUtils.TimeSlotRow>().apply {

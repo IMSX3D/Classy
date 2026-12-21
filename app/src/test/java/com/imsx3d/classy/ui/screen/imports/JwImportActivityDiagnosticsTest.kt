@@ -8,10 +8,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * T9：诊断结果 → 文案映射测试（DiagMapper.mapForTest 纯 JVM 静态入口）。
- * context=null 时用内置兜底文案；临沂/强智 hint 走静态字符串映射, 不依赖 Context。
- */
 class JwImportActivityDiagnosticsTest {
 
     private val linyi = JwSchoolInfo("L", "临沂大学", "http://jwgl.lyu.edu.cn/jwglxt",

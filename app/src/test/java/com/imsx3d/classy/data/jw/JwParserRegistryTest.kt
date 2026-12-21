@@ -6,34 +6,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * T8 — JwParserRegistry 兜底裁决测试。
- */
 class JwParserRegistryTest {
 
     private fun loadFixture(path: String): String =
         File("src/test/resources/jw_fixtures/$path").readText(Charsets.UTF_8)
 
     @Test
-    fun `all 18 protocol types are routable`() {
-        val types = listOf(
-            JwProtocol.TYPE_WISEDU, JwProtocol.TYPE_PKU, JwProtocol.TYPE_BNUZ,
-            JwProtocol.TYPE_CF, JwProtocol.TYPE_HNUST, JwProtocol.TYPE_HNIU,
-            JwProtocol.TYPE_ZF, JwProtocol.TYPE_ZF_1, JwProtocol.TYPE_URP,
-            JwProtocol.TYPE_URP_NEW, JwProtocol.TYPE_ZF_NEW,
-            JwProtocol.TYPE_QZ, JwProtocol.TYPE_QZ_CRAZY, JwProtocol.TYPE_QZ_BR,
-            JwProtocol.TYPE_QZ_WITH_NODE, JwProtocol.TYPE_QZ_OLD,
-            JwProtocol.TYPE_SEU, JwProtocol.TYPE_ZJU, JwProtocol.TYPE_USTC, JwProtocol.TYPE_SCU, JwProtocol.TYPE_NEU,
-            JwProtocol.TYPE_BJTU,
-        )
+    fun `every listed protocol is unique and routable`() {
+        val types = JwProtocol.ALL_TYPES
+        assertEquals(types.size, types.distinct().size)
+        assertTrue(types.containsAll(listOf(JwProtocol.TYPE_CHAOXING_KB, JwProtocol.TYPE_CELL_GRID)))
         for (t in types) {
             assertTrue("type $t must be routable", JwImportViewModel.isRoutable(t))
         }
     }
 
     @Test
-    fun `ALL_TYPES contains 36 routable types in priority order`() {
-        assertEquals(36, JwProtocol.ALL_TYPES.size)
+    fun `protocols retain detection priority`() {
         assertEquals(JwProtocol.TYPE_WISEDU, JwProtocol.ALL_TYPES.first())
         assertEquals(JwProtocol.TYPE_CQU, JwProtocol.ALL_TYPES[1])
         assertEquals(JwProtocol.TYPE_CHAOXING, JwProtocol.ALL_TYPES[2])
@@ -105,11 +94,7 @@ class JwParserRegistryTest {
     fun `selectBest handles qz_html_into_newzf cross-fp`() {
         val html = loadFixture("adversarial/cross-fp-parsers/qz_html_into_newzf.html")
         val (best, attempts) = JwImportViewModel.tryAllParsersForTestWithAttempts(html)
-        // case.json 写 6, 但其 _doc 自证 "2-8,10,12-16 三段周次各出 1 条(正确行为)" →
-        // 上游忠实语义实为 7 条 (6 课表行 + 逗号分段多 1)。断言下限 6 并锁定 Qz 胜出。
         assertTrue("至少 6 门课, 实际 ${best.size}", best.size >= 6)
-        // QZ 页的 kbcontent 结构也会被 NewZf 的 kbcontent 容器兜底解析出同构课表(非 marker 抢吃),
-        // 裁决关键: 高置信赢家必须是 JwQzParser(kbtable 锚点 100 分) 而非 NewZf
         val winner = attempts.filter { it.courseCount > 0 }.maxByOrNull { it.confidence }
         assertTrue("赢家应为 JwQzParser 系", winner!!.parserName.contains("JwQzParser"))
     }
@@ -155,8 +140,6 @@ class JwParserRegistryTest {
     fun `declaredType with zero courses falls back to general adjudication`() {
         val html = loadFixture("detection-pages/qz-base-xskb-courses.html")
         val (best, attempts) = JwParserRegistry.selectBest(html, declaredType = JwProtocol.TYPE_ZF_NEW)
-        // qz 页的 kbcontent 结构同样被 JwNewZfParser 的 kbcontent 容器兜底解析出 5 课 →
-        // T8 规则1: declaredType 解析 >0 课即强制使用(5 门课同源同数据, 不算死路)。
         assertEquals(5, best.size)
         val zfAttempt = attempts.first { it.type == JwProtocol.TYPE_ZF_NEW }
         assertEquals("declaredType 命中 kbcontent 容器也应产出 5 课", 5, zfAttempt.courseCount)

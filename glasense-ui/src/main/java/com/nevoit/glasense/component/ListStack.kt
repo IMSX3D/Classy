@@ -1,6 +1,9 @@
+// Modified by Classy from Nevodev/Cresto (Apache-2.0). See glasense-ui/NOTICE.
 @file:Suppress("FunctionName")
 
 package com.nevoit.glasense.component
+
+import com.kyant.shapes.RoundedCornerStyle
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -911,15 +914,17 @@ private fun ListRowContainer(
         ListStyle.Plain -> RectangleShape
 
         ListStyle.InsetGrouped -> when {
-            isFirst && isLast -> RoundedRectangle(cornerRadius)
+            isFirst && isLast -> RoundedRectangle(cornerRadius, RoundedCornerStyle.Continuous)
             isFirst -> UnevenRoundedRectangle(
                 topStart = cornerRadius,
-                topEnd = cornerRadius
+                topEnd = cornerRadius,
+                style = RoundedCornerStyle.Continuous
             )
 
             isLast -> UnevenRoundedRectangle(
                 bottomStart = cornerRadius,
-                bottomEnd = cornerRadius
+                bottomEnd = cornerRadius,
+                style = RoundedCornerStyle.Continuous
             )
 
             else -> RectangleShape

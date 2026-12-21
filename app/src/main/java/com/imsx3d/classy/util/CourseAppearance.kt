@@ -1,13 +1,14 @@
 package com.imsx3d.classy.util
 
-/** The three user-facing choices, decoded from the existing preferences without clearing them. */
 enum class CourseAppearance(val style: String, val colorless: Boolean) {
-    BAR("bar", false), FILL("fill", false), NEUTRAL("fill", true);
+    BAR("bar", false), FILL("fill", false), NEUTRAL("fill", true), GLASS("glass", false), VIVID("vivid", false);
 
     companion object {
         fun fromLegacy(style: String?, colorless: Boolean): CourseAppearance = when {
             colorless -> NEUTRAL
             style == "bar" -> BAR
+            style == "glass" -> GLASS
+            style == "vivid" -> VIVID
             else -> FILL
         }
     }

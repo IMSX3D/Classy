@@ -17,7 +17,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class CourseEditorFlowTest {
-    @get:Rule val compose = createComposeRule()
+    private val compose = createComposeRule()
+    @get:Rule val rules: org.junit.rules.TestRule = org.junit.rules.RuleChain.outerRule(ClassyForegroundRule()).around(compose)
     @Test fun discardLeavesDatabaseUntouchedAndSaveCommitsOnce() = runBlocking {
         val app = SleepyApp.get()
         val repo = app.repository
@@ -46,24 +47,33 @@ class CourseEditorFlowTest {
                     })
             } } }
             fun rename(name: String) {
-                compose.waitUntil(5000) { compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty() }
-                compose.onNode(hasScrollAction()).performScrollToNode(hasSetTextAction() and hasText("Fixture Algebra"))
+                compose.waitUntil(5000) { compose.onAllNodesWithTag("editor-meeting-1").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasSetTextAction() and hasText("Fixture Algebra"))
                 compose.onNode(hasSetTextAction() and hasText("Fixture Algebra")).performTextReplacement(name)
+            }
+            fun motionPause() {
+                if(androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("recordMotion")=="true") {
+                    compose.waitForIdle();Thread.sleep(1600)
+                }
             }
             compose.waitUntil(5000) { compose.onAllNodesWithText(app.getString(R.string.course_load_failed)).fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
             compose.onNodeWithText(app.getString(R.string.update_retry)).performClick()
             rename("Discarded name")
-            compose.onNode(hasScrollAction()).performScrollToIndex(0)
+            androidx.test.espresso.Espresso.closeSoftKeyboard();motionPause()
+            compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
             compose.onNodeWithContentDescription(app.getString(R.string.back)).performClick()
-            compose.onNodeWithText(app.getString(R.string.unsaved_keep)).performClick()
+            motionPause()
+            androidx.test.espresso.Espresso.pressBackUnconditionally()
+            motionPause()
             assertEquals("Fixture Algebra", repo.getCourse(id)!!.courseName)
             compose.onNodeWithContentDescription(app.getString(R.string.back)).performClick()
+            motionPause()
             compose.onNodeWithText(app.getString(R.string.unsaved_discard)).performClick()
+            motionPause()
             compose.runOnIdle { assertEquals(1, backs); assertEquals(0, saves); entry++; visible = true }
             rename("Saved name")
-            compose.onNode(hasScrollAction()).performScrollToNode(hasText(app.getString(R.string.save_course)))
-            compose.onNodeWithText(app.getString(R.string.save_course)).performClick()
+            compose.onNodeWithText(app.getString(R.string.u13_save)).performClick()
             compose.waitUntil(5000) { saves == 1 }
             assertEquals(listOf("Saved name"), repo.getCourses(table).map { it.courseName })
         } finally {

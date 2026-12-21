@@ -7,13 +7,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * v1.0.56 T11: 作息表单独导出契约。
- * - exportPeriodTableShareText: sleepy-v1 纯 P 区块文本(marker 包裹, 无 C 行)
- * - exportPeriodTableJson: {name, nodesPerDay, time[]} JSON
- * - 往返: 导出的两种格式都能被 ScheduleParser.parse 吃回 → T9 纯作息导入路径
- *   (courses.isEmpty + periodTable != null) 建一张作息表, 内容无损
- */
 class PeriodTableOnlyExportTest {
 
     private val timeJson = """
@@ -26,18 +19,15 @@ class PeriodTableOnlyExportTest {
         id = 7L, name = "春季作息", nodesPerDay = 3, timeJson = timeJson
     )
 
-    // ---- sleepy-v1 纯 P 文本 ----
 
     @Test
     fun shareText_contains_magic_and_period_rows() {
         val text = SleepyNativeExporter.exportPeriodTableShareText(entity())
-        // UI-27a 起对外字样是 Classy（读取端仍兼容 sleep-v1 旧字样，见下方兼容用例）
         assertTrue(text.contains("<<<CLASSY-BEGIN>>>"))
         assertTrue(text.contains("#classy-v1"))
         assertTrue(text.contains("P春季作息|7|3"))
         assertTrue(text.contains("Pn1|08:20|09:05"))
         assertTrue(text.contains("Pn3|10:20|11:05"))
-        // 纯作息 = 零课程行, 零 T 行
         assertTrue(text.lines().none { it.startsWith("C") })
         assertTrue(text.lines().none { it.startsWith("T") })
     }
@@ -63,7 +53,6 @@ class PeriodTableOnlyExportTest {
         assertTrue(text.contains("Pd"))
     }
 
-    // ---- JSON 格式 ----
 
     @Test
     fun json_contains_name_nodes_time() {
@@ -72,7 +61,6 @@ class PeriodTableOnlyExportTest {
         assertTrue(json.contains("春季作息"))
         assertTrue(json.contains("\"nodesPerDay\""))
         assertTrue(json.contains("\"node\""))
-        // timeList 用 WakeUp 原生字段名 — 解析端 harvest 按此收割
         assertTrue(json.contains("\"startTime\""))
         assertTrue(json.contains("\"endTime\""))
     }
@@ -88,7 +76,6 @@ class PeriodTableOnlyExportTest {
         assertEquals(3, com.imsx3d.classy.util.TimeTableUtils.parseNodes(r.periodTable!!.timeJson).size)
     }
 
-    // ---- 兜底: 旧 P 区块(带 C 行)不受影响 ----
 
     @Test
     fun mixed_export_still_carries_courses() {
@@ -100,7 +87,6 @@ class PeriodTableOnlyExportTest {
 
     @Test
     fun pure_period_without_time_rows_still_yields_null_period_table() {
-        // P 头存在但零 Pn/Pd → 无法构成时间表 → periodTable=null(诚实) — T9 分支不触发
         val doc = "#sleepy-v1\nP春季作息|7|3\n"
         val r = ScheduleParser.parse(doc, 1L).getOrThrow()
         assertNull(r.periodTable)

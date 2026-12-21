@@ -5,7 +5,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
-/** 功能说明使用正文小一档；完整换行并跟随系统字号，不与角标共用微字。 */
 @Composable
 fun SupportingText(text: String, modifier: Modifier = Modifier) {
     Text(

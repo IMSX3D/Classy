@@ -1,9 +1,10 @@
 package com.imsx3d.classy.ui.component
 
+import com.imsx3d.classy.ui.classy.ClassyShapes
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
@@ -49,6 +49,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -60,6 +61,10 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,23 +77,18 @@ import androidx.compose.ui.res.stringResource
 import com.imsx3d.classy.R
 import com.imsx3d.classy.data.entity.CourseEntity
 import com.imsx3d.classy.ui.theme.SleepyTheme
+import com.imsx3d.classy.ui.theme.glasenseM3Scheme
 import com.imsx3d.classy.ui.theme.noRippleClickable
 import com.imsx3d.classy.util.AppPrefs
+import com.imsx3d.classy.util.GridCourseInfo
 import com.imsx3d.classy.util.ConflictCluster
 import com.imsx3d.classy.util.ConflictLayoutEngine
 import com.imsx3d.classy.util.ConflictVariant
 import com.imsx3d.classy.util.CourseColorUtil
 import com.imsx3d.classy.util.CourseDisplayUtil
+import com.imsx3d.classy.util.CompletedGridMode
 import com.imsx3d.classy.util.LaidOutCourse
 
-/**
- * 引擎封装 — UI 渲染层的唯一入口（纯 JVM 可测）。
- *
- * findClusters(仅 size≥2 的簇)后逐簇 layoutCluster 展开,展平返回全部簇内课。
- * 簇间 day 升序,簇内 zRank 升序;zRank 按簇独立从 0 起(展平后跨簇不连续,消费方按簇消费)。
- * topOverrideId 只影响命中其 id 的那个簇,其余簇回落主课判定序。
- * 单课/无冲突课不在此输出——调用方(ConflictCardHost)从原循环剔除簇内课后,余课走原 CourseOverlayCard 路径。
- */
 fun layoutFor(
     courses: List<CourseEntity>,
     style: String,
@@ -98,64 +98,46 @@ fun layoutFor(
         ConflictLayoutEngine.layoutCluster(cluster, style, topOverrideId)
     }
 
-/**
- * 簇内绘制项 — Card(课卡)或 Mark(hidden 课的命中区)。
- * Mark 携带 hidden 课 id: 命中区自己接 clickable → onPickTop(该 id)。
- * 视觉本体(缩小底卡/竖轨/折角缺角/虚线轮廓)挂在各 Card 或 overlay 绘制,Mark 只承载 tap 入口。
- */
 sealed class CourseDrawItem {
     data class Card(val laid: LaidOutCourse) : CourseDrawItem()
     data class Mark(val hiddenCourseId: Long, val variant: ConflictVariant) : CourseDrawItem()
 }
 
-// ============================ 视觉常量(视觉修订 v4: 等大双卡左上/右下叠放,用户 2026-09-01 定版) ============================
+private data class ConflictTitleProbe(val name: String,val sub: String,val width: Int,val height: Int)
 
-/** STACK/FOLD 命中区视觉基准边(dp): 16 + 内延 20 = 36dp 见方。 */
+
 private const val MARK_SQUARE_DP = 16f
 
-/** 命中区在视觉区基础上的总内延(dp,单边) — 手指命中容差。 */
 private const val MARK_HIT_PAD_DP = 20f
 
-/** STACK 叠卡收缩量 d(dp) — v6 起由设置滑杆传入(AppPrefs.getConflictStackInset),此值为几何测试基线。 */
 internal const val STACK_OFFSET_DP = 8f
 
-/** FOLD 折痕直角边长 f(dp) — 右上缺角/翻折 flap 尺寸的默认基线(实际值跟用户拖杆设置走,v7.10.16o)。 */
 private const val FOLD_SIZE_DP = 16f
 
-/** FOLD flap 内折角圆角(dp) — 翻进来的角保留原圆角意象。 */
 private const val FOLD_FLAP_CORNER_DP = 6f
 
-/** RAIL 顶卡右侧收窄量(dp) — v6 起由设置滑杆传入,与 STACK_OFFSET 共用同一设置值;此值为测试基线。 */
 internal const val RAIL_INSET_DP = 10f
 
-/** N 徽标直径(dp)/字号(sp)。 */
 private const val BADGE_SIZE_DP = 14f
 private const val BADGE_FONT_SP = 8
 
-/** 课程卡圆角(dp) — 与 SleepyTheme.shapes.medium(12dp)同源。 */
 private const val CARD_CORNER_DP = 12f
 
-/** 冲突卡描边宽(dp) — 用户 2026-09-01: 卡本身窄,边框要细。每张真卡各一层细描边。 */
 private const val CARD_BORDER_DP = 1f
 
-/** FOLD 虚线轮廓: 段长/段间隙(dp) — 底课被顶课全遮时标出它的真实占位。 */
 private const val DASH_LEN_DP = 4f
 private const val DASH_GAP_DP = 3f
 
-/**
- * 冲突卡描边色 — 由课色自派生: 亮色压暗/暗色提亮,与自身填充、网格底、相邻课色都有对比。
- */
 internal fun conflictBorderColor(base: Color): Color =
     if (base.luminance() > 0.5f) lerp(base, Color.Black, 0.35f)
     else lerp(base, Color.White, 0.45f)
 
-/** flap 色 = 顶层课色压暗(翻面朝里的物理意象),与缺角处露出的底卡色形成明度差。 */
+internal fun conflictTitleNeedsSummary(name: String, visibleEnd: Int): Boolean =
+    name.codePointCount(0, visibleEnd.coerceIn(0, name.length)) <
+        minOf(4, name.codePointCount(0, name.length))
+
 private fun foldFlapColor(topColor: Color): Color = lerp(topColor, Color.Black, 0.28f)
 
-/**
- * 顶卡「折角剪裁形」— 圆角矩形挖掉右上角三角(折痕从顶边 (w-f,0) 到右边 (w,f)),
- * 缺角处露出底卡(含它自己的圆角)。纯 Shape,尺寸在 createOutline 按密度换算。
- */
 private class FoldCutShape(
     private val fold: Dp,
     private val corner: Dp
@@ -181,15 +163,6 @@ private class FoldCutShape(
     }
 }
 
-/**
- * 标记命中区尺寸计算(纯 JVM 可测,单位与调用方约定一致):
- *
- * 命中区 = 标记视觉区 + MARK_HIT_PAD 总内延(约两指宽容差),**绝不铺满整卡**——
- * hidden 存在时若 overlay 可点区铺满顶卡,「点主体=编辑最上层」(设计 §4)全域不可达。
- *
- * 返回 (w, h),调用方按变体锚到对应角/边。NONE 无标记 → (0, 0) 不可点。
- * v7.8.4 修订: RAIL 不再有侧边竖轨, 命中区复用 STACK 风格 —— 自身区间右下 36dp 见方。
- */
 fun markHitArea(
     variant: ConflictVariant,
     cardWidth: Float,
@@ -198,7 +171,6 @@ fun markHitArea(
     railSegmentHeight: Float = cardHeight
 ): Pair<Float, Float> = when (variant) {
     ConflictVariant.STACK, ConflictVariant.FOLD, ConflictVariant.RAIL -> {
-        // 右下/右上 16dp 视觉基准 + 20dp 总内延 → 36dp 见方
         val side = (MARK_SQUARE_DP + MARK_HIT_PAD_DP)
             .coerceAtMost(cardWidth).coerceAtMost(cardHeight)
         side to side
@@ -206,13 +178,6 @@ fun markHitArea(
     ConflictVariant.NONE -> 0f to 0f
 }
 
-/**
- * FOLD 折角切换命中区尺寸(纯 JVM 可测,v7.10.16h,用户 2026-09-03):
- * 用户原话——「折角符号本身和被折起来的那块空白区域」都要能点。折痕直角边 f
- * 跟用户拖杆设置走(v7.10.16o,foldSize 参数,默认旧值 16dp),flap 与缺角空白合占
- * 顶卡右上 f 见方;叠加 MARK_HIT_PAD 指腹容差 → f+20dp 见方,
- * 与经典 FOLD Mark 命中区同锚同尺寸。NONE 无折角 → 不可点。
- */
 internal fun foldSwitchHitArea(
     variant: ConflictVariant,
     cardWidth: Float,
@@ -227,14 +192,6 @@ internal fun foldSwitchHitArea(
     else -> 0f to 0f
 }
 
-/**
- * 簇级形态(纯 JVM 可测,v5) — hidden 课 variant 优先;交换置顶后可能无 hidden 课
- * (长课置顶、原顶课露出尾独占节次 → hidden 集空),形态不能塌缩成 NONE——
- * 几何跟用户设置走: rail 恒 RAIL(窄卡形态与 hidden 无关);
- * fold 样式回落看 foldEligible(首个非顶课与紧邻上层同起点,与引擎闸门同规);
- * 其余回落 STACK。
- * stack 按 style 直配(引擎 v7.10.16u 起不再 N≥3 合流 FOLD)。
- */
 internal fun clusterForm(
     style: String,
     firstHiddenVariant: ConflictVariant?,
@@ -246,27 +203,11 @@ internal fun clusterForm(
     else -> ConflictVariant.STACK
 }
 
-/** 簇内单卡/命中区放置矩形(dp),渲染与单测共用同一份真值。 */
 internal data class ConflictRect(val x: Dp, val y: Dp, val width: Dp, val height: Dp)
 
-/** N 徽标可见性 = 图层 N≥3 且存在被盖层(v7.10.16r: 第二参数 = 层数-2,按层计)。 */
 internal fun conflictShowBadge(layerCount: Int, hiddenCount: Int): Boolean =
     layerCount >= 3 && hiddenCount > 0
 
-/**
- * 簇内单卡放置矩形(纯 JVM 可测,v5)。
- *
- * 锚点规则(用户 2026-09-01 定版): 一切锚定都是**相对该课自身区间**的方位,不是簇格位的——
- * a=1-2 的「右下」落在 1-2 节范围内,不落到 2-3 节去。
- *   STACK: 顶卡 = 自身尺寸缩 d,锚自身区间左上;非顶卡 = 同样缩 d,锚自身区间右下。
- *          每张卡尺寸只跟课走 ⇒ 无论怎么切换(多次往返)大小恒定,切换只换层级。
- *   RAIL:  顶卡 = 右缘收窄 topInset 的窄卡;非顶卡全宽。都按自身真实节位/节数铺。
- *   FOLD/NONE: 全尺寸,自身节位(FOLD 的缺角由 Shape 叠加,不改变矩形)。
- *
- * v6: topInset = 顶卡收窄量(dp),由 Composable 侧按 form 传入(用户 2026-09-04 拆分:
- * STACK/RAIL 独立配置,AppPrefs.getConflictStackInset/getConflictRailInset,4..20dp);
- * 默认取 STACK_OFFSET_DP(测试基线)。
- */
 internal fun conflictCardRect(
     startNode: Int,
     ownRows: Int,
@@ -289,12 +230,6 @@ internal fun conflictCardRect(
     )
 }
 
-/**
- * 簇内单卡放置矩形 — 比例行坐标版(用户反馈 2026-09-09)。
- * ownTime 课在簇内按真实分钟比例定位: startRowFrac/ownRowsFrac 为行坐标小数
- * (1.0 = 一整行, 来自 timeToFractionalRows 基于 renderSlots 的映射),
- * 常规课传整数值 = 历史行为逐字节等价。
- */
 internal fun conflictCardRectFrac(
     startRowFrac: Float,
     ownRowsFrac: Float,
@@ -305,8 +240,6 @@ internal fun conflictCardRectFrac(
     gapH: Dp,
     minStartRow: Float,
     topInset: Dp = AppPrefs.CONFLICT_TOP_INSET_DEFAULT.dp,
-    // 用户报障 2026-09-10: 簇含占位行/小数行成员时, 行差必须按分钟加权换算 dp
-    // (与外层 yOfRows 同一真值); null = 全标准行(裸 rowH, 历史行为)。
     spanDpOf: ((fromRow: Float, toRow: Float) -> Dp)? = null
 ): ConflictRect {
     val ownSpanDp = (spanDpOf?.invoke(startRowFrac, startRowFrac + ownRowsFrac) ?: rowH * ownRowsFrac)
@@ -319,8 +252,6 @@ internal fun conflictCardRectFrac(
         isTop && form == ConflictVariant.RAIL ->
             ConflictRect(0.dp, y, colW - topInset, ownH)
         !isTop && form == ConflictVariant.STACK -> {
-            // 锚自身区间右下: 右缘贴格位右边,下缘贴自己区间的底——hidden 与否同待遇,
-            // 部分重叠课(长课被短课压顶)也缩 d 锚右下,露出的边就是它自己的真实长度
             val h = ownH - topInset
             ConflictRect(topInset, y + ownH - h, colW - topInset, h)
         }
@@ -328,11 +259,6 @@ internal fun conflictCardRectFrac(
     }
 }
 
-/**
- * hidden 课命中区矩形(纯 JVM 可测,v5) — 视觉区 + MARK_HIT_PAD 内延,**锚自身区间**
- * (v4 锚簇格位是错的: 短课的命中区会伸进它不占的节次)。
- * FOLD 命中区锚顶卡右上(跟顶课走,与 flap 同锚),仍在 Composable 内绘制。
- */
 internal fun conflictMarkRect(
     startNode: Int,
     ownRows: Int,
@@ -351,7 +277,6 @@ internal fun conflictMarkRect(
     clusterH = clusterH, topInset = topInset
 )
 
-/** 命中区矩形 — 比例行坐标版(用户反馈 2026-09-09), 常规课传整数值 = 历史行为。 */
 internal fun conflictMarkRectFrac(
     startRowFrac: Float,
     ownRowsFrac: Float,
@@ -362,7 +287,6 @@ internal fun conflictMarkRectFrac(
     minStartRow: Float,
     clusterH: Dp,
     @Suppress("UNUSED_PARAMETER") topInset: Dp = AppPrefs.CONFLICT_TOP_INSET_DEFAULT.dp,
-    // 用户报障 2026-09-10: 与 conflictCardRectFrac 同一加权轴契约
     spanDpOf: ((fromRow: Float, toRow: Float) -> Dp)? = null
 ): ConflictRect {
     val ownH = (spanDpOf?.invoke(startRowFrac, startRowFrac + ownRowsFrac) ?: rowH * ownRowsFrac)
@@ -370,8 +294,6 @@ internal fun conflictMarkRectFrac(
     val y = spanDpOf?.invoke(minStartRow, startRowFrac) ?: rowH * (startRowFrac - minStartRow)
     return when (form) {
         ConflictVariant.STACK, ConflictVariant.RAIL -> {
-            // v7.8.4 修订: RAIL 命中区复用 STACK 风格 —— 自身区间右下 36dp 见方。
-            // (side 超课高时压回课高,不越过自己区间顶部)
             val side = (MARK_SQUARE_DP.dp + MARK_HIT_PAD_DP.dp)
                 .coerceAtMost(colW).coerceAtMost(ownH)
             ConflictRect(colW - side, y + ownH - side, side, side)
@@ -380,20 +302,6 @@ internal fun conflictMarkRectFrac(
     }
 }
 
-/**
- * 簇内绘制序计算(纯 JVM 可测) — 评审 Critical 的核心修复:
- *
- * hidden 课的定义 = 被更高层课完全覆盖。故绘制序 = 非顶层课卡(zRank 降序,先画被盖住的)
- * → 顶卡(zRank 0 最后画) → 全部 hidden 课的 Mark 命中区(按 zRank 升序,叠在一切卡之上)。
- * Mark 区域自己接 clickable = hidden 课的 tap 入口(点 = 把该 hidden 课换到顶层)。
- *
- * 顶层判定兜底(评审 Important-2): 簇主课可能出界(startNode > maxNode)被调用方
- * 过滤,过滤后列表无 zRank 0——此时取列表首位当顶层,保证任何情况下界内课有渲染有点击;
- * 输入为空(全出界)才返回空,调用方整簇跳过。
- *
- * v7.8 链组态: hidden 课为空 → Mark 列表也空,绘制序退化为非顶层卡(zRank 降序)+ 顶层卡。
- * 沉底链组成员以 Card 形态自然露出,与 v7.4 之前由 groupRep 引导的 chainFront 卡合并为同一绘制序。
- */
 fun overlayMarkOrder(laid: List<LaidOutCourse>): List<CourseDrawItem> {
     if (laid.isEmpty()) return emptyList()
     val top = laid.firstOrNull { it.zRank == 0 } ?: laid.first()
@@ -404,34 +312,6 @@ fun overlayMarkOrder(laid: List<LaidOutCourse>): List<CourseDrawItem> {
         listOf(CourseDrawItem.Card(top)) + marks
 }
 
-/**
- * ConflictClusterCard — 整簇一张,内部自绘各课(渲染层,视觉修订 v4)。
- *
- * 各变体几何(用户 2026-09-01 定版):
- *   STACK: 顶卡/底卡**大小完全相同**(各为自身原尺寸缩 d)——顶卡锚簇格位**左上**,
- *          底卡锚簇格位**右下**;右/下各露 d 带 = 底卡露出边,点击切换。
- *          等长课(1-3 叠 1-3): 两卡同大,顶左上底右下。
- *          一长一短: 尺寸固定不随切换变——短顶长底: 短卡左上正常显示,长卡右下露边+
- *          下方长出的一段全可见;长顶短底: 长卡左上,短卡右下只露自己长度(两节)的边。
- *   RAIL:  顶卡窄卡(右缘收窄 railInset,高=自身节数),底卡**全宽、按自己真实节位铺**——
- *          短课露出的边就是短课自己的长度;换置顶后宽窄/长短随课互换。
- *          N≥3: 名字段纵贯簇格右缘均分(竖排课名特性保留)。
- *   FOLD:  顶卡全尺寸、右上角沿折痕内折(f 见方,flap=顶卡色压暗);缺角露底卡角。
- *          顶课比 hidden 底课长 → 底课被全遮,按它**真实占位**画虚线轮廓(同长不画);
- *          FOLD 仅同起点出现(引擎闸门),错位起点回落 STACK。
- *
- * 边框: 每张真卡各一层 1dp 细描边(用户: 边框要细),色由各自课色自派生。
- *
- * 点击语义(设计 §4,v7.8 改写):
- *   点顶卡/置顶链组成员 → onCourseClick(该课)
- *   点露出带/沉底课程卡(沉底层整组) → onPickTop(沉底层代表 id)
- *   沉底层代表 = 该层内的最前课程 id(zRank 升序首位);引擎收到 id 后把整层提到顶层。
- *   N 徽标(图层 N≥3) → AlertDialog 列簇内全部课课名点选 → onPickTop(id)
- *
- * v7.8 图层语义: 引擎已按 chainGroups 分图层, 每图层要么整组置顶要么整组垫底。
- * 本组件不需再做组代表判定——拿到任意沉底层成员 id, 引擎的 topOverrideId 语义会
- * 把整层提到顶层(见 layoutCluster 的 orderedLayers)。
- */
 @Composable
 fun ConflictClusterCard(
     cluster: ConflictCluster,
@@ -446,40 +326,26 @@ fun ConflictClusterCard(
     timeW: Dp,
     gapW: Dp,
     gapH: Dp,
-    // issue#23: 边缘节点(课表外节次)允许进簇 — 传 timeSlots 让簇内 filter+clamp
-    // 能用真实 slotIndex 替代过时的 startNode ∈ [1, maxNode] 判定。
-    // 不传 = 旧行为(startNode ∈ [1, maxNode] 才绘)。
     timeSlots: List<com.imsx3d.classy.ui.component.TimeSlot> = emptyList(),
-    // 用户报障 2026-09-10: 加权行坐标 → dp 映射(与外层网格 yOfRows 同一真值)。
-    // 簇内几何(簇框/卡位/命中区)全部经它换算, 占位行/小数行不再按裸 rowH 失真。
-    // null = 全标准行(裸 rowH, 旧调用方兼容)。
     spanDpOf: ((Float, Float) -> Dp)? = null,
     isGrey: Boolean,
-    // v7.10.16r 轮换(issue#10): 会话内轮换步数(null=默认序),由 ScheduleScreen 持有,
-    // 不落盘;N≥3 簇点露出带/折角推进一位,详情 radio 仍走 onPickTop 持久化通道。
     rotationStep: Int? = null,
     onRotate: () -> Unit = {},
-    // 气泡弹窗选课 = 「换来看」: 把目标层转到轮换序首位(参数=该层在默认序中的位置)。
     onPickFromBadge: (Int) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    previewViewport: ClosedRange<Dp>? = null,
 ) {
     val palette = SleepyTheme.palette
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val cardShape = SleepyTheme.shapes.medium
-    // Hit overlays relay feedback to the visible surface below them, never paint rectangles.
     val switchSources = remember(cluster.courses.map { it.id }) {
         cluster.courses.associate { it.id to MutableInteractionSource() }
     }
     val foldSwitchSource = remember { MutableInteractionSource() }
     val foldPressed by foldSwitchSource.collectIsPressedAsState()
-    val foldFocused by foldSwitchSource.collectIsFocusedAsState()
 
-    // v7.10.16r 轮换(issue#10, N≥3): 先按簇全量课解析「置顶感知基准序」(用户置顶层
-    // 恒在基准首位),轮换步数在其上循环左移得「完整轮换层序」,经 layoutCluster 的
-    // layerOrderOverride 通道落地 —— 整层序完整重排(评审 #2: 第 3 层能到第二可见位),
-    // 整周期(步数≡0 mod N)轮换序===基准序 → 用户置顶自动还原(评审 #4)。
-    // 轮换是会话态不落盘;两节簇 rotationStep 恒 null(单调用点闸门),走原 topOverride 通道。
+
     val baselineOrderIds: List<Long> = remember(cluster, topOverrideId) {
         ConflictLayoutEngine.overrideAwareLayerOrder(cluster.courses, topOverrideId)
     }
@@ -492,15 +358,10 @@ fun ConflictClusterCard(
         ConflictLayoutEngine.applyLayerRotation(baselineOrderIds, rotationStep)
     } else null
 
-    // 布局现算(引擎零缓存承诺)——override 变化即重排。maxNode 传入引擎:
-    // hidden 计算与渲染同一裁剪空间(startNode ∈ 1..maxNode + step 截界)。
     val laid = ConflictLayoutEngine.layoutCluster(
         cluster, style, topOverrideId, maxNode, layerOrderOverride = rotationLayerOrder
     )
 
-    // 绘制集: 与原单卡循环同一过滤 — issue#23: 边缘节点用 slotIndexOf ≥ 0 替代
-    // 旧 startNode ∈ [1, maxNode],否则 第 0 节 / 第 N+1 节 课会在簇内被静默吞掉。
-    // timeSlots 为空(旧调用方)=退回旧行为,数据脏课被显式过滤仍兜底。
     val slotIndexOfCached: (Int) -> Int = if (timeSlots.isEmpty()) {
         { node -> if (node in 1..maxNode) node - 1 else -1 }
     } else {
@@ -509,9 +370,6 @@ fun ConflictClusterCard(
     val drawList = laid.filter { slotIndexOfCached(it.course.startNode) >= 0 }
     if (drawList.isEmpty()) return
 
-    // v7.10.16r 图层模型统一(评审 #5): 轮换/徽标/切换闸门共用「全量簇的层数」,
-    // 不再从 drawList 重算 chainGroups(出界过滤会让两模型分歧)。徽标「+N」= 层数-2
-    // (评审 #3: 按层计,轮换中恒定;默认两层已显示,三层 +1 / 四层 +2)。
     val layerCount = clusterLayerCount
     val rotationSource = remember { MutableInteractionSource() }
     fun switchSourceOf(id: Long) = if (layerCount >= 3) rotationSource else switchSources.getValue(id)
@@ -519,54 +377,34 @@ fun ConflictClusterCard(
     val showBadge = conflictShowBadge(layerCount, hiddenLayerN)
     var showPicker by rememberSaveable { mutableStateOf(false) }
 
-    // 绘制序(评审 Critical 修复): 非顶卡(zRank 降序) → 顶卡 → hidden 课 Mark 命中区(overlay 层)。
     val drawOrder = overlayMarkOrder(drawList)
 
-    // 顶层判定(与 overlayMarkOrder 兜底同源): zRank 0 即可, v7.8 单课顶层与多课链组顶层都属同一判定。
     val topLaid = drawList.firstOrNull { it.zRank == 0 } ?: drawList.first()
     val topCourse = topLaid.course
     val hiddenItems = drawList.filter { it.hidden }
-    // 右缘名字段/分段命中的分段集合 = 全部非顶课(v5): 切换后 hidden 集会缩,
-    // 但竖轨字段要纵贯全簇不缺段——非顶可见课的段与它的露出带也该有名字。
     val railOthers = drawList.filter { it.zRank != 0 }
 
-    // 簇级形态(v5/v7.8): fold 回落资格 —— 由 chainGroups 第一图层尺寸判定。
-    //   - 单课顶层(N=1,经典完全重叠): 同起点 N=2 顶层 size=1 → 不进入 fold 路径, 维持原 style
-    //   - 单课冲突顶层 size>=2: 顶层单课 + 沉底一门课 → foldEligible=true (兼容经典双课等长场景)
-    //   - 链组顶层 size>=2: 顶层是 1-3/4-6 这类多课组合 → foldEligible=true (B 方案一起折角)
-    //   - 不再用 drawList[0]/drawList[1].startNode 是否相同判断 —— 链组 1-3/4-6 起点不同但应一起折角
     val topLayer = remember(cluster) {
         ConflictLayoutEngine.chainGroups(cluster.courses).firstOrNull() ?: emptyList()
     }
     val foldEligible = drawList.isNotEmpty() && topLayer.size >= 2
     val form = clusterForm(style, hiddenItems.firstOrNull()?.variant, foldEligible)
 
-    // 课色(描边/虚线/flap 取色,含 isGrey 灰显,与卡渲染取同一色)
-    // issue#22: 同名课程多地点 — 传 cluster 全行作为 groupRows,支持 AUTO/CUSTOM 模式取色
     val groupRowsForCard = cluster.courses
-    val completed = LocalCourseCompleted.current
-    fun courseColorOf(course: CourseEntity): Color {
-        val bg = CourseColorUtil.displayFill(CourseColorUtil.pickCourseColorComposeWithGroupRows(
-            row = course,
-            groupRows = groupRowsForCard,
-            isDark = CourseColorUtil.isPaletteDark(palette),
-            neutralColor = colors.surfaceVariant,
-            colorless = AppPrefs.isCourseColorless(context)
-        ), CourseColorUtil.isPaletteDark(palette))
-        return if (isGrey || completed(course))
-            com.imsx3d.classy.util.CourseDimming.color(bg, colors.surfaceContainerHigh, completed(course), isGrey)
-        else bg
+    val slots = com.imsx3d.classy.util.LocalCourseColorSlots.current
+    val appearance = AppPrefs.getCourseAppearance(context)
+    val dark = CourseColorUtil.isPaletteDark(palette)
+    val gridModes = LocalCompletedGridMode.current
+    val courseSkins = groupRowsForCard.associate { course ->
+        val knownHoliday = LocalCourseHoliday.current(course)
+        val source = courseCardSource(course,groupRowsForCard,appearance,dark,slots[CourseColorUtil.colorSeed(course)])
+        course.id to rememberCourseCardSkin(appearance,source,course,dark,
+            isGrey && !knownHoliday,
+            isGrey && knownHoliday,groupRowsForCard)
     }
+    fun courseColorOf(course: CourseEntity): Color = courseSkins.getValue(course.id).fill
     val courseById = drawList.associateBy { it.course.id }
 
-    // 簇几何: 整簇基点 = 主课判定序首位课(调用方以它定位,override 不改变该锚点)。
-    // 用户反馈 2026-09-09: ownTime 课的簇内几何按真实分钟比例定位 — 行坐标来自
-    // timeToFractionalRows(基于 renderSlots 含占位节次), 不再 slotIndexOf 整格吸附。
-    // 常规课 = 整数行, 历史行为逐字节等价。
-    // 用户报障 2026-09-10 (第三轮): rowGeomOf 第二分量改为**真 span** (endFrac-startFrac)
-    // — 旧码把 endFrac 按 span 契约消费, ownTime 课高度 = rowH*endFrac ≈ 9 行失真;
-    // 同时簇内一切 dp 换算走加权映射 spanDpOf(与外层 yOfRows 同一真值),
-    // 占位行/小数行成员的行差不再按裸 rowH 表达。
     val fracRowsOf: Map<Long, Pair<Float, Float>?> = remember(drawList, timeSlots) {
         drawList.associate { laidItem ->
             val c = laidItem.course
@@ -575,7 +413,6 @@ fun ConflictClusterCard(
             } else null)
         }
     }
-    // 每课 (startRowFrac, rowSpanFrac); 常规课回落节点区间整行
     val rowGeomOf: Map<Long, Pair<Float, Float>> = drawList.associate { laidItem ->
         val c = laidItem.course
         val frac = fracRowsOf[c.id]
@@ -589,8 +426,6 @@ fun ConflictClusterCard(
             c.id to (sIdx.toFloat() to rows.toFloat())
         }
     }
-    // 加权轴: 行坐标差 → dp, 与外层 yOfRows 逐字节同一算法(slotWeights 为空 = 裸 rowH)。
-    // spanDpOf 由调用方传入; 未传(旧调用方)时按无权重处理 = 历史行为。
 
     val baseRowFrac = rowGeomOf[cluster.courses.first().id]?.first
         ?: slotIndexOfCached(cluster.courses.first().startNode).coerceAtLeast(0).toFloat()
@@ -601,6 +436,8 @@ fun ConflictClusterCard(
     }
     val clusterH = (spanDpOf?.invoke(minStartRow, maxEndRow) ?: rowH * (maxEndRow - minStartRow)) - gapH
     val clusterYOffset = spanDpOf?.invoke(minStartRow, baseRowFrac) ?: rowH * (minStartRow - baseRowFrac)
+    if (previewViewport != null && (clusterYOffset < previewViewport.start ||
+            clusterYOffset + clusterH > previewViewport.endInclusive)) return
 
     fun cardYOf(course: CourseEntity) = spanDpOf?.invoke(
         minStartRow, rowGeomOf[course.id]?.first ?: 0f
@@ -611,17 +448,13 @@ fun ConflictClusterCard(
             .coerceAtLeast(rowH * 0.3f) - gapH
     }
 
-    // v6: 顶卡收窄量 = 用户设置(用户 2026-09-04 拆分: STACK/RAIL 独立配置不共享),滑杆 4..20dp
     val topInset = when (form) {
         ConflictVariant.RAIL -> AppPrefs.getConflictRailInset(context)
         else -> AppPrefs.getConflictStackInset(context)
     }.dp
-    // v7.10.16o: 折角幅度 = 用户拖杆设置(8..28dp),FoldCutShape 剪裁/flap 视觉/命中区共用同一真值
     val foldSize = AppPrefs.getConflictFoldSize(context)
     val foldSizeDp = foldSize.dp
 
-    // v7.8 图层语义(评审 #5 统一): 层归属/层代表从簇全量课推导(与轮换/徽标同一模型,
-    // 不再经 drawList 重算); 该层的「整层代表 id」= 层内主课判定序最前课。
     val layerOfId: Map<Long, Int> = remember(cluster) {
         ConflictLayoutEngine.chainGroups(cluster.courses)
             .flatMapIndexed { gi, g -> g.map { it.id to gi } }.toMap()
@@ -634,21 +467,10 @@ fun ConflictClusterCard(
     fun layerRepOf(courseId: Long): Long? =
         layerOfId[courseId]?.let { gi -> layerRepId[gi] }
 
-    // 切换类点击统一出口(v7.10.16r): N≥3 簇「点露出带/折角/重叠区」= 轮换推进一位
-    // (用户 2026-09-04 定版: 轮换不持久化);两节簇保持原 onPickTop 逐层点选。
-    // 各命中区自行按 layerCount 分流到 switchTap / 原语义,本函数只处理轮换分支。
     fun switchTap() = onRotate()
 
-    // v7.8: 拼条态(chainStripActive)仅用于 FOLD flap 绘制,不影响 rect 几何。
-    // 链组内每张成员卡严格按所在图层走 conflictCardRect 的标准顶/底分支:
-    //  - 顶层图层(STACK→缩小左上 / RAIL→收窄 / FOLD→全尺寸折角)
-    //  - 底层图层(STACK→缩小右下 / RAIL→全宽胶囊 / FOLD→全尺寸无折角)
-    // A/B/C 三方案无差别, 不存在「链组走全尺寸」的特殊分支。
     val chainStripActive = topLaid.chainFront
 
-    /** 单卡放置矩形(纯函数 conflictCardRectFrac 的 Composable 包装,几何真值唯一来源)。
-     *  isFront = 该课程是否属于顶层图层, 直接驱动 isTop 分支。
-     *  用户反馈 2026-09-09: ownTime 课传比例行坐标(真实分钟), 常规课整数行 = 历史行为。 */
     fun rectOf(course: CourseEntity, isFront: Boolean): ConflictRect {
         val g = rowGeomOf[course.id] ?: (0f to 1f)
         return conflictCardRectFrac(
@@ -662,39 +484,88 @@ fun ConflictClusterCard(
         )
     }
 
-    // 簇格位高 = minStart..maxEnd 全区间(STACK 的右下锚定参照——不能用顶课区间:
-    // 短课置顶时,底部长课仍要按自己的尺寸锚在簇位右下)。
     val cellH = clusterH
+
+    val measurer = LocalCourseTextMeasurer.current ?: rememberTextMeasurer()
+    val density = LocalDensity.current
+    val titleStyle = MaterialTheme.typography.labelSmall.copy(
+        fontWeight = FontWeight.SemiBold, lineHeight = 15.sp)
+    val alias = AppPrefs.isGridUseAlias(context)
+    val subInfo = AppPrefs.getGridSubInfo(context)
+    val summaryInputs=drawList.map {item ->
+        val rect = rectOf(item.course, item.chainFront || item.zRank == 0)
+        val width = with(density) { (rect.width - 12.dp).roundToPx() }.coerceAtLeast(0)
+        val height = with(density) { (rect.height - 12.dp).roundToPx() }.coerceAtLeast(0)
+        val name = CourseDisplayUtil.displayName(item.course, alias)
+        val sub = GridCourseInfo.from(subInfo).fields(item.course.room, item.course.teacher).first
+        ConflictTitleProbe(name,sub,width,height)
+    }
+    val infoStyle=MaterialTheme.typography.labelSmall
+    val summaryLayout:(androidx.compose.ui.text.TextMeasurer)->Boolean = { worker -> summaryInputs.any { (name,sub,width,height) ->
+        val subHeight = if (sub.isBlank()) 0 else worker.measure(AnnotatedString(sub),
+            infoStyle, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            constraints = Constraints(maxWidth = width, maxHeight = height)).size.height
+        val title = worker.measure(AnnotatedString(name), titleStyle, maxLines = 6,
+            overflow = TextOverflow.Ellipsis,
+            constraints = Constraints(maxWidth = width, maxHeight = (height - subHeight).coerceAtLeast(0)))
+        val visibleEnd = if (title.size.height == 0 || title.lineCount == 0) 0
+            else title.getLineEnd(title.lineCount - 1, visibleEnd = true)
+        conflictTitleNeedsSummary(name, visibleEnd)
+    } }
+    val summary: Boolean? = if(LocalCourseGridPage.current!=null) {
+        val result by rememberGridPageText(Triple(summaryInputs,titleStyle,infoStyle),summaryLayout)
+        result
+    } else summaryLayout(measurer)
+    var showSummaryDetails by rememberSaveable { mutableStateOf(false) }
+    val readOnly = LocalCourseGridReadOnly.current
+    if(summary==null) return
+    if (summary) {
+        val review = if (com.imsx3d.classy.BuildConfig.DEBUG) LocalConflictReview.current else null
+        if (review != null && review != ConflictReview.MainCourse) ConflictReviewCard(review, drawList.map { it.course }, courseSkins,
+            modifier.width(colW).height(clusterH).offset(y = clusterYOffset), isGrey,
+            onClick = { if (!readOnly) showSummaryDetails = true })
+        else MainConflictCourseCard(drawList.map { it.course }, groupRowsForCard, courseSkins,
+            modifier.width(colW).height(clusterH).offset(y = clusterYOffset), isGrey,
+            onClick = { if (!readOnly) showSummaryDetails = true })
+        if (!readOnly && showSummaryDetails) ConflictCoursePickerDialog(
+            courses = drawList.map { it.course }, layerRepIdOfCourse = layerRepIdOfCourse,
+            topRepId = -1L, details = true,
+            onDismiss = { showSummaryDetails = false },
+            onPick = { id ->
+                showSummaryDetails = false
+                drawList.firstOrNull { it.course.id == id }?.let { onCourseClick(it.course) }
+            })
+        return
+    }
 
     Box(
         modifier = modifier
             .width(colW)
             .height(clusterH)
             .offset(y = clusterYOffset)
+            .hideCompletedGrid(if (cluster.courses.all { gridModes(it) == CompletedGridMode.Hide })
+                CompletedGridMode.Hide else CompletedGridMode.Off)
     ) {
-        // 按绘制序消费: 先非顶卡(露出区域点击=点非顶层课) → 顶卡(点击=onCourseClick) → Mark
         drawOrder.forEach { item ->
             when (item) {
                 is CourseDrawItem.Card -> {
                     val course = item.laid.course
-                    // v7.8: 顶层链组成员(chainFront=true) → 顶卡形态(STACK 缩小左上 /
-                    // RAIL 收窄 / FOLD 折角), 点击 = onCourseClick(course)。
-                    // 沉底链组成员(chainFront=false 且 hidden=false) → 底卡形态,
-                    // 点击 = onPickTop(layerRepOf)。
-                    // 单课层顶层(zRank=0, chainFront=false) → 顶卡形态;单课层垫底 →
-                    // 底卡形态。
                     val isFrontCard = item.laid.chainFront || item.laid.zRank == 0
-                    // v7.4(F3): fold 拼条态下链组每个可见成员都折角(用户定版「A/C 都折角」)
-                    // B 方案: 顶层(链组成员或单课顶层)折角, 底层不折角 —— 由图层归属判定。
                     val cardIsFolded = form == ConflictVariant.FOLD &&
                         (item.laid.chainFront || item.laid.zRank == 0)
                     val memberShape = if (cardIsFolded && item.laid.hidden.not()) {
                         remember(foldSizeDp) { FoldCutShape(foldSizeDp, CARD_CORNER_DP.dp) }
                     } else cardShape
 
+                    if (gridModes(course) == CompletedGridMode.Hide) {
+                        val r = rectOf(course, isFrontCard)
+                        Box(Modifier.offset(r.x, r.y).size(r.width, r.height)
+                            .noRippleClickable { onCourseClick(course) }
+                            .semantics { contentDescription = CourseDisplayUtil.displayName(course, alias) })
+                        return@forEach
+                    }
+
                     if (isFrontCard) {
-                        // ---- 顶卡 / 顶层链组成员: 形态只改宽窄(STACK 同缩/RAIL 收窄;
-                        // 链式拼条态不缩), 矩形=自身区间几何。点击 = onCourseClick(course)
                         val topRect = rectOf(course, isFront = true)
                         ConflictCourseCard(
                             course = course,
@@ -709,12 +580,6 @@ fun ConflictClusterCard(
                             groupRows = groupRowsForCard
                         )
                     } else {
-                        // ---- 沉底卡: 同一矩形函数(hidden 与否同待遇)——尺寸只跟课走,
-                        // 切换只换层级, 多次往返几何不变。STACK 右下锚自身区间, RAIL 全宽。
-                        // 点击(v7.8) = 该课所在层整层上移(层代表 id 作为 override)。
-                        // v7.10.16m: FOLD 端态沉底(hidden=true)不渲染真卡 — 视觉本体收敛为
-                        // 虚线轮廓(见下方 DashOutline),此处只留透明命中区(点 = 该层置顶)。
-                        // 裸真卡尾巴(4-6 的 5-6 节)就是用户报的「重叠错位」。
                         val r = rectOf(course, isFront = false)
                         if (form == ConflictVariant.FOLD && item.laid.hidden) {
                             Box(
@@ -749,15 +614,11 @@ fun ConflictClusterCard(
                     }
                 }
                 is CourseDrawItem.Mark -> {
-                    // ---- Mark = hidden 课的命中区(视觉本体已在底卡/竖轨/折角层) ----
-                    // v5: 命中区锚**自身区间**(v4 锚簇格位是错的——短课命中区伸进它不占的节次)。
-                    // v7.8: 点击 = onPickTop(layerRepOf) 让整层上移。
                     val hiddenCourse = courseById[item.hiddenCourseId]?.course ?: return@forEach
+                    if (gridModes(hiddenCourse) == CompletedGridMode.Hide) return@forEach
                     if (item.variant == ConflictVariant.NONE) return@forEach
                     when (item.variant) {
                         ConflictVariant.STACK -> {
-                            // hit: 自身区间右下 36dp 见方,点击=该课置顶
-                            // (用户反馈 2026-09-09: ownTime 课按比例行坐标)
                             val g = rowGeomOf[hiddenCourse.id] ?: (0f to 1f)
                             val hit = conflictMarkRectFrac(
                                 startRowFrac = g.first,
@@ -779,8 +640,6 @@ fun ConflictClusterCard(
                             )
                         }
                         ConflictVariant.FOLD -> {
-                            // hit: 顶卡右上盲区(跟顶课走,与 flap 同锚;幅度=用户拖杆设置),点击=该 hidden 课置顶
-                            // (flap 视觉已提升到簇级——切换后 hidden 集空它也必须在)
                             val hit = foldSwitchHitArea(
                                 ConflictVariant.FOLD, colW.value, cellH.value, foldSize
                             ).let { (w, h) -> w.dp.coerceAtMost(colW) to h.dp.coerceAtMost(cellH) }
@@ -795,9 +654,6 @@ fun ConflictClusterCard(
                             )
                         }
                         ConflictVariant.RAIL -> {
-                            // v7.8.4 修订: RAIL 不再有侧边竖轨结构, 命中区复用 STACK 风格 —— 自身区间右下 36dp 见方。
-                            // 链组态下 hidden 课为空, 不会走到这里; 经典完全重叠 RAIL hit 走 STACK 同一矩形函数。
-                            // (用户反馈 2026-09-09: ownTime 课按比例行坐标)
                             val g = rowGeomOf[hiddenCourse.id] ?: (0f to 1f)
                             val hit = conflictMarkRectFrac(
                                 startRowFrac = g.first,
@@ -824,53 +680,39 @@ fun ConflictClusterCard(
             }
         }
 
-        // ---- FOLD flap 视觉(v6 簇级 / v7.4 逐成员): 右上角沿折痕内折——flap=该卡课色压暗
-        // (翻面),圆角折进来;缺角处露出底卡(含它自己的圆角)。挂在簇级而非 hidden Mark:
-        // 切换置顶后 hidden 集空,「折角的切换也得是折角」——形态跟设置走,flap 必须常在。
-        // v7.4(F3): fold 拼条态下链组每个可见成员都各自带 flap(「A/C 都折角」),
-        // flap 色取各自课色;非拼条态维持单 flap(顶卡)。
-        // 锚点补偿卡自身 2dp 外边距,与折角剪裁形对齐。
         if (form == ConflictVariant.FOLD) {
-            // v7.10.16m: flap 宿主 = 顶层课(单课层置顶)或拼条层全体成员(链组层置顶)。
-            // 拼条成员判定改 chainFront(hidden=true 的沉底成员不算,端态不折角)。
             val flapHosts: List<CourseEntity> = if (chainStripActive) {
                 drawList.filter { (it.chainFront && !it.hidden) || it.zRank == 0 }.map { it.course }
             } else listOf(topCourse)
-            // v7.10.16h 折角切换命中区(用户 2026-09-03): 拼条态(chainStripActive)下
-            // hidden 集恒空 → 经典 FOLD Mark 不生成,点折角符号/缺角空白落到顶卡
-            // clickable = 编辑课程,切换不可达。此处逐 flap 同锚叠命中区(每个折角成员
-            // 各一个角,每个都能点),点击 = 次层整层置顶(onPickTop)。
-            // v7.10.16m(用户报障「折角切换一次又重叠错位」): 命中区改**双向挂载** —
-            //   切走后(chainStripActive=false)折角区域必须仍可点切回,否则再点 = 编辑,
-            //   且端态无任何切换入口。挂载条件只看 switchTarget 存在;经典双课态
-            //   (hidden Mark 在场)不重复叠 — Mark 已覆盖同区域且语义更准(点谁置顶谁)。
             val nextLayerIndex = layerRepId.keys.sorted().getOrNull(1)
             val switchTarget = nextLayerIndex?.let { layerRepId[it] }
             val markPresent = hiddenItems.isNotEmpty()
             flapHosts.forEach { host ->
-                Canvas(
+                if(gridModes(host)!=CompletedGridMode.Hide) GridPageCanvas(
+                    pass = 1,
+                    inputs = listOf(courseColorOf(host), foldPressed),
                     modifier = Modifier
                         .offset(
                             x = colW - foldSizeDp - 2.dp,
                             y = cardYOf(host) + 2.dp
                         )
-                        .size(foldSizeDp)
+                        .size(foldSizeDp).hideCompletedGrid(gridModes(host))
                 ) {
                     val f = size.width
                     val c = FOLD_FLAP_CORNER_DP.dp.toPx()
                     val flap = Path().apply {
-                        moveTo(0f, 0f)              // 折痕上端(卡顶边)
-                        lineTo(f, f)                // 折痕下端(卡右边)
+                        moveTo(0f, 0f)
+                        lineTo(f, f)
                         lineTo(c, f)
-                        quadraticTo(0f, f, 0f, f - c) // 内折角保留圆角意象
+                        quadraticTo(0f, f, 0f, f - c)
                         close()
                     }
                     drawPath(flap, foldFlapColor(courseColorOf(host)))
-                    if (foldPressed || foldFocused) {
+                    if (foldPressed) {
                         drawPath(flap, colors.onSurface.copy(alpha = if (foldPressed) 0.08f else 0.06f))
                     }
                 }
-                if (!markPresent && switchTarget != null) {
+                if (!markPresent && switchTarget != null && gridModes(host) != CompletedGridMode.Hide) {
                     val hit = foldSwitchHitArea(
                         ConflictVariant.FOLD, colW.value, cellH.value, foldSize
                     ).let { (w, h) -> w.dp.coerceAtMost(colW) to h.dp.coerceAtLeast(0.dp).coerceAtMost(cellH) }
@@ -888,15 +730,9 @@ fun ConflictClusterCard(
             }
         }
 
-        // ---- FOLD 虚线轮廓: hidden 课的视觉本体(v7.10.16n 全折角定案) ----
-        // 用户 2026-09-01: 长顶短底时给底课画虚线。
-        // v7.10.16m: 虚线语义扩到一切被遮/收敛的 FOLD hidden 课。
-        // v7.10.16o(用户 2026-09-03 报障「短课在底部时虚线没了」): 删除 16m 的
-        // fullyCovered 跳过例外 — 16n 把一切非置顶课收敛成虚线占位后,被全遮的短课
-        // 恰恰是唯一视觉(裸真卡已废),再跳过 = 课彻底隐身。虚线 = FOLD hidden 课的
-        // 唯一存在形式,全遮/部分遮一律画。
         if (form == ConflictVariant.FOLD) {
             hiddenItems.forEach { hid ->
+                if(gridModes(hid.course)==CompletedGridMode.Hide) return@forEach
                 val hidH = cardHOf(hid.course.id)
                 DashOutline(
                     color = conflictBorderColor(courseColorOf(hid.course)),
@@ -905,27 +741,17 @@ fun ConflictClusterCard(
                             x = 2.dp,
                             y = cardYOf(hid.course) + 2.dp
                         )
-                        .size(width = colW - 4.dp, height = hidH - 4.dp)
+                        .size(width = colW - 4.dp, height = hidH - 4.dp).hideCompletedGrid(gridModes(hid.course))
                 )
             }
         }
 
-        // ---- RAIL 名字段: 用户 C 方案原话只描述胶囊大小, 不要求侧边竖轨/竖排汉字 ----
-        // v7.8.4 修订: 删除 RAIL 右缘彩色带 + 竖排汉字。
-        // 顶胶囊宽度收窄(RAIL_INSET), 底胶囊全宽 —— 课名都在胶囊上横排, 没有额外的右缘带。
-        // 命中区复用 STACK 右下 36dp 见方语义(见下方 Mark 分支, 已统一)。
-        // railOthers 字段仅作为 Mark 命中区命中集合使用, 此处不再渲染。
 
-        // ---- N 徽标(图层 N≥3 且存在被盖层): overlay 层右上,点击弹课名点选 ----
-        // v7.10.16r(issue#10, 用户 2026-09-04 定版;评审 #3 修订): 文案「+N」= 层数-2,
-        // 按层计不按课数(链组整组算一层),轮换中恒定 — 三层 +1 / 四层 +2。
-        // 气泡点击语义不变(弹课名列表),列表点选 = 「换来看」(把该层转到轮换序首位),
-        // 持久化默认置顶仍只走详情 radio。
-        if (showBadge) {
+        if (showBadge && cluster.courses.any {gridModes(it)!=CompletedGridMode.Hide}) {
             val styleIsFold = form == ConflictVariant.FOLD
             ConflictBadge(
                 hiddenCount = hiddenLayerN,
-                onClick = { showPicker = true },
+                onClick = { if (!readOnly) showPicker = true },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .offset(
@@ -945,9 +771,6 @@ fun ConflictClusterCard(
             onPick = { id ->
                 showPicker = false
                 if (clusterLayerCount >= 3) {
-                    // v7.10.16r: 气泡选课 = 「换来看」— 轮换步数使该课所在层转到基准序
-                    // 首位,会话态不落盘(层内任一成员反查层代表)。基准序是置顶感知序,
-                    // target=0 表示该层已在基准首位 → 步数 0 = 清轮换回基准,语义自洽。
                     val repId = layerRepIdOfCourse[id] ?: id
                     val target = baselineOrderIds.indexOf(repId)
                     if (target >= 0) onPickFromBadge(target)
@@ -959,12 +782,9 @@ fun ConflictClusterCard(
     }
 }
 
-/**
- * FOLD 虚线轮廓 — 被 top 课全遮的更短底课的真实占位提示(圆角虚线框,不接点击)。
- */
 @Composable
 private fun DashOutline(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
+    GridPageCanvas(modifier = modifier, inputs = color, pass = 2) {
         val r = CARD_CORNER_DP.dp.toPx()
         val path = Path().apply {
             addRoundRect(
@@ -984,11 +804,6 @@ private fun DashOutline(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * 簇内单课真卡 — 复用原 CourseOverlayCard 的取色/灰显/文案逻辑(渲染结构对齐,
- * 保持视觉一致;若后续收敛可让 CourseOverlayCard 改为转发到这里)。
- * 视觉修订 v4: shape 可注入(FOLD 折角剪裁形);自派生 1dp 细描边(每张真卡各一层)。
- */
 @Composable
 private fun ConflictCourseCard(
     course: CourseEntity,
@@ -1002,37 +817,40 @@ private fun ConflictCourseCard(
     val palette = SleepyTheme.palette
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
-    // issue#22: 同名课程多地点 — 用 groupRows 传同 groupId 全行,支持 AUTO/CUSTOM 模式取色
-    val bg = CourseColorUtil.displayFill(CourseColorUtil.pickCourseColorComposeWithGroupRows(
-        row = course,
-        groupRows = groupRows,
-        isDark = CourseColorUtil.isPaletteDark(palette),
-        neutralColor = colors.surfaceVariant,
-        colorless = AppPrefs.isCourseColorless(context)
-    ), CourseColorUtil.isPaletteDark(palette))
-    val fg = CourseColorUtil.textColorOn(bg, CourseColorUtil.isPaletteDark(palette), colors.onSurface)
-    // A dimmed overlapping card must remain opaque: alpha on the whole layer exposes
-    // hidden course names underneath. Resolve dimming into the surface/text colors.
-    val completed = LocalCourseCompleted.current(course)
-    val effectiveBg = com.imsx3d.classy.util.CourseDimming.color(bg, colors.surfaceContainerHigh, completed, isGrey)
-    val effectiveFg = com.imsx3d.classy.util.CourseDimming.color(fg, colors.surfaceContainerHigh, completed, isGrey)
+    val dark = CourseColorUtil.isPaletteDark(palette)
+    val appearance = AppPrefs.getCourseAppearance(context)
+    val source = courseCardSource(course,groupRows,appearance,dark,
+        com.imsx3d.classy.util.LocalCourseColorSlots.current[CourseColorUtil.colorSeed(course)])
+    val knownHoliday = LocalCourseHoliday.current(course)
+    val gridMode = LocalCompletedGridMode.current(course)
+    val skin = rememberCourseCardSkin(appearance,source,course,dark,
+        isGrey && !knownHoliday,isGrey && knownHoliday,groupRows)
+    val scenePaint = if (gridMode == CompletedGridMode.Off) com.imsx3d.classy.ui.classy.background.LocalScheduleScenePreview.current?.card(
+        course.id,CourseColorUtil.colorSeed(course).hashCode(),skin,LocalCourseProgress.current(course))
+        else null
+    val effectiveBg = skin.fill
+    val effectiveFg = scenePaint?.ink ?: skin.ink
     val titleAlignment = if (AppPrefs.isCourseTitleCentered(context)) Alignment.Center else Alignment.TopCenter
     val holidayStyle = AppPrefs.getHolidayStyle(context)
     val textDecoration = if (isGrey && holidayStyle == "strikethrough") TextDecoration.LineThrough else null
     val subInfo = AppPrefs.getGridSubInfo(context)
-    val subText = when (subInfo) {
-        "room" -> course.room
-        "teacher" -> course.teacher
-        else -> ""
-    }
-    // issue#26: 冲突卡属网格场景 — 跟随网格别名开关(与 CourseOverlayCard 同步)
+    val subText = GridCourseInfo.from(subInfo).fields(course.room, course.teacher).first
     val name = CourseDisplayUtil.displayName(course, AppPrefs.isGridUseAlias(context))
+
+    if(LocalCourseGridPage.current!=null && scenePaint==null) {
+        GridConflictCard(name,subText,skin,shape,
+            MaterialTheme.typography.labelSmall.copy(fontWeight=FontWeight.SemiBold,lineHeight=15.sp,textDecoration=textDecoration),
+            MaterialTheme.typography.labelSmall.copy(textDecoration=textDecoration,textAlign=TextAlign.Center),
+            AppPrefs.isCourseTitleCentered(context),gridMode,switchSource,modifier,LocalCourseProgress.current(course),onClick)
+        return
+    }
 
     Box(
         modifier = modifier
+            .hideCompletedGrid(gridMode)
             .padding(2.dp)
             .clip(shape)
-            .background(effectiveBg)
+            .then(scenePaint?.surface ?: Modifier.courseCardSurface(skin,shape))
             .border(CARD_BORDER_DP.dp, conflictBorderColor(effectiveBg), shape)
             .then(if (switchSource == null) Modifier.noRippleClickable(onClick)
                 else Modifier.conflictSwitchClickable(switchSource, paint = true, onClick = onClick))
@@ -1043,7 +861,6 @@ private fun ConflictCourseCard(
                 text = name,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.SemiBold,
-                    // 冲突卡是密排场景：字号走 labelSmall(11)，行高单独收到 15sp（1.36×，仍 ≥R6 的 1.3×）
                     lineHeight = 15.sp,
                     textDecoration = textDecoration
                 ),
@@ -1085,35 +902,34 @@ private fun ConflictCourseCard(
     }
 }
 
-/**
- * v7.8.4 修订: VerticalRailName 已删除。
- * RAIL 不再有侧边竖轨 + 竖排汉字, 所有课名都画在胶囊内部横排(由 ConflictCourseCard 负责)。
- * 函数彻底移除, 防止未来误用。
- */
 
-/**
- * N 徽标(N≥3) — 右上角小气泡,bg-elevated 类底色(surface token)+onSurface 文字。
- * v7.10.16r(issue#10): 文案 = 「+被盖人数」(三层 +1 / 四层 +2),不再是绝对层数;
- * 宽度随文案自适应(1 位数圆形,2 位数横向胶囊),仍为中性浮起样式。
- */
 @Composable
 private fun ConflictBadge(hiddenCount: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val single = hiddenCount in 0..9
     val label = stringResource(R.string.conflict_choose_visible)
+    if(LocalCourseGridPage.current!=null) {
+        GridPageBadge("+$hiddenCount",colors.surface,colors.onSurface,
+            MaterialTheme.typography.labelSmall.copy(fontSize=BADGE_FONT_SP.sp),ClassyShapes.capsule,
+            modifier.then(if(single) Modifier.size(BADGE_SIZE_DP.dp)
+                else Modifier.height(BADGE_SIZE_DP.dp).width(BADGE_SIZE_DP.dp*1.7f))
+                .semantics {contentDescription=label;role=Role.Button},onClick)
+        return
+    }
     Box(
         modifier = modifier
             .then(
                 if (single) Modifier.size(BADGE_SIZE_DP.dp)
                 else Modifier.height(BADGE_SIZE_DP.dp).width(BADGE_SIZE_DP.dp * 1.7f)
             )
-            .clip(RoundedCornerShape(50))
-            .background(colors.surface)
+            .clip(ClassyShapes.capsule)
+            .then(if(LocalCourseGridPage.current!=null) Modifier.gridPagePaint(inputs=colors.surface,shape=ClassyShapes.capsule) {drawRect(colors.surface)}
+                else Modifier.background(colors.surface))
             .semantics { contentDescription = label; role = Role.Button }
             .noRippleClickable(onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(
+        GridPageLabel(
             text = "+$hiddenCount",
             modifier = Modifier.clearAndSetSemantics {},
             style = MaterialTheme.typography.labelSmall.copy(fontSize = BADGE_FONT_SP.sp),
@@ -1123,33 +939,20 @@ private fun ConflictBadge(hiddenCount: Int, onClick: () -> Unit, modifier: Modif
     }
 }
 
-/**
- * N 徽标弹窗 — AlertDialog 列簇内全部课课名点选,点选 → onPickTop(id) 关弹窗。
- * UI 逐行对齐 ScheduleScreen TableSwitcherDialog(2026-09-04 用户定版):
- * 行 = Row(文本 weight1 + 当前顶层 Check 18dp), 顶层 primaryContainer /
- * 其余 surfaceContainer 背景, confirmButton 留空(无取消钮)。
- * 「选中」= 当前轮换序(无轮换即基准序)顶层代表; 同层成员与层代表同背景
- * (点击按层上移,选中态与操作语义一致), Check 只标层代表。
- */
 @Composable
 private fun ConflictCoursePickerDialog(
     courses: List<CourseEntity>,
     layerRepIdOfCourse: Map<Long, Long>,
     topRepId: Long,
+    details: Boolean = false,
     onDismiss: () -> Unit,
     onPick: (Long) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        titleContentColor = colors.onSurface,
-        textContentColor = colors.onSurfaceVariant,
-        title = { Text(stringResource(R.string.import_conflicts)) },
-        text = {
+    ConflictDetailCarrier(stringResource(R.string.import_conflicts),onDismiss) { closeThen ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 360.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -1160,10 +963,13 @@ private fun ConflictCoursePickerDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .semantics { selected = isTopLayer; role = Role.RadioButton }
+                            .semantics {
+                                if (!details) selected = isTopLayer
+                                role = if (details) Role.Button else Role.RadioButton
+                            }
                             .clip(SleepyTheme.shapes.small)
                             .background(if (isTopLayer) colors.primaryContainer else colors.surfaceContainer)
-                            .noRippleClickable { onPick(course.id) }
+                            .noRippleClickable { closeThen {onPick(course.id)} }
                             .padding(vertical = 10.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1186,13 +992,39 @@ private fun ConflictCoursePickerDialog(
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = {}
-    )
+    }
 }
 
-/** Transparent targets share interactions with their actual card/flap surface. */
+@Composable private fun ConflictDetailCarrier(title: String,onDismiss: () -> Unit,
+    content: @Composable (((() -> Unit) -> Unit)) -> Unit) {
+    val progress=remember {androidx.compose.animation.core.Animatable(0f)}
+    val scope=androidx.compose.runtime.rememberCoroutineScope()
+    val reduced=com.imsx3d.classy.ui.classy.glass.LocalClassyGlass.current?.reducedMotion==true ||
+        !android.animation.ValueAnimator.areAnimatorsEnabled()
+    var closing by remember {mutableStateOf(false)}
+    fun closeThen(action: () -> Unit) {
+        if(closing)return
+        closing=true
+        scope.launch {
+            progress.animateTo(0f,if(reduced)androidx.compose.animation.core.tween(com.imsx3d.classy.ui.classy.ClassyMotion.fadeMillis)
+                else com.imsx3d.classy.ui.classy.ClassyMotion.sheet.spec())
+            onDismiss();action()
+        }
+    }
+    CourseDetailCarrier(requested = true, onDismiss = { closeThen {} }) {
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            progress.animateTo(1f,if(reduced)androidx.compose.animation.core.tween(com.imsx3d.classy.ui.classy.ClassyMotion.fadeMillis)
+                else com.imsx3d.classy.ui.classy.ClassyMotion.sheet.spec())
+        }
+        CourseDetailSurface(progress.value,reduced,{closeThen {}}) {
+            Column(Modifier.fillMaxWidth().padding(horizontal=24.dp).padding(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                com.imsx3d.classy.ui.classy.ClassyOverlayTitle(title)
+                content {action ->closeThen(action)}
+            }
+        }
+    }
+}
+
 @Composable
 private fun Modifier.conflictSwitchClickable(
     source: MutableInteractionSource,
@@ -1200,13 +1032,95 @@ private fun Modifier.conflictSwitchClickable(
     onClick: () -> Unit,
 ): Modifier {
     val pressed by source.collectIsPressedAsState()
-    val focused by source.collectIsFocusedAsState()
-    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (pressed) 0.08f else 0.06f)
+
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val label = stringResource(R.string.conflict_switch_visible)
-    return semantics { if (!paint) contentDescription = label }
-        .drawWithContent {
+    val feedback=if(LocalCourseGridPage.current!=null && paint)
+        Modifier.gridPagePaint(inputs=listOf(color, pressed),shape=ClassyShapes.rounded(CARD_CORNER_DP.dp)) {
+            if(pressed) drawRect(color)
+        } else Modifier.drawWithContent {
             drawContent()
-            if (paint && (pressed || focused)) drawRect(color)
-        }.clickable(interactionSource = source, indication = null,
+            if (paint && pressed) drawRect(color)
+        }
+    return semantics { if (!paint) contentDescription = label }.then(feedback)
+        .clickable(interactionSource = source, indication = null,
             role = Role.Button, onClickLabel = label, onClick = onClick)
+}
+
+
+@Composable
+private fun MainConflictCourseCard(ordered: List<CourseEntity>, groupRows: List<CourseEntity>, skins: Map<Long,CourseCardSkin>,
+    modifier: Modifier, isGrey: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val progress = LocalCourseProgress.current
+    val primary = reviewPrimaryCourse(ordered) { progress(it) != null }
+    val label = stringResource(R.string.conflict_course_count, ordered.size)
+    val colors = glasenseM3Scheme()
+    val skin = skins.getValue(primary.id)
+    val sceneAccent = com.imsx3d.classy.ui.classy.LocalSceneAccent.current
+    val badge = remember(colors.primary, colors.primaryContainer, skin, sceneAccent) {
+        val surfaces = listOf(skin.fill, skin.progressFill).flatMap { fill ->
+            listOf(fill, Color(com.imsx3d.classy.ui.classy.background.BackgroundContrast.over(
+                androidx.compose.ui.graphics.Color.White.toArgb(), skin.gradient?.firstOrNull()?.alpha ?: 0f, fill.toArgb())))
+        }
+        if (sceneAccent != null) {
+            val fill = sceneAccent.color(com.imsx3d.classy.ui.classy.AccentRole.Selection,surfaces,3.1f,name="conflict.mark").color
+            fill to reviewSurfaceInk(fill)
+        } else conflictBadgeColors(colors.primary, colors.primaryContainer, surfaces)
+    }
+    Box(modifier.hideCompletedGrid(LocalCompletedGridMode.current(primary))) {
+        CourseOverlayCard(primary, onClick, Modifier.fillMaxSize().semantics { contentDescription = label },
+            isGrey, AppPrefs.getGridScale(context), AppPrefs.getGridCornerRatio(context), groupRows)
+        if(LocalCourseGridPage.current!=null && LocalCompletedGridMode.current(primary)!=CompletedGridMode.Hide) {
+            val anchors=LocalCourseDetailAnchors.current
+            GridPageBadge(ordered.size.toString(),badge.first,badge.second,
+                MaterialTheme.typography.bodyLarge.copy(fontSize=10.sp,lineHeight=12.sp,fontWeight=FontWeight.Bold),
+                ClassyShapes.capsule,Modifier.align(Alignment.TopEnd).padding(3.dp).size(16.dp).clearAndSetSemantics {}) {
+                anchors?.select(primary.id);onClick()
+            }
+        } else if(LocalCourseGridPage.current==null) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(16.dp)
+            .clip(ClassyShapes.capsule).background(badge.first)
+            .clearAndSetSemantics {},
+            contentAlignment = Alignment.Center) {
+            GridPageLabel(ordered.size.toString(), color = badge.second,
+                style=MaterialTheme.typography.bodyLarge.copy(fontSize=10.sp,lineHeight=12.sp,fontWeight=FontWeight.Bold),
+                maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+@Composable
+private fun ConflictReviewCard(review: ConflictReview, ordered: List<CourseEntity>,
+    skins: Map<Long,CourseCardSkin>, modifier: Modifier, isGrey: Boolean, onClick: () -> Unit) {
+    val dark = CourseColorUtil.isPaletteDark(SleepyTheme.palette)
+    val surface = reviewNeutralSurface(skins.values.map { it.fill },dark)
+    val ink = if (com.imsx3d.classy.ui.classy.background.BackgroundContrast.ratio(Color.Black.toArgb(),surface.toArgb()) >= 4.5f)
+        Color.Black else Color.White
+    val label = stringResource(R.string.conflict_course_count,ordered.size)
+    val slots = com.imsx3d.classy.util.LocalCourseColorSlots.current
+    val fills = ordered.map { course ->
+        val source = courseCardSource(course,ordered,com.imsx3d.classy.util.CourseAppearance.FILL,dark,
+            slots[CourseColorUtil.colorSeed(course)])
+        rememberCourseCardSkin(com.imsx3d.classy.util.CourseAppearance.FILL,source,course,dark,
+            false,LocalCourseHoliday.current(course),ordered).fill
+    }
+    Box(modifier) {
+            Box(Modifier.fillMaxSize().padding(1.5.dp).clip(SleepyTheme.shapes.medium)
+                .background(surface).noRippleClickable(onClick).semantics { contentDescription=label;role=Role.Button }) {
+                if (review == ConflictReview.Bands) Row(Modifier.fillMaxSize()) {
+                    fills.forEach { fill -> Box(Modifier.weight(1f).fillMaxSize().background(fill)) }
+                } else Row(Modifier.align(Alignment.BottomCenter).padding(4.dp).fillMaxWidth().height(3.dp)) {
+                    ordered.forEach { course -> Box(Modifier.weight(1f).fillMaxSize().background(
+                        CourseColorUtil.softenedIndicator(skins.getValue(course.id).stripe ?: skins.getValue(course.id).fill,surface))) }
+                }
+                Column(Modifier.align(Alignment.Center).then(if(review==ConflictReview.Bands)
+                    Modifier.clip(ClassyShapes.capsule).background(surface).padding(horizontal=5.dp,vertical=2.dp) else Modifier),
+                    horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text(ordered.size.toString(),color=ink,fontSize=20.sp,lineHeight=24.sp,
+                        fontWeight=FontWeight.Bold,maxLines=1,softWrap=false)
+                    if(review==ConflictReview.Neutral) Text(stringResource(R.string.conflict_course_unit),color=ink,
+                        style=MaterialTheme.typography.labelSmall, maxLines=1,softWrap=false)
+                }
+            }
+    }
 }

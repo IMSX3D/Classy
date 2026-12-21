@@ -1,9 +1,5 @@
 package com.imsx3d.classy.data.jw
 
-/** SWJTU Xipu/Jiuli standard from 2025-2026 semester 1.
- * Source: https://news.swjtu.edu.cn/info/1020/80965.htm
- * Only used if the school's API supplies no periods; confirmation remains editable.
- */
 internal object SwjtuPeriodFallback {
     fun forSchool(url: String): List<Triple<Int, String, String>> {
         if (runCatching { java.net.URI(url).host }.getOrNull() != "yhxt.swjtu.edu.cn") return emptyList()

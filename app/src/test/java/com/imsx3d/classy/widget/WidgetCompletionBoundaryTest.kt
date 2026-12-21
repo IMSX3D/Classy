@@ -20,9 +20,11 @@ class WidgetCompletionBoundaryTest {
             WidgetBoundaryScheduler.nextRefreshAt(listOf(LocalTime.of(9, 0)), now))
     }
 
-    @Test fun `already finished boundary is skipped to avoid alarm loop`() {
+    @Test fun `finished end advances to the next course end without an alarm loop`() {
         val ten = now.withHour(10).withMinute(0).withSecond(0)
         assertEquals(ten.plusHours(1), WidgetBoundaryScheduler.nextRefreshAt(
             listOf(LocalTime.of(10, 0), LocalTime.of(11, 0)), ten))
+        assertEquals(ten.plusHours(1), WidgetBoundaryScheduler.nextRefreshAt(
+            listOf(LocalTime.of(10, 0), LocalTime.of(11, 0)), ten.plusSeconds(1)))
     }
 }

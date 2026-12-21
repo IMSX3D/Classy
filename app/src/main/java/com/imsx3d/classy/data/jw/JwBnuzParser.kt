@@ -1,23 +1,8 @@
+// Classy adaptation of WakeUp / dIT8Zv/WakeupSchedule_BUPT (Apache-2.0), Copyright YZune(杨增). See PARSERS_NOTICE.json.
 package com.imsx3d.classy.data.jw
 
 import org.jsoup.Jsoup
 
-/**
- * 北京师范大学珠海分校（BNUZ）解析器 — T3。
- *
- * 协议：JwProtocol.TYPE_BNUZ = "bnuz"
- * 上游：dIT8Zv/WakeupSchedule_BUPT (Apache-2.0) BNUZParser.kt
- *
- * 页面结构：table[id=table1]，列=星期(countDay 1..7)，行=节次。
- * 表头行 td="时间"/"星期一".. 被 OTHER_HEADER 跳过；纯数字 td 是节次行头。
- * 课程 td html 形如：
- *   <span>&nbsp;</span>课名<br>教师{1-16周}<br>教室(2节)<br>[教师{周次}<br>教室(2节)<br>]...
- *   substringAfter("</span>").substringBeforeLast("<br>").split("<br>")
- *   → infos[0]=课名, (infos[i], infos[i+1]) i=1,3,5.. = (教师+周次, 教室+节数) 对
- * 周次 item：含 '-' → 范围；单值 → start=end；含'单'→type=1 含'双'→type=2。
- *
- * 对上游偏离：table1 null 返回空；无 </span> 的 td 跳过；step 解析 toIntOrNull 防崩。
- */
 class JwBnuzParser(source: String) : JwParser(source) {
 
     override fun generateCourseList(): List<JwCourse> {
@@ -38,12 +23,12 @@ class JwBnuzParser(source: String) : JwParser(source) {
                 if (NODE_PATTERN.matches(courseValue)) { node = courseValue.toInt(); countFlag = true; continue }
 
                 val tdHtml = td.html()
-                if (!tdHtml.contains("</span>")) { countDay++; continue }   // B2 修复
+                if (!tdHtml.contains("</span>")) { countDay++; continue }
                 val infos = tdHtml.substringAfter("</span>")
                     .substringBeforeLast("<br>")
                     .split("<br>")
                     .map { it.trim() }
-                    .filter { it.isNotBlank() }                              // B4 规范化
+                    .filter { it.isNotBlank() }
                 if (infos.isEmpty()) { countDay++; continue }
                 val courseName = infos[0]
 
@@ -57,10 +42,9 @@ class JwBnuzParser(source: String) : JwParser(source) {
                     val teacher = teacherAndWeek.substringBefore('{').trim()
                     val weekStr = teacherAndWeek.substringAfter('{').substringBefore('}').trim()
 
-                    // B3 修复：无 "(N节)" 后缀时丢弃该 section（上游抛 NumberFormatException 整表崩）
                     val step = roomStr.substringAfterLast('(').substringBeforeLast('节')
                         .trim().toIntOrNull()
-                    if (step == null) { i += 2; continue }   // continue 作用于 while：跳过此 section 继续扫
+                    if (step == null) { i += 2; continue }
                     val room = roomStr.substringBeforeLast('(').trim()
 
                     for (wp in weekStr.split(',')) {
@@ -105,7 +89,6 @@ class JwBnuzParser(source: String) : JwParser(source) {
         )
     }
 
-    /** T8: #table1 + span 结构 = 100; es.bnuz = 90 */
     override fun confidence(): Int = try {
         val doc = org.jsoup.Jsoup.parse(source)
         val table1 = doc.getElementById("table1")

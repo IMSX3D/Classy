@@ -6,16 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 自定义主题存储 Core 纯 JVM 测试 — JSON 序列化/反序列化与 upsert/delete 语义。
- *
- * 模式同 WidgetBindingCoreTest:所有逻辑在纯 JVM 的 [CustomThemeCore],
- * CustomThemeStore 只是 SharedPreferences 门面(薄壳,行为由 SDK 保证)。
- *
- * 损坏 JSON 容错语义对齐 HolidayManager.diskCache 的 try-catch 返回空列表
- * (memory: holiday 解析模式);坏行跳过、好行保留对齐 HolidayManager.parseEntries
- * 的 skip-bad-rows 行为。
- */
 class CustomThemeCoreTest {
 
     private val sample = CustomTheme(
@@ -29,12 +19,10 @@ class CustomThemeCoreTest {
         createdAt = 1700000000L
     )
 
-    // ── 序列化形状契约 ──
 
     @Test
     fun serialized_json_contains_all_documented_fields() {
         val json = CustomThemeCore.toJson(listOf(sample))
-        // 设计文档定的 8 字段形状,key 名是跨版本存储契约,禁改名
         listOf("id", "name", "primary", "secondary", "tertiary", "surfaceHue", "surfaceChroma", "createdAt")
             .forEach { field ->
                 assertTrue("serialized JSON must contain field \"$field\"", json.contains("\"$field\""))
@@ -57,14 +45,12 @@ class CustomThemeCoreTest {
         assertEquals(listOf(sample.id, second.id), parsed.map { it.id })
     }
 
-    // ── 容错语义 ──
 
     @Test
     fun malformed_json_returns_empty_list() {
         assertTrue(CustomThemeCore.parse("{not json").isEmpty())
         assertTrue(CustomThemeCore.parse("").isEmpty())
         assertTrue(CustomThemeCore.parse("null").isEmpty())
-        // 对象而非数组 — 形状错同样容错为空
         assertTrue(CustomThemeCore.parse("""{"id":"x"}""").isEmpty())
     }
 
@@ -83,7 +69,6 @@ class CustomThemeCoreTest {
 
     @Test
     fun missing_optional_fields_fall_back_to_defaults() {
-        // 容错宽容:缺 surfaceHue/Chroma/createdAt 不整行丢弃(向后兼容旧版本数据)
         val json = """[{"id":"minimal","name":"M","primary":"#AABBCC","secondary":"#112233","tertiary":"#445566"}]"""
         val parsed = CustomThemeCore.parse(json)
         assertEquals(1, parsed.size)
@@ -93,7 +78,6 @@ class CustomThemeCoreTest {
         assertEquals(0L, theme.createdAt)
     }
 
-    // ── upsert / delete 语义 ──
 
     @Test
     fun upsert_existing_id_replaces_in_place() {
@@ -132,7 +116,6 @@ class CustomThemeCoreTest {
         org.junit.Assert.assertFalse(CustomThemeCore.delete(list, "missing"))
     }
 
-    // ── getById ──
 
     @Test
     fun get_by_id_finds_exact_match() {

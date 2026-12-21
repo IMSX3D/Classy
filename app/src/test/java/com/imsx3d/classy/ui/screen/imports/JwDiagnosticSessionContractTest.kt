@@ -6,12 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * 诊断会话 ring buffer 契约 — 记录 WebView 加载期间网络请求 + console 输出。
- *
- * 边加载边记: 请求在页面加载时就发,失败时才想抓已经晚了——必须边加载边记。
- * ring buffer 上限各 500 条,超则丢最旧。
- */
 class JwDiagnosticSessionContractTest {
 
     private val source: String = sequenceOf(
@@ -61,7 +55,6 @@ class JwDiagnosticSessionContractTest {
 
     @Test
     fun diagnostic_session_thread_safe() {
-        // WebView interceptor / console callback 在后台线程调用,必须有线程安全措施
         assertTrue(
             "必须使用线程安全机制 (synchronized / ConcurrentLinkedQueue / CopyOnWriteArrayList)",
             Regex("""synchronized|ConcurrentLinkedQueue|ConcurrentLinkedDeque|CopyOnWriteArrayList|Collections\.synchronized""").containsMatchIn(source)

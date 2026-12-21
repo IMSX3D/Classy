@@ -1,5 +1,6 @@
 package com.imsx3d.classy.ui.screen.mine
 
+import com.imsx3d.classy.ui.component.SettingsResetFeedback
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -8,24 +9,25 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,8 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -43,18 +43,24 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.imsx3d.classy.R
 import com.imsx3d.classy.SleepyApp
 import com.imsx3d.classy.data.entity.CourseEntity
 import com.imsx3d.classy.ui.component.SettingsGroupCard
 import com.imsx3d.classy.ui.component.SettingsGroupRow
 import com.imsx3d.classy.ui.component.SettingsNoteRow
+import com.imsx3d.classy.ui.component.SettingsResetRow
 import com.imsx3d.classy.ui.component.SettingsRowDivider
-import com.imsx3d.classy.ui.component.SettingsScaffold
+import com.imsx3d.classy.ui.component.SettingsFamilyScaffold
 import com.imsx3d.classy.ui.component.SettingsSwitchRow
 import com.imsx3d.classy.ui.theme.SleepyTheme
 import com.imsx3d.classy.ui.theme.noRippleClickable
 import com.imsx3d.classy.util.AppPrefs
+import com.imsx3d.classy.util.ScheduleMoment
+import com.imsx3d.classy.widget.notification.BeforeClassNotificationPolicy
 import com.imsx3d.classy.util.DateUtils
 import com.imsx3d.classy.util.TimeTableUtils
 import com.imsx3d.classy.widget.WidgetTableResolver
@@ -70,7 +76,6 @@ import java.time.format.DateTimeFormatter
 
 private enum class DailyReminderTimeTarget { Today, Tomorrow }
 
-/** 真实课表存在时，提醒设置页用来生成示例的最小数据集。 */
 private data class ReminderSchedulePreview(
     val today: ReminderDayPreview,
     val tomorrow: ReminderDayPreview,
@@ -94,7 +99,7 @@ private suspend fun loadReminderSchedulePreview(): ReminderSchedulePreview? = wi
     val allCourses = runCatching {
         SleepyApp.get().repository.getCourses(table.id)
     }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return@withContext null
-    val nodes = TimeTableUtils.parseNodes(table.timeJson)
+    val timeJson = table.timeJson
     val today = LocalDate.now()
 
     fun coursesOn(date: LocalDate): List<CourseEntity> {
@@ -104,7 +109,7 @@ private suspend fun loadReminderSchedulePreview(): ReminderSchedulePreview? = wi
         val week = DateUtils.currentWeek(table.startDate, date)
         return allCourses
             .filter { it.day == DateUtils.todayDayOfWeek(date) && it.inWeek(week) }
-            .sortedWith(compareBy<CourseEntity> { courseStartTime(it, nodes) ?: LocalTime.MAX }.thenBy { it.startNode })
+            .sortedWith(compareBy<CourseEntity> { courseStartTime(it, timeJson) ?: LocalTime.MAX }.thenBy { it.startNode })
     }
 
     fun dayPreview(date: LocalDate): ReminderDayPreview {
@@ -113,7 +118,7 @@ private suspend fun loadReminderSchedulePreview(): ReminderSchedulePreview? = wi
             ReminderCoursePreview(
                 date = date,
                 course = course,
-                startTime = courseStartTime(course, nodes)?.format(PREVIEW_TIME_FORMAT) ?: "--:--"
+                startTime = courseStartTime(course, timeJson)?.format(PREVIEW_TIME_FORMAT) ?: "--:--"
             )
         }
         return ReminderDayPreview(date = date, courses = courses, firstCourse = first)
@@ -125,7 +130,7 @@ private suspend fun loadReminderSchedulePreview(): ReminderSchedulePreview? = wi
         val date = today.plusDays(offset.toLong())
         val candidate = coursesOn(date)
             .mapNotNull { course ->
-                val start = courseStartTime(course, nodes) ?: return@mapNotNull null
+                val start = courseStartTime(course, timeJson) ?: return@mapNotNull null
                 if (offset == 0 && !start.isAfter(LocalTime.now())) return@mapNotNull null
                 ReminderCoursePreview(date, course, start.format(PREVIEW_TIME_FORMAT))
             }
@@ -143,14 +148,8 @@ private suspend fun loadReminderSchedulePreview(): ReminderSchedulePreview? = wi
     )
 }
 
-private fun courseStartTime(course: CourseEntity, nodes: List<TimeTableUtils.NodeTime>): LocalTime? {
-    if (course.ownTime && course.startTime.isNotBlank()) {
-        return runCatching {
-            LocalTime.parse(course.startTime, DateTimeFormatter.ofPattern("H:mm"))
-        }.getOrNull()
-    }
-    return nodes.find { it.node == course.startNode }?.start
-}
+private fun courseStartTime(course: CourseEntity, timeJson: String): LocalTime? =
+    ScheduleMoment.lesson(course, timeJson)?.start
 
 private val PREVIEW_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -176,7 +175,9 @@ private fun buildDailyPreviewText(
 
 private fun buildBeforeClassPreviewText(
     context: Context,
-    preview: ReminderSchedulePreview
+    preview: ReminderSchedulePreview,
+    minutes: Int,
+    surface: BeforeClassNotificationPolicy.Surface
 ): String {
     val next = preview.nextClass ?: return context.getString(R.string.reminder_before_class_preview_dynamic_no_course)
     val dateLabel = context.getString(
@@ -185,36 +186,57 @@ private fun buildBeforeClassPreviewText(
         DateUtils.localizedDay(next.date.dayOfWeek.value, context)
     )
     val courseName = next.course.courseName.ifBlank { context.getString(R.string.default_course_name) }
-    return "$dateLabel\n" + com.imsx3d.classy.widget.notification.NotificationCopy.expanded(
-        courseName, next.startTime, next.course.room, next.course.teacher)
+    return "$dateLabel\n$courseName\n" + com.imsx3d.classy.widget.notification.NotificationCopy.beforeClassPreview(
+        context, minutes, next.startTime, next.course.room, surface)
 
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReminderScreen(onBack: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
+    var resetVersion by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val setupDialog = com.imsx3d.classy.ui.classy.rememberClassyOverlayState()
+    fun offerBackgroundSetup(manualEnable: Boolean) {
+        if (!setupDialog.isOpen && com.imsx3d.classy.widget.notification.ReminderDeliveryLog.claimSetup(context, manualEnable))
+            setupDialog.open()
+    }
+    LaunchedEffect(Unit) {
+        if (AppPrefs.isReminderEnabled(context) && (AppPrefs.isDailyReminderEnabled(context) || BeforeClassNotificationPolicy.enabled(context)))
+            offerBackgroundSetup(false)
+    }
+    ReminderSetupDialog(setupDialog)
 
-    var masterEnabled by remember { mutableStateOf(AppPrefs.isReminderEnabled(context)) }
-    var dailyEnabled by remember { mutableStateOf(AppPrefs.isDailyReminderEnabled(context)) }
-    var todayEnabled by remember { mutableStateOf(AppPrefs.isTodayReminderEnabled(context)) }
-    var dailyTime by remember { mutableStateOf(AppPrefs.getDailyReminderTime(context)) }
-    var tomorrowEnabled by remember { mutableStateOf(AppPrefs.isTomorrowReminderEnabled(context)) }
-    var tomorrowTime by remember { mutableStateOf(AppPrefs.getTomorrowReminderTime(context)) }
-    var beforeClassEnabled by remember { mutableStateOf(AppPrefs.isBeforeClassEnabled(context)) }
-    var beforeClassMinutes by remember { mutableStateOf(AppPrefs.getBeforeClassMinutes(context)) }
+    var masterEnabled by remember(resetVersion) { mutableStateOf(AppPrefs.isReminderEnabled(context)) }
+    var dailyEnabled by remember(resetVersion) { mutableStateOf(AppPrefs.isDailyReminderEnabled(context)) }
+    var todayEnabled by remember(resetVersion) { mutableStateOf(AppPrefs.isTodayReminderEnabled(context)) }
+    var dailyTime by remember(resetVersion) { mutableStateOf(AppPrefs.getDailyReminderTime(context)) }
+    var tomorrowEnabled by remember(resetVersion) { mutableStateOf(AppPrefs.isTomorrowReminderEnabled(context)) }
+    var tomorrowTime by remember(resetVersion) { mutableStateOf(AppPrefs.getTomorrowReminderTime(context)) }
+    var beforeClassEnabled by remember(resetVersion) { mutableStateOf(BeforeClassNotificationPolicy.enabled(context)) }
+    var beforeClassMinutes by remember(resetVersion) { mutableStateOf(AppPrefs.getBeforeClassMinutes(context)) }
     var timePickerTarget by rememberSaveable { mutableStateOf<DailyReminderTimeTarget?>(null) }
     var minutesDialog by rememberSaveable { mutableStateOf(false) }
-    // 提前分钟输入态：用 TextFieldValue 而不是 String —— String 版内部初值是 selection=0，
-    // 自动聚焦后光标停在"10"前面，再敲数字会变成"510"（UI-26a 真机发现）。
     var minutesInput by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(beforeClassMinutes.toString())) }
-    var fluidEnabled by remember { mutableStateOf(AppPrefs.isBeforeClassFluidEnabled(context)) }
-    var bannerEnabled by remember { mutableStateOf(AppPrefs.isBeforeClassBannerEnabled(context)) }
-    var fluidPrimary by remember { mutableStateOf(AppPrefs.getBeforeClassFluidPrimary(context)) }
+    var fluidEnabled by remember(resetVersion) { mutableStateOf(BeforeClassNotificationPolicy.liveEnabled(context)) }
+    val showReset = remember(resetVersion, masterEnabled, dailyEnabled, todayEnabled, dailyTime,
+        tomorrowEnabled, tomorrowTime, beforeClassEnabled, beforeClassMinutes, fluidEnabled) {
+        AppPrefs.hasNonDefaultReminderSettings(context)
+    }
+    var promotionAllowed by remember { mutableStateOf(BeforeClassNotificationPolicy.promotionAllowed(context)) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                promotionAllowed = BeforeClassNotificationPolicy.promotionAllowed(context)
+                com.imsx3d.classy.diagnostics.DiagnosticReminderGates.observe(context)
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     var schedulePreview by remember { mutableStateOf<ReminderSchedulePreview?>(null) }
 
-    // 示例只读取当前课表，不参与提醒调度；无可分析课表时保留资源中的通用示例。
     LaunchedEffect(Unit) {
         schedulePreview = loadReminderSchedulePreview()
     }
@@ -225,26 +247,28 @@ fun ReminderScreen(onBack: () -> Unit) {
     val tomorrowPreviewText = schedulePreview?.let {
         buildDailyPreviewText(context, it.tomorrow, R.string.reminder_preview_tomorrow_date)
     } ?: stringResource(R.string.reminder_tomorrow_preview)
+    val previewSurface = BeforeClassNotificationPolicy.select(Build.VERSION.SDK_INT, fluidEnabled, promotionAllowed)
     val beforeClassPreviewText = schedulePreview?.let {
-        buildBeforeClassPreviewText(context, it)
-    } ?: stringResource(R.string.reminder_before_class_preview)
+        buildBeforeClassPreviewText(context, it, beforeClassMinutes, previewSurface)
+    } ?: stringResource(R.string.notification_before_class_preview,
+        com.imsx3d.classy.widget.notification.NotificationCopy.beforeClassPreview(
+            context, beforeClassMinutes, "10:00", "A101", previewSurface))
 
-    // 输入框唯一的写入口：只留数字、最多 3 位，且光标恒在末尾（数字字段的追加式输入语义）
     fun setMinutesInput(text: String) {
         val digits = text.filter { it.isDigit() }.take(3)
         minutesInput = TextFieldValue(digits, selection = TextRange(digits.length))
     }
 
-    // Permission launcher — NOT one-shot, can be re-triggered by clicking toggle again
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        com.imsx3d.classy.diagnostics.DiagnosticReminderGates.observe(context)
         if (granted) {
             masterEnabled = true
             AppPrefs.setReminderEnabled(context, true)
+            offerBackgroundSetup(true)
             SleepyApp.get().notificationScheduler.scheduleAll()
         } else {
-            // Permission denied → revert to off
             masterEnabled = false
             AppPrefs.setReminderEnabled(context, false)
         }
@@ -254,16 +278,15 @@ fun ReminderScreen(onBack: () -> Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            // Pre-Android 13: permission auto-granted at install
             masterEnabled = true
             AppPrefs.setReminderEnabled(context, true)
+            offerBackgroundSetup(true)
             SleepyApp.get().notificationScheduler.scheduleAll()
         }
     }
 
     fun onMasterToggle(on: Boolean) {
         if (on) {
-            // Check if already granted
             val alreadyGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                     PackageManager.PERMISSION_GRANTED
@@ -272,25 +295,20 @@ fun ReminderScreen(onBack: () -> Unit) {
             if (alreadyGranted) {
                 masterEnabled = true
                 AppPrefs.setReminderEnabled(context, true)
+            offerBackgroundSetup(true)
                 SleepyApp.get().notificationScheduler.scheduleAll()
             } else {
                 requestNotificationPermission()
             }
         } else {
-            // 关闭 master 只设 reminder_master=false + cancelAll(); scheduleAll 与各 Receiver 均双重检查
-            //   isReminderEnabled, 无需覆写子开关(否则重开 master 后 daily/beforeClass 配置全丢)。
             masterEnabled = false
             AppPrefs.setReminderEnabled(context, false)
-            // cancelAll 现为 suspend，由 IO 协程调用，避免主线程查库阻塞
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 SleepyApp.get().notificationScheduler.cancelAll()
             }
         }
     }
 
-    // 出厂默认 master = 开（用户 2026-09-28 定）。但 Android 13+ 的通知权限只能在运行时申请，
-    //   若"默认开着 + 权限未给"，进本页补一次申请 —— 否则开关看着是开的、通知却被系统静默丢掉。
-    //   冷启动依旧不弹（UI-* 定下的"不在首次启动骚扰"原则不变，只在本页补）。
     LaunchedEffect(Unit) {
         if (masterEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -300,29 +318,34 @@ fun ReminderScreen(onBack: () -> Unit) {
         }
     }
 
-    // UI-7b: 页头统一成「我的」页那套 32sp 大标题 + 返回行（原来 M3 小标题顶栏）
-    SettingsScaffold(
+    fun resetReminders() {
+        if (!SettingsResetFeedback.preferences(context, com.imsx3d.classy.util.PreferenceGroup.Reminders) {
+            AppPrefs.resetGroup(context, com.imsx3d.classy.util.PreferenceGroup.Reminders)
+        }) return
+        resetVersion++
+        timePickerTarget = null
+        minutesDialog = false
+        minutesInput = TextFieldValue(AppPrefs.getBeforeClassMinutes(context).toString())
+        SleepyApp.get().notificationScheduler.scheduleAll()
+    }
+
+    SettingsFamilyScaffold(
         title = stringResource(R.string.reminder_title),
-        onBack = onBack
-    ) {
-        item { ReminderDeliveryStatus() }
-        // ① 提醒总开关（UI-26a：整页从「ReminderCard + 左侧图标盒」换成与其它设置页同一套
-        //    SettingsGroupCard + 标准行。旧版式的行文字落在 84dp（16 页边 + 16 卡边 + 4 + 36 图标盒
-        //    + 12 间距），而全库标准是 32dp；图标本身只在重复标题、没有回答新问题，按 §〇 一并去掉。）
+        onBack = onBack,
+    ) { defaultUi ->
+        if (!defaultUi) item(key = "reminder-delivery") { ReminderDeliveryStatus() }
         item {
             SettingsGroupCard {
                 SettingsSwitchRow(
                     title = stringResource(R.string.reminder_master_title),
-                    subtitle = stringResource(R.string.reminder_master_sub),
+                    subtitle = if (defaultUi) null else stringResource(R.string.reminder_master_sub),
                     checked = masterEnabled,
                     onCheckedChange = { onMasterToggle(it) }
                 )
             }
         }
-
-        // ②③ 总开关打开后才出现（条件与原实现一致）
+        if (defaultUi) item(key = "reminder-delivery") { ReminderDeliveryStatus() }
         if (masterEnabled) {
-            // ② 每日提醒：主开关 + 今日摘要 / 明日预告两个子块
             item {
                 SettingsGroupCard {
                     SettingsSwitchRow(
@@ -330,6 +353,7 @@ fun ReminderScreen(onBack: () -> Unit) {
                         subtitle = stringResource(R.string.reminder_daily_sub),
                         checked = dailyEnabled,
                         onCheckedChange = { enabled ->
+                            if (enabled && !dailyEnabled) offerBackgroundSetup(true)
                             dailyEnabled = enabled
                             AppPrefs.setDailyReminderEnabled(context, enabled)
                             SleepyApp.get().notificationScheduler.scheduleAll()
@@ -347,12 +371,12 @@ fun ReminderScreen(onBack: () -> Unit) {
                             }
                         )
                         SettingsRowDivider()
-                        ReminderTimeValueRow(
+                        SettingsTimeValueRow(
                             label = stringResource(R.string.reminder_daily_time_label),
                             time = dailyTime,
+                            defaultUi = defaultUi,
                             onClick = { timePickerTarget = DailyReminderTimeTarget.Today }
                         )
-                        // 预览小字紧跟它的时间行（之间不画线），说明这条提醒实际会推送什么
                         SettingsNoteRow(todayPreviewText)
                         SettingsRowDivider()
                         SettingsSwitchRow(
@@ -365,9 +389,10 @@ fun ReminderScreen(onBack: () -> Unit) {
                             }
                         )
                         SettingsRowDivider()
-                        ReminderTimeValueRow(
+                        SettingsTimeValueRow(
                             label = stringResource(R.string.reminder_tomorrow_time_label),
                             time = tomorrowTime,
+                            defaultUi = defaultUi,
                             onClick = { timePickerTarget = DailyReminderTimeTarget.Tomorrow }
                         )
                         SettingsNoteRow(tomorrowPreviewText)
@@ -375,23 +400,20 @@ fun ReminderScreen(onBack: () -> Unit) {
                 }
             }
 
-            // ③ 每节课前提醒
             item {
                 SettingsGroupCard {
                     SettingsSwitchRow(
                         title = stringResource(R.string.reminder_before_class_title),
                         checked = beforeClassEnabled,
                         onCheckedChange = { on ->
+                            if (on && !beforeClassEnabled) offerBackgroundSetup(true)
                             beforeClassEnabled = on
-                            AppPrefs.setBeforeClassEnabled(context, on)
+                            BeforeClassNotificationPolicy.setEnabled(context, on)
                             SleepyApp.get().notificationScheduler.scheduleAll()
                         }
                     )
                     if (beforeClassEnabled) {
                         SettingsRowDivider()
-                        // 提前 N 分钟（UI-26a）：原来是把文本框直接塞进行里 —— 卡片里唯一一个 68dp 的行
-                        // 加一个灰色大色块，与同页上面两个"值 + 弹窗"的时间行是两种交互。改成同一套：
-                        // 行右端显值，点开弹窗输入。
                         SettingsGroupRow(
                             title = stringResource(R.string.reminder_before_minutes_label),
                             onClick = {
@@ -400,191 +422,88 @@ fun ReminderScreen(onBack: () -> Unit) {
                                 minutesDialog = true
                             },
                             trailing = {
-                                Text(
-                                    text = "${beforeClassMinutes} ${stringResource(R.string.reminder_before_minutes_unit)}",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = colors.primary
+                                ReminderEditableValue(
+                                    "${beforeClassMinutes} ${stringResource(R.string.reminder_before_minutes_unit)}",
+                                    defaultUi,
                                 )
                             }
                         )
                         SettingsNoteRow(beforeClassPreviewText)
-                        SettingsRowDivider()
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.reminder_banner_title),
-                            subtitle = stringResource(R.string.reminder_banner_sub),
-                            checked = bannerEnabled,
-                            onCheckedChange = {
-                                bannerEnabled = it
-                                AppPrefs.setBeforeClassBannerEnabled(context, it)
-                                SleepyApp.get().notificationScheduler.scheduleAll()
-                            }
-                        )
-                        SettingsRowDivider()
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.reminder_fluid_title),
-                            subtitle = stringResource(R.string.reminder_fluid_sub),
-                            titleBadge = stringResource(R.string.reminder_experimental_tag),
-                            checked = fluidEnabled,
-                            onCheckedChange = {
-                                fluidEnabled = it
-                                AppPrefs.setBeforeClassFluidEnabled(context, it)
-                                SleepyApp.get().notificationScheduler.scheduleAll()
-                            }
-                        )
-                        if (fluidEnabled) {
+                        if (BeforeClassNotificationPolicy.showLiveCardSetting(Build.VERSION.SDK_INT)) {
                             SettingsRowDivider()
-                            val primaryKeys = listOf("name", "time", "room")
-                            com.imsx3d.classy.ui.component.SettingsSegmentedRow(
-                                title = stringResource(R.string.reminder_fluid_fields),
-                                options = listOf(stringResource(R.string.reminder_fluid_field_name),
-                                    stringResource(R.string.reminder_fluid_field_time),
-                                    stringResource(R.string.reminder_fluid_field_room)),
-                                selectedKey = primaryKeys.indexOf(fluidPrimary).coerceAtLeast(0),
-                                onSelect = { index ->
-                                    fluidPrimary = primaryKeys[index]
-                                    AppPrefs.setBeforeClassFluidPrimary(context, fluidPrimary)
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.notification_live_title),
+                                subtitle = stringResource(R.string.notification_live_summary),
+                                checked = fluidEnabled,
+                                onCheckedChange = {
+                                    fluidEnabled = it
+                                    BeforeClassNotificationPolicy.setLiveEnabled(context, it)
                                     SleepyApp.get().notificationScheduler.scheduleAll()
                                 }
                             )
-                            SettingsNoteRow(stringResource(R.string.reminder_fluid_note), topPadding = 8.dp)
                         }
                     }
                 }
             }
         }
+        if (showReset) item(key = "reminder-reset") {
+            SettingsResetRow(secondary = true) { resetReminders() }
+        }
     }
 
-    // The same picker edits either daily-summary time without duplicating its behavior.
     timePickerTarget?.let { target ->
-        val selectedTime = when (target) {
-            DailyReminderTimeTarget.Today -> dailyTime
-            DailyReminderTimeTarget.Tomorrow -> tomorrowTime
-        }
-        val parts = selectedTime.split(":")
-        val timeState = rememberTimePickerState(
-            initialHour = parts.getOrNull(0)?.toIntOrNull() ?: if (target == DailyReminderTimeTarget.Today) 7 else 22,
-            initialMinute = parts.getOrNull(1)?.toIntOrNull() ?: 0,
-            is24Hour = true
-        )
-        AlertDialog(
-            onDismissRequest = { timePickerTarget = null },
-            title = { Text(stringResource(R.string.reminder_pick_time)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // 默认 TimePicker 配色 — 与 TimePickerField 弹窗一致, 不再单独覆写表盘色
-                    TimePicker(state = timeState)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 统一色块按钮行
-                    com.imsx3d.classy.ui.component.DialogActionButtons(
-                        confirmText = stringResource(R.string.action_confirm),
-                        onConfirm = {
-                            val h = String.format("%02d", timeState.hour)
-                            val m = String.format("%02d", timeState.minute)
-                            val newTime = "$h:$m"
-                            when (target) {
-                                DailyReminderTimeTarget.Today -> {
-                                    dailyTime = newTime
-                                    AppPrefs.setDailyReminderTime(context, newTime)
-                                }
-                                DailyReminderTimeTarget.Tomorrow -> {
-                                    tomorrowTime = newTime
-                                    AppPrefs.setTomorrowReminderTime(context, newTime)
-                                }
-                            }
-                            SleepyApp.get().notificationScheduler.scheduleAll()
-                            timePickerTarget = null
-                        },
-                        dismissText = stringResource(R.string.action_cancel),
-                        onDismiss = { timePickerTarget = null }
-                    )
+        val selected = if (target == DailyReminderTimeTarget.Today) dailyTime else tomorrowTime
+        com.imsx3d.classy.ui.component.ClassyTimeValueDialog(
+            initial = runCatching { LocalTime.parse(selected) }.getOrDefault(
+                if (target == DailyReminderTimeTarget.Today) LocalTime.of(7, 0) else LocalTime.of(22, 0)),
+            title = stringResource(R.string.reminder_pick_time),
+            onDismiss = { timePickerTarget = null }, onConfirm = { time ->
+                val value = time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                when (target) {
+                    DailyReminderTimeTarget.Today -> { dailyTime = value; AppPrefs.setDailyReminderTime(context, value) }
+                    DailyReminderTimeTarget.Tomorrow -> { tomorrowTime = value; AppPrefs.setTomorrowReminderTime(context, value) }
                 }
-            },
-            confirmButton = {},
-            dismissButton = {},
-            titleContentColor = colors.onSurface,
-            textContentColor = colors.onSurfaceVariant
-        )
+                SleepyApp.get().notificationScheduler.scheduleAll()
+            })
     }
 
-    // 提前 N 分钟（UI-26a）：与时间行同一套「点行开弹窗」；值的持久化仍由上面那条 500ms 防抖负责，
-    // 所以这里"确定"只负责关窗，不必重复写盘。
     if (minutesDialog) {
-        val minutesFocus = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            // 弹窗里的输入框不会自己拿焦点；等它挂到窗口上再要，否则 requestFocus 会被丢掉
-            delay(150)
-            minutesFocus.requestFocus()
+        val dialog = com.imsx3d.classy.ui.classy.rememberClassyOverlayState(
+            beforeClassMinutes.toString(), initiallyOpen = true)
+        com.imsx3d.classy.ui.classy.ClassyDialog(dialog,
+            title = stringResource(R.string.reminder_before_minutes_label),
+            confirmLabel = stringResource(R.string.action_confirm),
+            confirmEnabled = dialog.draft.toIntOrNull() in 1..999,
+            onClosed = { minutesDialog = false }, onConfirm = { draft ->
+                val minutes = draft.toInt()
+                check(minutes in 1..999)
+                beforeClassMinutes = minutes
+                setMinutesInput(minutes.toString())
+                AppPrefs.setBeforeClassMinutes(context, minutes)
+                SleepyApp.get().notificationScheduler.scheduleAll()
+            }) {
+            TextField(value = dialog.draft, onValueChange = { dialog.edit(it.filter(Char::isDigit).take(3)) },
+                enabled = !dialog.busy, modifier = Modifier.fillMaxWidth(), shape = SleepyTheme.fieldShape,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true,
+                suffix = { Text(stringResource(R.string.reminder_before_minutes_unit)) }, colors = SleepyTheme.fieldColors())
         }
-        AlertDialog(
-            onDismissRequest = { minutesDialog = false },
-            title = { Text(stringResource(R.string.reminder_before_minutes_label)) },
-            // 输入框色块是 surfaceContainerHighest，弹窗默认底 surfaceContainerHigh 只差一级、几乎看不出边界
-            containerColor = colors.surfaceContainer,
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextField(
-                        value = minutesInput,
-                        onValueChange = { tfv -> setMinutesInput(tfv.text) },
-                        modifier = Modifier.fillMaxWidth().focusRequester(minutesFocus),
-                        shape = SleepyTheme.fieldShape,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        suffix = {
-                            Text(
-                                text = stringResource(R.string.reminder_before_minutes_unit),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.onSurfaceVariant
-                            )
-                        },
-                        colors = SleepyTheme.fieldColors()
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    com.imsx3d.classy.ui.component.DialogActionButtons(
-                        confirmText = stringResource(R.string.action_confirm),
-                        confirmEnabled = minutesInput.text.toIntOrNull() in 1..999,
-                        onConfirm = {
-                            val minutes = minutesInput.text.toIntOrNull()
-                            if (minutes != null && minutes in 1..999) {
-                                beforeClassMinutes = minutes
-                                AppPrefs.setBeforeClassMinutes(context, minutes)
-                                SleepyApp.get().notificationScheduler.scheduleAll()
-                                minutesDialog = false
-                            }
-                        },
-                        dismissText = stringResource(R.string.action_cancel),
-                        onDismiss = { minutesDialog = false }
-                    )
-                }
-            },
-            confirmButton = {},
-            dismissButton = {},
-            titleContentColor = colors.onSurface,
-            textContentColor = colors.onSurfaceVariant
-        )
     }
 }
 
-/** 时间值行：整行可点，右端显示当前时间（UI-26a 从 ReminderTimeRow 收进 SettingsGroupRow）。 */
 @Composable
-private fun ReminderTimeValueRow(label: String, time: String, onClick: () -> Unit) {
-    SettingsGroupRow(
-        title = label,
-        onClick = onClick,
-        trailing = {
-            Text(
-                text = time,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-    )
+internal fun SettingsTimeValueRow(label: String, time: String, defaultUi: Boolean, onClick: () -> Unit) {
+    SettingsGroupRow(title = label, onClick = onClick, trailing = { ReminderEditableValue(time, defaultUi) })
 }
 
-private fun fluidPrimaryLabel(context: android.content.Context, primary: String): String =
-    context.getString(
-        when (primary) {
-            "name" -> R.string.reminder_fluid_field_name
-            "time" -> R.string.reminder_fluid_field_time
-            else -> R.string.reminder_fluid_field_room
+@Composable
+private fun ReminderEditableValue(value: String, defaultUi: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    if (defaultUi) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(value, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+            Icon(Icons.Outlined.Edit, contentDescription = null,
+                tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
-    )
+    } else Text(value, style = MaterialTheme.typography.bodyLarge, color = colors.primary)
+}

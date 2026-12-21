@@ -22,6 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class GridWindowGestureTest {
+    companion object { @org.junit.ClassRule @JvmField val foreground = ClassyForegroundRule() }
     @get:Rule val compose = createEmptyComposeRule()
     @Test fun widthChangeCancelsUncommittedDrag() = exercise(false, true)
     @Test fun heightChangeCancelsUncommittedDrag() = exercise(false, false)
@@ -60,7 +61,6 @@ class GridWindowGestureTest {
             else compose.runOnIdle { if (resizeWidth) width=280.dp else height=440.dp }
             compose.mainClock.advanceTimeBy(64)
             if (resizeWidth) {
-                // Keep the pointer held while repeatedly changing the same window geometry.
                 for (next in listOf(310.dp, 260.dp, 340.dp, 280.dp)) {
                     compose.runOnIdle { width=next }
                     compose.mainClock.advanceTimeBy(32)
@@ -68,7 +68,6 @@ class GridWindowGestureTest {
             }
             compose.waitForIdle()
             compose.runOnIdle { assertFalse(active); assertEquals(0,moves); assertEquals(0,opens) }
-            // A late release must not commit the target calculated using the old geometry.
             if (!recreate) card.performTouchInput { up() }
             compose.mainClock.autoAdvance=true
             compose.runOnIdle { assertEquals(0,moves); assertEquals(0,opens) }

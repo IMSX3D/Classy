@@ -54,4 +54,27 @@ class SemesterScheduleTest {
                 result.filter { it.date == date }.map { it.course.id }.sorted())
         }
     }
+    @Test fun overviewWeeksFollowTransferredDatesAndExcludeOutsideTerm() {
+        val transfers = listOf(
+            HolidayTransferEntry(LocalDate.parse("2026-09-07"), LocalDate.parse("2026-09-15"), "next week"),
+            HolidayTransferEntry(LocalDate.parse("2026-09-28"), LocalDate.parse("2026-10-12"), "outside"))
+        val group = SemesterSchedule.build(table, listOf(course()), transfers).single()
+        assertEquals(setOf(2,3), SemesterSchedule.activeWeeks(group, table.startDate, 4))
+        assertTrue(group.occurrences.any { it.date == LocalDate.parse("2026-10-12") })
+    }
+    @Test fun overviewKeepsEmptyAndDistinctCoursesAcrossSixteenAndTwentyWeeks() {
+        for (weeks in listOf(16,20)) {
+            val rows = (1L..15L).map { course(it).copy(groupId="course-$it", courseName="Course $it",
+                type=if (it % 2L == 0L) 1 else 2, endWeek=weeks) }
+            val groups = SemesterSchedule.build(table.copy(maxWeek=weeks),rows,emptyList())
+            assertEquals(15,groups.size)
+            groups.forEach { group ->
+                val occupied = SemesterSchedule.activeWeeks(group, table.startDate, weeks)
+                assertEquals(weeks/2,occupied.size)
+                assertTrue(occupied.all { it in 1..weeks })
+            }
+            assertTrue(SemesterSchedule.activeWeeks(SemesterCourse(listOf(course()),emptyList()), table.startDate,weeks).isEmpty())
+        }
+    }
+
 }

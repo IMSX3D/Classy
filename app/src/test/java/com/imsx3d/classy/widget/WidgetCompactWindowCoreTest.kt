@@ -6,14 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 2026-09-15: 三天窗口档位 per-widget 化 (管理页外卡 → 「· 小」二级编辑页)。
- * 锁三件事: 键隔离、迁移回退语义、族门控。
- *
- * UI-21a（2026-09-27）：尺寸档整体退场后，编辑页的 `WidgetEditCompactWindowSection`
- * 与其 `appliesTo` 族门控一起删除 —— 对应的用例随之移除（`WidgetCompactWindowCore`
- * 本身仍被 WeekList/WeekView 渲染路径使用，事务语义照旧锁）。
- */
 class WidgetCompactWindowCoreTest {
 
     @Test fun nearestThursdayIsVisibleInsteadOfMondayToWednesday() {
@@ -64,28 +56,5 @@ class WidgetCompactWindowCoreTest {
     }
 }
 
-/** 渲染器接线契约: compact 脸必须读本实例档位, 不得回退全局 AppPrefs。 */
 class WidgetCompactWindowWiringTest {
-
-    private fun source(name: String): String =
-        java.io.File("src/main/java/com/imsx3d/classy/widget/$name").readText()
-
-    @Test
-    fun `week list and week view build compact window from per-widget store`() {
-        for (f in listOf("WeekListWidget.kt", "WeekViewWidget.kt")) {
-            val fn = source(f)
-            assertTrue(
-                "$f must read WidgetCompactWindowStore.isTodayFirst(context, appWidgetId)",
-                fn.contains("WidgetCompactWindowStore.isTodayFirst(context, appWidgetId)")
-            )
-            assertFalse(
-                "$f must not read the legacy global pref directly",
-                fn.contains("isCompactWindowTodayFirst(context)")
-            )
-            assertTrue(
-                "$f must clear the per-widget entry in onDeleted",
-                fn.contains("WidgetCompactWindowStore.remove(context, id)")
-            )
-        }
-    }
 }

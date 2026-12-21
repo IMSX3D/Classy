@@ -1,406 +1,443 @@
 package com.imsx3d.classy.ui.screen.today
 
-import androidx.compose.ui.draw.alpha
-import com.imsx3d.classy.ui.component.rememberCourseClock
-import com.imsx3d.classy.util.CourseCompletion
+import com.imsx3d.classy.ui.screen.schedule.ScheduleOccurrence
+import com.imsx3d.classy.ui.screen.schedule.deletion
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.imsx3d.classy.ui.theme.ClassyLayout
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.imsx3d.classy.R
 import com.imsx3d.classy.data.entity.CourseEntity
-import com.imsx3d.classy.ui.component.CourseDetailSheet
-import com.imsx3d.classy.ui.component.LocalNavExtraBottomPadding
+import com.imsx3d.classy.data.entity.TimeTableEntity
+import com.imsx3d.classy.ui.classy.*
+import com.imsx3d.classy.ui.classy.glass.LocalClassyGlass
+import com.imsx3d.classy.ui.component.*
 import com.imsx3d.classy.ui.screen.schedule.ScheduleViewModel
+import com.imsx3d.classy.ui.theme.glasenseM3Scheme
+import com.imsx3d.classy.ui.theme.LocalDefaultUiPalette
 import com.imsx3d.classy.ui.theme.noRippleClickable
-import com.imsx3d.classy.util.AppPrefs
-import com.imsx3d.classy.util.CourseColorUtil
-import com.imsx3d.classy.util.DateUtils
-import com.imsx3d.classy.util.TimeTableUtils
-import com.nevoit.glasense.core.component.HGap
-import com.nevoit.glasense.core.component.Icon
+import com.imsx3d.classy.util.*
 import com.nevoit.glasense.core.component.Text
-import com.nevoit.glasense.core.component.VGap
 import com.nevoit.glasense.theme.GlasenseTheme
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
-/**
- * 今日页 —— Glasense 视觉层（UI-1，2026-09-25）。
- *
- * 数据来源、周次/调休/学期判定与冲突引擎保持一致。
- * P1：阅读限宽；冲突栏按可用宽度/字体换行；详情选择保存 ID。
- *   · 页面底色走 Glasense pageBackground（中性）
- *   · 头部由「大圆角卡片」改为 Glasense 的「大标题 + 日期 + 状态胶囊」
- *   · 课程卡由「高饱和满铺色块」改为「中性卡 + 课程色色条 + 中性时间字」，
- *     信息层级靠字号与颜色深浅区分（不再靠大色块压过内容）
- *   · 圆角统一由 Glasense specs 提供（卡片 12dp）
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun TodayScreen(
-    onEditCourse: (CourseEntity) -> Unit = {},
-    viewModel: ScheduleViewModel = viewModel()
-) {
-    val state by viewModel.state.collectAsState()
-    val now = rememberCourseClock()
-    val today = now.toLocalDate()
-    val actualWeek = state.currentTable?.let { DateUtils.currentWeek(it.startDate, today) } ?: state.currentWeek
-    // 学期外感知: BEFORE_START/AFTER_END 时今日课不按周过滤展示
-    val semesterStatus = state.currentTable?.let {
-        val source = com.imsx3d.classy.util.CourseDateResolver.teachingDate(today, state.transfers) ?: today
-        DateUtils.semesterStatus(it.startDate, it.maxWeek, source)
-    } ?: DateUtils.SemesterStatus.IN_RANGE
-    val todayCourses = state.effectiveCurrentTable?.let { table ->
-        com.imsx3d.classy.util.CourseDateResolver.coursesOn(today, table.startDate, table.maxWeek, state.courses, state.transfers)
-    }.orEmpty().let { list ->
-        // 用户报障 2026-09-10: ownTime 课渲染前按真实时间归一化节点(与网格同一预处理),
-        // 落库的表单占位节点不再影响今日页分组与显示。
-        val tj = state.effectiveCurrentTable?.timeJson
-        if (tj == null) list else list.map { c -> c.normalizeNode(tj) }
-    }.sortedBy { it.startNode }
-
-    var selectedCourseId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val selectedCourse = todayCourses.firstOrNull { it.id == selectedCourseId }
-
-    TodayContent(today, actualWeek, semesterStatus, todayCourses,
-        state.effectiveCurrentTable?.timeJson, now, holidayGrey = state.holidaySnapshot.grey(today, state.transfers), onSelectCourse = { selectedCourseId = it.id })
-
-    // 详情 Bottom Sheet — 与课表页同一组件同一交互（视觉换装留待 UI-3）
-    CourseDetailSheet(
-        course = selectedCourse,
-        timeString = selectedCourse?.let { it.nodeString(LocalContext.current) },
-        allCourses = todayCourses,
-        timeJson = state.effectiveCurrentTable?.timeJson,
-        onDismiss = { selectedCourseId = null },
-        onEdit = { course ->
-            selectedCourseId = null
-            onEditCourse(course)
-        }
-    )
+internal val LocalTodayCompositionObserver = staticCompositionLocalOf<((String) -> Unit)?> { null }
+@Composable internal inline fun TodayComposition(section: String) {
+    LocalTodayCompositionObserver.current?.let { observer -> SideEffect { observer(section) } }
 }
 
-/** Stateless sample surface; production and debug fixtures use the same layout. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TodayContent(
-    today: LocalDate,
-    actualWeek: Int,
-    semesterStatus: DateUtils.SemesterStatus,
-    todayCourses: List<CourseEntity>,
-    timeJson: String?,
-    now: java.time.LocalDateTime,
-    holidayGrey: Boolean = false,
-    onSelectCourse: (CourseEntity) -> Unit
-) {
-    // v7.10.10 今日页冲突分栏 — 与周视图同一引擎同一分组(weekLaneRows):
-    // 同一冲突区域保持一组，宽度不足时各栏纵向排列，不改变引擎分组。
-    // 分组在 LazyColumn 外 remember(LazyListScope 非 composable 上下文)。
-    val laneRows = remember(todayCourses, timeJson) {
-        com.imsx3d.classy.util.ConflictLayoutEngine.weekLaneRows(
-            todayCourses, timeJson
-        )
+fun TodayScreen(onEditCourse: (CourseEntity, Int?) -> Unit = { _, _ -> },
+    viewModel: ScheduleViewModel = viewModel(), onGoImport: (() -> Unit)? = null) {
+    val state by viewModel.state.collectAsState()
+    val table = state.effectiveCurrentTable
+    val collapseCompleted = AppPrefs.isCollapseCompleted(LocalContext.current)
+    val lessonEnds = remember(collapseCompleted, state.courses, table?.timeJson) {
+        if (collapseCompleted) state.courses.mapNotNull { CourseCompletion.endTime(it, table?.timeJson) }.toSet()
+        else emptySet()
     }
+    val clock = rememberCourseClockState(lessonEnds)
+    val today by remember(clock) { derivedStateOf { clock.value.toLocalDate() } }
+    val holidays = remember(state.holidaySnapshot, state.transfers) {
+        state.holidaySnapshot.courseHolidays(state.transfers)
+    }
+    val source = CourseDateResolver.teachingDate(today, state.transfers) ?: today
+    val week = table?.let { DateUtils.currentWeek(it.startDate, today) } ?: state.currentWeek
+    val status = table?.let { DateUtils.semesterStatus(it.startDate, it.maxWeek, source) } ?: DateUtils.SemesterStatus.IN_RANGE
+    val makeUpSourceWeek = table?.let { todayMakeUpSourceWeek(it.startDate, today, source) }
+    val todayCourses = remember(today, table, state.courses, state.transfers, holidays) {
+        if (table == null || today in holidays) emptyList() else CourseDateResolver.coursesOn(today,
+            table.startDate, table.maxWeek, state.courses, state.transfers).map { it.normalizeNode(table.timeJson) }
+    }
+    val tomorrow = today.plusDays(1)
+    val tomorrowHoliday = tomorrow in holidays
+    val tomorrowCourses = remember(tomorrow, table, state.courses, state.transfers, tomorrowHoliday) {
+        if (tomorrowHoliday) emptyList() else table?.let { CourseDateResolver.coursesOn(tomorrow, it.startDate, it.maxWeek,
+            state.courses, state.transfers).map { c -> c.normalizeNode(it.timeJson) } }.orEmpty()
+    }
+    val future = remember(today, table, state.courses, state.transfers, holidays) {
+        table?.let { ScheduleMoment.onDate(state.courses, it.startDate, it.maxWeek, state.transfers,
+            today.atStartOfDay(), it.timeJson, holidays) }
+    }
+    var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTableId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val date = selectedDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val detailCourses = remember(date, selectedTableId, table, state.loading, state.courses, state.transfers, holidays) {
+        if (state.loading || date == null || table == null || date in holidays) emptyList()
+        else todayDetailCourses(date, selectedTableId, table, state.courses, state.transfers)
+    }
+    val selected = detailCourses.firstOrNull { it.id == selectedId }
+    val detailProgress = remember(selected?.id, date, table, state.courses, state.transfers, state.effectivePeriodTable) {
+        if (selected == null || date == null || table == null) null
+        else CourseDetailProgress.resolve(selected.id, date, table, state.courses, state.transfers, state.effectivePeriodTable)
+    }
+    fun clearSelection() {
+        selectedId = null
+        selectedDate = null
+        selectedTableId = null
+    }
+    LaunchedEffect(selectedId, selected, state.loading) {
+        if (selectedId != null && selected == null && !state.loading) clearSelection()
+    }
+    CourseDetailAnchorProvider {
+        val anchors = LocalCourseDetailAnchors.current
+        if (state.loading) {
+            TodayLoading()
+        } else TodayClockContent(today, week, status, todayCourses, table?.timeJson, clock,
+            knownHoliday = today in holidays, collapseCompleted = collapseCompleted, tomorrowCourses = tomorrowCourses,
+            tomorrowLesson = future?.tomorrow, upcomingDate = future?.upcomingDate,
+            termStart = table?.startDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            hasTable = table != null, onGoImport = onGoImport, upcomingLesson = future?.upcoming,
+            makeUpSourceWeek = makeUpSourceWeek, paperActive = selectedId == null,
+            onSelectCourse = { c, d ->
+                if (selectedId == null) {
+                    anchors?.select(c.id)
+                    selectedId = c.id
+                    selectedDate = d.toString()
+                    selectedTableId = c.tableId
+                }
+            })
+        CourseDetailSheet(course = selected.takeIf { LocalMainTabVisible.current },
+            date = date,
+            progress = detailProgress?.at(clock.value),
+            deletion = if (selected == null || date == null) null else
+                CourseDateResolver.teachingDate(date, state.transfers)?.let {
+                    ScheduleOccurrence(selected.tableId, selected.id, date, it).deletion(state)
+                },
+            readState = { viewModel.state.value },
+            allCourses = if (selectedId == null) todayCourses else detailCourses,
+            timeJson = table?.timeJson, onDismiss = ::clearSelection,
+            onEdit = { c ->
+                val latest = viewModel.state.value
+                val current = latest.effectiveCurrentTable
+                val teachingDate = date?.let { CourseDateResolver.teachingDate(it, latest.transfers) }
+                val occurrenceWeek = if (!latest.loading && date != null && teachingDate != null && current != null &&
+                    c.id == selectedId && c.tableId == selectedTableId &&
+                    todayDetailCourses(date, selectedTableId, current, latest.courses, latest.transfers).any { it.id == c.id }) {
+                    DateUtils.currentWeek(current.startDate, teachingDate)
+                } else null
+                val original = latest.courses.firstOrNull { it.tableId == c.tableId && it.id == c.id }
+                clearSelection()
+                if (occurrenceWeek != null && original != null) {
+                    onEditCourse(original, occurrenceWeek)
+                    true
+                } else false
+            })
+    }
+}
 
-    // Dock 悬浮底栏: 滚动尾部多留 Dock 总高, 最后一项能滚到 Dock 上方(FAB 语义)
-    val navExtra = LocalNavExtraBottomPadding.current
-    val g = GlasenseTheme.colors
-    Box(Modifier.fillMaxSize().background(g.pageBackground), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            modifier = Modifier
-                .widthIn(max = ClassyLayout.readingWidth)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(
-                // UI-25a：20dp → 16dp（同"我的"页：全 App 统一 16dp 左线）
-                start = ClassyLayout.pagePadding, end = ClassyLayout.pagePadding, top = 4.dp, bottom = ClassyLayout.pagePadding + navExtra
-            ),
-            verticalArrangement = Arrangement.spacedBy(ClassyLayout.itemSpacing)
-        ) {
-            item {
-                TodayHeroHeader(
-                    date = today, week = actualWeek,
-                    count = todayCourses.size, semesterStatus = semesterStatus
-                )
-            }
+internal fun todayDetailCourses(date: LocalDate, selectedTableId: Long?, table: TimeTableEntity,
+    courses: List<CourseEntity>, transfers: List<HolidayTransferEntry>): List<CourseEntity> =
+    if (selectedTableId != table.id) emptyList()
+    else CourseDateResolver.coursesOn(date, table.startDate, table.maxWeek, courses.filter { it.tableId == table.id }, transfers)
+        .map { it.normalizeNode(table.timeJson) }
 
-            if (todayCourses.isEmpty()) {
-                item { EmptyToday(semesterStatus = semesterStatus) }
+@Composable
+internal fun TodayLoading() {
+    TodayComposition("loading")
+    val colors = GlasenseTheme.colors
+    Text(stringResource(R.string.today_loading), style = ClassyType.body,
+        color = LocalDefaultUiPalette.current?.secondaryText ?: colors.contentVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp).testTag("today-loading"))
+}
+
+internal data class TodayPartition(val focusId: Long?, val completedIds: Set<Long>)
+private data class TodayVisibleCourses(val focusId: Long?, val courses: List<CourseEntity>)
+internal fun todayPartition(lessons: List<ScheduleMoment.Lesson>, timeJson: String?, time: LocalTime): TodayPartition {
+    val moment = ScheduleMoment.forOrderedLessons(lessons, time, timeJson.orEmpty())
+    return TodayPartition((moment.current ?: moment.next)?.course?.id,
+        lessons.filter { time >= it.end }.mapTo(linkedSetOf()) { it.course.id })
+}
+internal fun todayHasRoomForColumns(widthDp: Float, heightDp: Float, fontScale: Float) =
+    widthDp >= 760f && heightDp >= 420f && fontScale < 1.3f
+internal fun todayMakeUpSourceWeek(startDate: String, date: LocalDate, teachingDate: LocalDate): Int? =
+    if (DateUtils.mondayOf(date) != DateUtils.mondayOf(teachingDate)) DateUtils.currentWeek(startDate, teachingDate)
+    else null
+
+internal enum class TodayFooter { None, NoTable, BeforeTerm, AfterTerm, Holiday, Done, Free }
+internal fun todayFooter(hasTable: Boolean, status: DateUtils.SemesterStatus, holiday: Boolean,
+    hasCourses: Boolean, hasRemaining: Boolean): TodayFooter = when {
+    !hasTable -> TodayFooter.NoTable
+    status == DateUtils.SemesterStatus.BEFORE_START -> TodayFooter.BeforeTerm
+    status == DateUtils.SemesterStatus.AFTER_END -> TodayFooter.AfterTerm
+    holiday -> TodayFooter.Holiday
+    hasRemaining -> TodayFooter.None
+    hasCourses -> TodayFooter.Done
+    else -> TodayFooter.Free
+}
+
+internal fun todayShowsUpcomingSummary(footer: TodayFooter, hasDate: Boolean, showsTomorrowRows: Boolean,
+    roomy: Boolean): Boolean = hasDate && !showsTomorrowRows && when (footer) {
+    TodayFooter.Free, TodayFooter.Holiday, TodayFooter.Done -> true
+    TodayFooter.None -> roomy
+    else -> false
+}
+
+internal data class TodayUpcomingClass(val date: LocalDate, val lesson: ScheduleMoment.Lesson?)
+
+internal fun todayUpcomingClass(today: LocalDate, upcomingDate: LocalDate?, upcomingLesson: ScheduleMoment.Lesson?,
+    tomorrowLesson: ScheduleMoment.Lesson?): TodayUpcomingClass? {
+    val tomorrow = today.plusDays(1)
+    if (upcomingDate != null && upcomingDate > today) {
+        return TodayUpcomingClass(upcomingDate, upcomingLesson ?: tomorrowLesson.takeIf { upcomingDate == tomorrow })
+    }
+    return tomorrowLesson?.let { TodayUpcomingClass(tomorrow, it) }
+}
+
+@Suppress("UNUSED_PARAMETER")
+@Composable internal fun TodayContent(today: LocalDate, actualWeek: Int, semesterStatus: DateUtils.SemesterStatus,
+    todayCourses: List<CourseEntity>, timeJson: String?, now: LocalDateTime,
+    holidayGrey: Boolean = false, knownHoliday: Boolean = false,
+    collapseCompleted: Boolean = AppPrefs.isCollapseCompleted(LocalContext.current),
+    tomorrowLesson: ScheduleMoment.Lesson? = null, tomorrowCourses: List<CourseEntity> = emptyList(),
+    upcomingDate: LocalDate? = null, termStart: LocalDate? = null, hasTable: Boolean = true,
+    onGoImport: (() -> Unit)? = null, onSelectCourse: (CourseEntity) -> Unit,
+    upcomingLesson: ScheduleMoment.Lesson? = null,
+) = TodayClockContent(today, actualWeek, semesterStatus, todayCourses, timeJson, rememberUpdatedState(now),
+    knownHoliday, collapseCompleted, tomorrowLesson, tomorrowCourses, upcomingDate, termStart,
+    hasTable, onGoImport, { c, _ -> onSelectCourse(c) }, upcomingLesson)
+
+@Composable internal fun TodayClockContent(today: LocalDate, actualWeek: Int, semesterStatus: DateUtils.SemesterStatus,
+    todayCourses: List<CourseEntity>, timeJson: String?, clock: State<LocalDateTime>, knownHoliday: Boolean = false,
+    collapseCompleted: Boolean = AppPrefs.isCollapseCompleted(LocalContext.current),
+    tomorrowLesson: ScheduleMoment.Lesson? = null, tomorrowCourses: List<CourseEntity> = emptyList(),
+    upcomingDate: LocalDate? = null, termStart: LocalDate? = null, hasTable: Boolean = true,
+    onGoImport: (() -> Unit)? = null, onSelectCourse: (CourseEntity, LocalDate) -> Unit,
+    upcomingLesson: ScheduleMoment.Lesson? = null, makeUpSourceWeek: Int? = null, paperActive: Boolean = true) {
+    TodayComposition("page")
+    val lessons = remember(todayCourses, timeJson) {
+        ScheduleMoment.orderedLessons(todayCourses, timeJson.orEmpty())
+    }
+    val partition by remember(lessons, timeJson, clock) {
+        derivedStateOf { todayPartition(lessons, timeJson, clock.value.toLocalTime()) }
+    }
+    val mood by remember(lessons, timeJson, clock) {
+        derivedStateOf { ScheduleMoment.forOrderedLessons(lessons, clock.value.toLocalTime(), timeJson.orEmpty()).paperMood() }
+    }
+    var reveal by rememberSaveable(today.toString()) { mutableStateOf(false) }
+    BackHandler(reveal && LocalMainTabVisible.current) { reveal = false }
+    val collapseTimes = remember(todayCourses, timeJson, collapseCompleted) {
+        if (collapseCompleted) todayCourses.mapNotNull { course ->
+            CourseCompletion.endTime(course, timeJson)?.let { end -> course to end }
+        } else emptyList()
+    }
+    val collapsed by remember(collapseTimes, today, clock) {
+        derivedStateOf {
+            val now = clock.value
+            val time = now.toLocalTime()
+            if (now.toLocalDate() != today) emptyList()
+            else collapseTimes.mapNotNull { (course, end) -> course.takeIf { time >= end } }
+        }
+    }
+    val collapsedIds = remember(collapsed) { collapsed.mapTo(hashSetOf()) { it.id } }
+    val completed = remember(todayCourses, partition, collapsedIds) {
+        todayCourses.filter { it.id in partition.completedIds && it.id !in collapsedIds }
+    }
+    val remaining = remember(todayCourses, partition, collapsedIds) {
+        todayCourses.filter { it.id !in partition.completedIds && it.id !in collapsedIds }
+    }
+    val footer = todayFooter(hasTable, semesterStatus, knownHoliday, todayCourses.isNotEmpty(), remaining.isNotEmpty())
+    val upcoming = todayUpcomingClass(today, upcomingDate, upcomingLesson, tomorrowLesson)
+    val density = LocalDensity.current
+    val scroll = rememberLazyListState()
+    val tomorrowScroll = rememberLazyListState()
+    val tomorrow = today.plusDays(1)
+    val bottomPadding = LocalNavExtraBottomPadding.current + 16.dp
+    val showNotice = com.imsx3d.classy.diagnostics.diagnosticCrashNoticeVisible()
+    val colors = GlasenseTheme.colors
+    BoxWithConstraints(Modifier.fillMaxSize().background(com.imsx3d.classy.ui.theme.LocalDefaultUiPalette.current?.surfaces?.base ?: colors.pageBackground),
+        contentAlignment = Alignment.TopCenter) {
+        val roomy = todayHasRoomForColumns(maxWidth.value, maxHeight.value, density.fontScale)
+        val showsTomorrowRows = roomy && hasTable && tomorrowCourses.isNotEmpty()
+        val wide = showsTomorrowRows && todayCourses.isNotEmpty()
+        val emptyDay = todayCourses.isEmpty() && (footer == TodayFooter.Free || footer == TodayFooter.Holiday)
+        val centerStatus = emptyDay || footer == TodayFooter.NoTable || footer == TodayFooter.AfterTerm
+        val compactScene = maxHeight - bottomPadding < 460.dp * density.fontScale || showsTomorrowRows
+        val showSummary = todayShowsUpcomingSummary(footer, upcoming != null, showsTomorrowRows, roomy)
+        val paper = mood.takeIf { remaining.isNotEmpty() && (!compactScene || wide) }
+        Column(Modifier.widthIn(max = if (wide) 904.dp else 496.dp).fillMaxSize().padding(horizontal = 16.dp)) {
+            if (wide) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    TodayDateHeader(today, actualWeek, makeUpSourceWeek, semesterStatus, hasTable, Modifier.weight(1f), paper = paper, active = paperActive)
+                    TodayAgendaHeader(stringResource(R.string.tomorrow),
+                        localizedTodayDate(tomorrow, includeYear = tomorrow.year != today.year),
+                        Modifier.weight(1f), titleTag = "tomorrow-day-context", contextTag = "tomorrow-date-context")
+                }
             } else {
-                // v7.10.10 今日页冲突分栏 — 分组已提至 LazyColumn 外
-                laneRows.forEach { row ->
-                    if (row.laneCount == 1) {
-                        item(key = row.courses[0].id) {
-                            TodayCourseCard(
-                                course = row.courses[0],
-                                timeJson = timeJson,
-                                now = now,
-                                holidayGrey = holidayGrey,
-                                onClick = { onSelectCourse(row.courses[0]) },
-                                groupRows = todayCourses.filter { it.groupId == row.courses[0].groupId }
-                            )
+                TodayDateHeader(today, actualWeek, makeUpSourceWeek, semesterStatus, hasTable, dayOff = emptyDay, paper = paper, active = paperActive)
+            }
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                LazyColumn(Modifier.weight(1f).fillMaxHeight().testTag("today-list"), state = scroll,
+                    contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding),
+                    verticalArrangement = if (centerStatus && !showNotice)
+                        Arrangement.spacedBy(20.dp, Alignment.CenterVertically) else Arrangement.spacedBy(20.dp)) {
+                    if (showNotice) item("notice") { com.imsx3d.classy.diagnostics.DiagnosticCrashNoticeSlot() }
+                    if (footer != TodayFooter.None) item("footer") {
+                        if (emptyDay) TodayDayOff(footer, compactScene)
+                        else TodayEnding(footer, termStart, onGoImport, compactScene)
+                    }
+                    if (remaining.isNotEmpty()) item("remaining") {
+                        val reduced = LocalClassyGlass.current?.reducedMotion == true || !android.animation.ValueAnimator.areAnimatorsEnabled()
+                        key(today) {
+                            Crossfade(TodayVisibleCourses(partition.focusId, remaining),
+                                animationSpec = if (reduced) snap() else tween(ClassyMotion.fadeMillis), label = "today-boundary") { visible ->
+                                TodayCourseGroups(visible.courses, timeJson, visible.focusId, clock) { onSelectCourse(it, today) }
+                            }
                         }
-                    } else {
-                        item(key = "conflict-${row.courses.first().id}") {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.import_conflicts),
-                                    style = GlasenseTheme.type.footnoteEmphasized,
-                                    color = g.contentVariant
-                                )
-                                val laneGap = 10.dp
-                                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                                    val laneWidth = (maxWidth - laneGap * (row.laneCount - 1)) / row.laneCount
-                                    val stackLanes = laneWidth < 156.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
-                                    FlowRow(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(laneGap),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        repeat(row.laneCount) { li ->
-                                            val laneCourses = row.courses.filter { row.laneOf[it.id] == li }
-                                            Column(
-                                                modifier = if (stackLanes) Modifier.fillMaxWidth() else Modifier.width(laneWidth),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                laneCourses.forEach { laneCourse ->
-                                                    TodayCourseCard(
-                                                        course = laneCourse,
-                                                        timeJson = timeJson,
-                                                        now = now,
-                                holidayGrey = holidayGrey,
-                                                        onClick = { onSelectCourse(laneCourse) },
-                                                        groupRows = todayCourses.filter { it.groupId == laneCourse.groupId }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                    }
+                    if (collapsed.isNotEmpty()) item("completed-summary") {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TodayCompletedSummary(collapsed.size, reveal) { reveal = !reveal }
+                            if (reveal) TodayCompactGroup(collapsed, timeJson) { onSelectCourse(it, today) }
+                        }
+                    }
+                    if (completed.isNotEmpty()) item("completed") {
+                        TodayCompactGroup(completed, timeJson) { onSelectCourse(it, today) }
+                    }
+                    if (showsTomorrowRows && !wide) item("tomorrow") {
+                        TodayTomorrowAgenda(today, tomorrow, tomorrowCourses, timeJson, onSelectCourse)
+                    } else if (showSummary && upcoming != null) item("upcoming") {
+                        TodayUpcomingSummary(upcoming, today, emptyDay)
+                    }
+                }
+                if (wide) {
+                    LazyColumn(Modifier.weight(1f).fillMaxHeight().testTag("tomorrow-column"),
+                        state = tomorrowScroll, contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding)) {
+                        item("tomorrow") {
+                            Box(Modifier.testTag("today-tomorrow-agenda")) {
+                                TodayCompactGroup(tomorrowCourses, timeJson) { onSelectCourse(it, tomorrow) }
                             }
                         }
                     }
                 }
             }
         }
-
     }
-
 }
 
-/** 大标题 + 日期 + 状态胶囊 —— Glasense 的「大标题头」版式（替代原大圆角卡片）。 */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TodayHeroHeader(
+@Composable private fun TodayDateHeader(
     date: LocalDate,
     week: Int,
-    count: Int,
-    semesterStatus: DateUtils.SemesterStatus = DateUtils.SemesterStatus.IN_RANGE
+    makeUpSourceWeek: Int?,
+    status: DateUtils.SemesterStatus,
+    hasTable: Boolean,
+    modifier: Modifier = Modifier,
+    dayOff: Boolean = false,
+    paper: PaperMood?, active: Boolean,
 ) {
-    val g = GlasenseTheme.colors
-    val context = LocalContext.current
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Text(
-            text = stringResource(R.string.today_today),
-            style = GlasenseTheme.type.footnoteEmphasized,
-            color = g.contentVariant
-        )
-        VGap(4.dp)
-        /** 标题行：日期用 largeTitleEmphasized(32sp 半粗)，星期紧随其后、基线略上抬 */
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = stringResource(R.string.date_long_format, date.monthValue, date.dayOfMonth),
-                style = GlasenseTheme.type.largeTitleEmphasized,
-                color = g.content
-            )
-            Text(
-                text = DateUtils.localizedDay(date.dayOfWeek.value, context),
-                style = GlasenseTheme.type.title3Emphasized,
-                color = g.contentVariant,
-                modifier = Modifier.align(Alignment.Bottom).padding(bottom = 4.dp)
-            )
+    TodayComposition("header")
+    val locale = LocalConfiguration.current.locales[0]
+    val datePattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEMMMd")
+    val weekLabel = if (!hasTable || status != DateUtils.SemesterStatus.IN_RANGE) null
+        else if (makeUpSourceWeek != null) stringResource(R.string.today_make_up_source_week, makeUpSourceWeek)
+        else stringResource(R.string.schedule_current_week, week)
+    val title = date.format(DateTimeFormatter.ofPattern(datePattern, locale))
+    if (dayOff) return DayOffDate(title, weekLabel, modifier)
+    PaperHeader(paper, modifier.fillMaxWidth(), active) {
+        TodayAgendaHeader(title, weekLabel, Modifier, titleTag = "today-date-context", contextTag = "today-week-context")
+    }
+}
+
+@Composable private fun TodayAgendaHeader(title: String, context: String?, modifier: Modifier,
+    titleTag: String, contextTag: String) {
+    val colors = ClassyTheme.colors
+    Column(modifier.padding(start = TodayTextInset, end = TodayTextInset, top = 16.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = ClassyType.headline,
+            color = colors.contentPrimary, modifier = Modifier.semantics { heading() }.testTag(titleTag))
+        if (context != null) {
+            Text(context, style = ClassyType.footnote, color = colors.contentSecondary, modifier = Modifier.testTag(contextTag))
         }
-        VGap(10.dp)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // 学期外: 周次 chip 换学期状态, 不再显示误导性的"第 1 周"
-            when (semesterStatus) {
-                DateUtils.SemesterStatus.BEFORE_START ->
-                    StatPill(stringResource(R.string.semester_not_started))
-                DateUtils.SemesterStatus.AFTER_END ->
-                    StatPill(stringResource(R.string.semester_ended))
-                else ->
-                    StatPill(stringResource(R.string.schedule_current_week, week))
-            }
-            StatPill(
-                if (count == 0) stringResource(R.string.no_course)
-                else stringResource(R.string.n_course_periods, count)
-            )
+    }
+}
+@Composable internal fun localizedTodayDate(date: LocalDate, includeYear: Boolean = false): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val skeleton = if (includeYear) "yMMMd" else "MMMd"
+    return date.format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale))
+}
+@Composable internal fun localizedTodayWeekday(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("EEEE", LocalConfiguration.current.locales[0]))
+
+@Composable private fun localizedUpcomingDate(date: LocalDate, today: LocalDate): String =
+    localizedTodayDate(date, includeYear = date.year != today.year) + " " + localizedTodayWeekday(date)
+
+@Composable private fun TodayTomorrowAgenda(today: LocalDate, tomorrow: LocalDate, courses: List<CourseEntity>,
+    timeJson: String?, onSelectCourse: (CourseEntity, LocalDate) -> Unit) {
+    Column(Modifier.testTag("today-tomorrow-agenda"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TodaySectionLabel(stringResource(R.string.today_tomorrow_heading, localizedUpcomingDate(tomorrow, today)))
+        TodayCompactGroup(courses, timeJson) { onSelectCourse(it, tomorrow) }
+    }
+}
+
+@Composable private fun TodayUpcomingSummary(upcoming: TodayUpcomingClass, today: LocalDate, emptyDay: Boolean) {
+    val label = stringResource(R.string.today_next_date, localizedUpcomingDate(upcoming.date, today))
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.testTag("today-upcoming")) {
+        if (emptyDay) DayOffPreview(label, upcoming.lesson)
+        else {
+            TodaySectionLabel(label)
+            upcoming.lesson?.let { TodayAgendaLine(it.course, it.start) }
         }
     }
 }
 
-/** 状态胶囊 —— 卡面底 + 次要文字色（页面是 #F3F4F6 浅灰，胶囊用卡面白才分得清）。
- *  Glasense 的 scrim 系列只有 5%~20% 黑，直接铺在页面底上几乎看不见，故取 cardBackground。 */
-@Composable
-private fun StatPill(label: String) {
-    val g = GlasenseTheme.colors
-    Text(
-        text = label,
-        style = GlasenseTheme.type.footnoteEmphasized,
-        color = g.contentVariant,
-        modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(g.cardBackground)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-    )
-}
-
-@Composable
-private fun EmptyToday(semesterStatus: DateUtils.SemesterStatus = DateUtils.SemesterStatus.IN_RANGE) {
-    val g = GlasenseTheme.colors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(GlasenseTheme.specs.cardShape)
-            .background(g.cardBackground)
-            .padding(28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Schedule,
-            contentDescription = null,
-            tint = g.contentVariant,
-            modifier = Modifier.size(40.dp)
-        )
-        val (title, hint) = when (semesterStatus) {
-            DateUtils.SemesterStatus.BEFORE_START ->
-                stringResource(R.string.semester_not_started) to stringResource(R.string.today_semester_out_hint)
-            DateUtils.SemesterStatus.AFTER_END ->
-                stringResource(R.string.semester_ended) to stringResource(R.string.today_semester_out_hint)
-            else ->
-                stringResource(R.string.schedule_no_course_today) to stringResource(R.string.today_no_course)
-        }
-        Text(text = title, style = GlasenseTheme.type.subHeadlineEmphasized, color = g.content)
-        Text(text = hint, style = GlasenseTheme.type.footnote, color = g.contentVariant)
-    }
-}
-
-/**
- * 课程卡 —— 中性卡面 + 课程色色条 + 中性时间字。
- * 原实现是「课程色满铺卡面 + 自动反色文字」，饱和度高、整屏色块抢眼；
- * 这里把课程色降级为**强调用色**（柔和色条），文字回到中性前景，阅读层级更清楚。
- * 冲突分栏（同 groupId 多行取色）与无色模式逻辑保持不变。
- */
-@Composable
-private fun TodayCourseCard(
-    course: CourseEntity,
-    now: java.time.LocalDateTime,
-    holidayGrey: Boolean = false,
-    timeJson: String? = null,
-    onClick: (() -> Unit)? = null,
-    groupRows: List<CourseEntity> = listOf(course)
+@Composable private fun TodayEnding(
+    footer: TodayFooter,
+    termStart: LocalDate?,
+    onGoImport: (() -> Unit)?,
+    compact: Boolean,
 ) {
-    val g = GlasenseTheme.colors
-    val context = LocalContext.current
-    val colorless = AppPrefs.isCourseColorless(context)
-    // 统一取色入口 — 种子是**课程名**（同门课在任何课表/任何一次导入里恒为同色）。
-    // 以稳定课程色为源，绘制时统一柔化；时间文字独立使用主题前景色。
-    // issue#22: 同名课程多地点 — 用 groupRows 传同 groupId 全行, 支持 AUTO/CUSTOM 模式取色
-    val accent = if (colorless) g.contentVariant else CourseColorUtil.pickAccentComposeWithGroupRows(
-        row = course,
-        groupRows = groupRows,
-        isDark = GlasenseTheme.darkTheme,
-        neutralColor = g.contentVariant,
-        colorless = false,
-        slot = com.imsx3d.classy.util.LocalCourseColorSlots.current[CourseColorUtil.colorSeed(course)]
-    )
-    val time = if (course.ownTime && course.startTime.isNotBlank() && course.endTime.isNotBlank()) {
-        "${course.startTime}-${course.endTime}"
-    } else {
-        timeJson?.let { TimeTableUtils.courseTimeString(course.startNode, course.step, it) }
+    TodayComposition("status")
+    val title = when (footer) {
+        TodayFooter.NoTable -> stringResource(R.string.today_no_table)
+        TodayFooter.BeforeTerm -> termStart?.let { stringResource(R.string.today_term_start, localizedTodayDate(it)) } ?: stringResource(R.string.semester_not_started)
+        TodayFooter.AfterTerm -> stringResource(R.string.today_term_done)
+        TodayFooter.Holiday -> stringResource(R.string.today_holiday)
+        TodayFooter.Done -> stringResource(R.string.today_done)
+        else -> stringResource(R.string.today_free)
     }
-
-    Row(
-        modifier = Modifier
-            .alpha(com.imsx3d.classy.util.CourseDimming.opacity(CourseCompletion.isCompleted(course, now.toLocalDate(), timeJson, now), holidayGrey))
-            .fillMaxWidth()
-            .heightIn(min = ClassyLayout.minimumTouchTarget)
-            .height(IntrinsicSize.Min)
-            .clip(GlasenseTheme.specs.cardShape)
-            .background(g.cardBackground)
-            .then(if (onClick != null) Modifier.noRippleClickable(onClick = onClick) else Modifier)
-            .padding(start = 10.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        // 课程色色条（贴在卡片左缘，高度随内容）
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(2.dp))
-                .background(CourseColorUtil.softenedIndicator(accent, g.cardBackground))
-        )
-        HGap(12.dp)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = course.courseName,
-                style = GlasenseTheme.type.headline,
-                color = g.content,
-            )
-            VGap(4.dp)
-            Text(
-                text = listOfNotNull(course.shortNodeString(context), time).joinToString(" · "),
-                style = GlasenseTheme.type.footnote,
-                color = g.contentVariant
-            )
-            if (course.teacher.isNotBlank() || course.room.isNotBlank()) {
-                VGap(4.dp)
-                val meta = buildString {
-                    if (course.teacher.isNotBlank()) append(course.teacher)
-                    if (course.room.isNotBlank()) {
-                        if (isNotEmpty()) append(" · ")
-                        append(course.room)
-                    }
-                }
-                Text(
-                    text = meta,
-                    style = GlasenseTheme.type.footnote,
-                    color = g.contentVariant,
-                )
-            }
+    val scene = when (footer) {
+        TodayFooter.Done -> PaperScene.Done
+        TodayFooter.NoTable -> PaperScene.Notebook
+        TodayFooter.AfterTerm -> PaperScene.Graduation
+        else -> null
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = TodayTextInset).testTag("today-footer"),
+        horizontalAlignment = if (scene == null) Alignment.Start else Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (scene == null || compact) 8.dp else 14.dp)) {
+        if (scene != null) PaperIllustration(scene, if (compact) 96.dp else if (footer == TodayFooter.Done) 128.dp else 164.dp)
+        Text(title, style = if (scene == null) ClassyType.body else ClassyType.title,
+            textAlign = if (scene == null) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center,
+            color = ClassyTheme.colors.contentPrimary)
+        if (footer == TodayFooter.NoTable) {
+            ClassyButton(stringResource(R.string.today_import), enabled = onGoImport != null, onClick = { onGoImport?.invoke() })
         }
     }
+}
+
+@Composable private fun TodayCompletedSummary(count: Int, expanded: Boolean, onClick: () -> Unit) {
+    androidx.compose.material3.Text(
+        stringResource(if (expanded) R.string.completed_courses_collapse else R.string.today_completed_view, count),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .semantics { role = Role.Button }.noRippleClickable(onClick = onClick)
+            .padding(horizontal = TodayTextInset, vertical = 12.dp),
+        style = ClassyType.calloutEmphasized, color = glasenseM3Scheme().onSurfaceVariant)
 }

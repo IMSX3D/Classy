@@ -8,22 +8,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 江苏海洋大学 (JOU, zf.jou.edu.cn) 适配回归 — 2026-09-09 jw-cross-verify-sop。
- *
- * 四个事实点:
- *  1. 合成过期页 (jou_zf_expired_top.html): 老正方"登录态失效"是 HTTP 200 + 文档首行
- *     注入 `window.parent.location.href='logout.aspx'` 跳转脚本, 且同页携带
- *     id="Table1" 骨架 + __VIEWSTATE — 既有 2 分门槛 (仅 __viewstate 1 分) 永不可达,
- *     锚点反而先命中 Table1, 会把过期页误判 OK/EMPTY_SEMESTER。
- *     → 新硬指纹: 整段 script 只含 (window.)parent/top.location[.href]='logout.aspx'
- *       单条即判, 且先于锚点/解析排名 (实现在 FrameTraversalTree)。
- *  2. JwParseDiagnostics 补 logout-redirect 标记 (同页 __VIEWSTATE 兜底也能到
- *     SESSION_EXPIRED, 但特征列表要显式可读)。
- *  3. JOU 课表形态 = 老正方 Table1 (synthetic fixture: 骨架特征取自抓包, 单元格按
- *     JwOldZfParser 契约拼装) — 全字段断言锁形态。
- *  4. schools.json 条目 + 排序位置 + assets/test 副本 1:1 同步闸。
- */
 class JwJouAdaptationTest {
 
     private fun res(name: String): String =
@@ -39,7 +23,6 @@ class JwJouAdaptationTest {
         sortKeyFull = "jiangsuhaiyangdaxue"
     )
 
-    // ---- frame JSON helpers (同 JwWebViewFrameCaptureTest 六元组构造) ----
 
     private fun f(
         name: String?, src: String?, depth: Int, path: List<String>,
@@ -65,14 +48,13 @@ class JwJouAdaptationTest {
             .toString()
     }
 
-    // ---- 1. 合成过期页 (含 Table1 骨架) 必须 SESSION_EXPIRED ----
 
     @Test
     fun `expired capture with Table1 skeleton is SESSION_EXPIRED`() {
         val html = res("jou_zf_expired_top.html")
-        assertTrue("过期页首行即 logout 跳转脚本", html.lowercase().contains("parent.location.href='logout.aspx'"))
+        assertTrue("抓包页首行即 logout 跳转脚本", html.lowercase().contains("parent.location.href='logout.aspx'"))
         assertTrue(
-            "过期页携带 Table1 骨架",
+            "抓包页携带真实 Table1 骨架",
             FrameTraversalTree.findAnchors(html).contains("Table1")
         )
         val snaps = FrameSnapshot.fromJson(
@@ -101,7 +83,6 @@ class JwJouAdaptationTest {
         assertTrue("hint 应提示重新登录", r.diagnosticHint.contains("重新登录"))
     }
 
-    // ---- 2. 硬指纹语义: 单条即判 + 菜单退出按钮不误伤 ----
 
     @Test
     fun `logout redirect script is a hard login fingerprint`() {
@@ -117,7 +98,6 @@ class JwJouAdaptationTest {
         )
     }
 
-    // ---- 3. 诊断分类: logout-redirect 特征显式可读 ----
 
     @Test
     fun `classify marks jou expiry page SESSION_EXPIRED with logout-redirect feature`() {
@@ -135,7 +115,6 @@ class JwJouAdaptationTest {
         )
     }
 
-    // ---- 4. JOU 课表形态: JwOldZfParser 全字段 ----
 
     @Test
     fun `jou synthetic Table1 parses all course fields`() {
@@ -188,7 +167,6 @@ class JwJouAdaptationTest {
         assertEquals("周乙", jy.teacher)
     }
 
-    // ---- 5. schools.json 条目 + 排序 + 双副本同步闸 ----
 
     @Test
     fun `schools json JOU entry sorted between jiangsugongcheng and jiangxi`() {

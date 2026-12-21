@@ -8,15 +8,10 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import kotlin.math.sin
 
-/** One bounded burst, driven by the card's existing animation. No timer, jobs or idle loop.
- * Deterministic trajectories avoid allocating random particles on every frame.
- */
 internal fun DrawScope.drawBrandConfetti(progress: Float, variant: Int, count: Int = 160, energy: Float = 0f) {
     if (progress <= 0f || progress >= 1f) return
     val palette = listOf(Color(0xFFFF6BB5), Color(0xFF8FFFF0), Color(0xFFFFFF80),
         Color(0xFF9D8BFF), Color(0xFFFFA56B), Color.White)
-    // Two staggered fans travel across the visible card as well as outside its edges.
-    // Fixed particle count and analytic trajectories prevent queues or per-frame random state.
     repeat(count) { index ->
         val delay = (index % 4) * .045f
         val t = ((progress - delay) / (1f - delay)).coerceIn(0f, 1f)

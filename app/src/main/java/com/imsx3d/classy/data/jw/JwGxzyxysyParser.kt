@@ -4,7 +4,6 @@ import org.json.JSONObject
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 
-/** Sainz ASP stselect table. Pagination and evening mapping must be explicit. */
 class JwGxzyxysyParser(source: String) : JwParser(source) {
     override fun confidence() = if (source.contains("\"gxzyxysy-v1\"")) 100 else 0
     override fun matchedFeatures() = if (confidence() > 0) listOf("gxzyxysy-v1") else emptyList()
@@ -97,8 +96,6 @@ class JwGxzyxysyParser(source: String) : JwParser(source) {
             }
         }
         finish()
-        // The ASP page splits continuous lessons at short breaks (1,2,3 / 4).
-        // Merge only within this source row/day and an identical week schedule.
         return courses.groupBy { listOf(it.room, it.startWeek, it.endWeek, it.type) }
             .values.flatMap { group ->
                 val merged = mutableListOf<JwCourse>()

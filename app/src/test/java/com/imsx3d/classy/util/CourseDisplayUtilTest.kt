@@ -5,10 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * issue#26 展示名解析 — 纯 JVM 单测。
- * 场景开关语义: 关 = 原名(默认, 升级行为不变); 开 = 别名(空回退原名)。
- */
 class CourseDisplayUtilTest {
 
     private fun course(name: String, alias: String = ""): CourseEntity = CourseEntity(
@@ -57,7 +53,6 @@ class CourseDisplayUtilTest {
 
     @Test
     fun alias_is_display_only_field() {
-        // 别名不影响 inWeek/startNode 等业务字段
         val c = course(name = "数据结构", alias = "DS")
         assertTrue(c.inWeek(3))
         assertEquals(3, c.startNode)

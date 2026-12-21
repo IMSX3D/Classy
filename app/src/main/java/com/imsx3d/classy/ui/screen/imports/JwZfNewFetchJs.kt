@@ -1,20 +1,5 @@
 package com.imsx3d.classy.ui.screen.imports
 
-/**
- * T5 新增: 新版正方在 WebView 内 fetch 课表 JSON。
- *
- * 流程 (参考 HUEL_adapter.js + UJS_zhengfang_v9.0.js):
- *   1) 路径指纹: /jwglxt/、/kbcx/ (广东医科等新版) 或 WebVPN /http/<hex>/, 否则 NOT_ON_TIMETABLE
- *   2) gnmkdm 从 URL 抄, 缺省 N2151
- *   3) 推导 pathPrefix: 旧/WebVPN = '/jwglxt'; 新版裸 /kbcx/ = '' (path 自带 /kbcx/)
- *   4) 三段兜底取 (xnm,xqm): URL → 页面 #xnm/#xqm → fetch index 页 + native 选学期
- *   5) POST pathPrefix + /kbcx/xskbcx_cxXsgrkb.html 拿 JSON
- *   6) 嗅探: kbList → OK; login_slogin+csrftoken+密码框 → SESSION_EXPIRED; 解析失败 → SESSION_EXPIRED
- *   7) 回调 {ok, data, format:'zf_new'} 给 native, JwImportViewModel.parseZfNewBridgeResult 拆包
- *
- * 失败兜底: 捕获任何异常 → onWiseduResult({ok:false, kind:'FORMAT_ERROR', err}),
- * 由 native 侧 tryAllParsers 已抓到的 outerHTML 接管。
- */
 const val ZF_NEW_FETCH_JS = """(function(){
   function fail(kind, err){
     window.__sleepyBridge.onWiseduResult(JSON.stringify({
@@ -67,6 +52,11 @@ const val ZF_NEW_FETCH_JS = """(function(){
     // 推导接口前缀: WebVPN/老 jwglxt = '/jwglxt'; 新版裸 /kbcx/ = '' (path 自带 /kbcx/)
     var pathPrefix = onJwglxt || onHttpHex ? '/jwglxt' : '';
 
+    // Only this school's gateway needs a prefixed mobile endpoint (IMSX3D/Classy#10).
+    var gxcme = location.protocol === 'https:' && location.hostname === 'sec.gxcme.edu.cn' && !location.port;
+    if (gxcme && onJwglxt && path.indexOf('/webvpn/') === 0) {
+      pathPrefix = path.slice(0, path.indexOf('/jwglxt/') + '/jwglxt'.length);
+    }
     var search = location.search.substring(1);
     var params = {};
     search.split('&').forEach(function(p){
@@ -86,22 +76,33 @@ const val ZF_NEW_FETCH_JS = """(function(){
           return;
         }
         var idxPath = pathPrefix + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=' + encodeURIComponent(gnmkdm) + '&layout=default';
-        fetch(idxPath, {credentials:'include', headers:{'X-Requested-With':'XMLHttpRequest'}})
-          .then(function(r){ return r.text(); })
-          .then(function(html){
-            function selectedTerm(id) {
-              var doc = new DOMParser().parseFromString(html, 'text/html');
-              var select = doc.getElementById(id);
-              if (!select) throw new Error('未找到学期，请先在教务页面选择学期');
-              var options = Array.prototype.filter.call(select.options, function(o){ return o.value.trim() !== ''; });
-              var chosen = options.filter(function(o){ return o.hasAttribute('selected'); });
-              if (chosen.length === 1) return chosen[0].value.trim();
-              if (options.length === 1) return options[0].value.trim();
-              throw new Error('无法确认默认学期，请先在教务页面选择学期后导入');
+        function readTerm(html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          function selectedTerm(id) {
+            var select = doc.getElementById(id);
+            if (!select) return null;
+            var choices = [], chosen = [];
+            for (var i = 0; i < select.options.length; i++) {
+              var option = select.options[i], value = option.value.trim();
+              if (!value) continue;
+              choices.push(value);
+              if (option.hasAttribute('selected')) chosen.push(value);
             }
-            resolve({xnm:selectedTerm('xnm'), xqm:selectedTerm('xqm')});
-          })
-          .catch(function(e){ reject(e); });
+            if (chosen.length === 1) return chosen[0];
+            if (choices.length === 1) return choices[0];
+            if (!choices.length) return null;
+            throw new Error('无法确认默认学期，请先在教务页面选择学期后导入');
+          }
+          var year = selectedTerm('xnm'), term = selectedTerm('xqm');
+          return year && term ? {xnm:year, xqm:term} : null;
+        }
+        req(idxPath, 'GET').then(readTerm).then(function(term){
+          if (term || !gxcme) return term;
+          return req(pathPrefix + '/kbcx/xskbcxZccx_cxXskbcxIndex.html?gnmkdm=N2154&layout=default', 'GET').then(readTerm);
+        }).then(function(term){
+          if (!term) throw new Error('未找到学期，请先在教务页面选择学期');
+          resolve(term);
+        }).catch(reject);
       });
     }
 
@@ -115,7 +116,10 @@ const val ZF_NEW_FETCH_JS = """(function(){
         }
       };
       if (body) opts.body = body;
-      return fetch(url, opts).then(function(r){ return r.text(); });
+      return fetch(url, opts).then(function(r){
+        if (r.ok === false) throw new Error('课表请求失败，请重试');
+        return r.text();
+      });
     }
 
     function readRoutine(t, kbList){
@@ -149,7 +153,12 @@ const val ZF_NEW_FETCH_JS = """(function(){
         && (text.indexOf('请输入密码') >= 0 || text.indexOf('name="mm"') >= 0 || text.indexOf('name="password"') >= 0);
       if (looksLikeLogin) { fail('SESSION_EXPIRED', '会话已过期,请重新登录'); return; }
       var data;
-      try { data = JSON.parse(text); } catch(e){ fail('SESSION_EXPIRED', '接口返回非 JSON(可能已过期): '+String(e)); return; }
+      if (gxcme && /^没有访问权限[!！]?$/.test(text.trim())) {
+        // This campus exposes the student timetable through its mobile page.
+        data = {};
+      } else {
+        try { data = JSON.parse(text); } catch(e){ fail('SESSION_EXPIRED', '接口返回非 JSON，请重新登录'); return; }
+      }
       function findKbList(obj, depth){
         if (depth > 5 || !obj || typeof obj !== 'object') return null;
         if (Array.isArray(obj)) {
@@ -166,13 +175,36 @@ const val ZF_NEW_FETCH_JS = """(function(){
         }
         return null;
       }
-      var kbList = findKbList(data, 0);
-      if (!kbList || kbList.length === 0) {
-        ok(JSON.stringify({kbList:[]}), t.xnm, t.xqm, true);
-        return;
+      function finish(rows) {
+        if (!rows) throw new Error('未收到有效课表，请重试');
+        if (!rows.length) {
+          ok(JSON.stringify({kbList:[]}), t.xnm, t.xqm, true);
+          return;
+        }
+        return readRoutine(t, rows).then(function(routine){
+          ok(JSON.stringify({kbList:rows}), t.xnm, t.xqm, false, routine);
+        });
       }
-      return readRoutine(t, kbList).then(function(routine){
-        ok(JSON.stringify({kbList:kbList}), t.xnm, t.xqm, false, routine);
+      function rejected(value) {
+        return !value || value.success === false || value.ok === false || value.status === 'error' ||
+            Number(value.status) >= 400 || Number(value.code) >= 400;
+      }
+      if (rejected(data)) throw new Error('教务系统未能返回课表，请重试');
+      var kbList = findKbList(data, 0);
+      if (!gxcme || (kbList && kbList.length)) return finish(kbList);
+      var mobile = pathPrefix + '/kbcx/xskbcxMobile_cxXsKb.html?gnmkdm=N2154&xnm=' +
+          encodeURIComponent(t.xnm) + '&xqm=' + encodeURIComponent(t.xqm);
+      return req(mobile, 'GET').then(function(raw){
+        var response;
+        try { response = JSON.parse(raw); } catch (_) { throw new Error('移动课表未加载，请重新登录后重试'); }
+        if (rejected(response) || !Array.isArray(response.kbList)) throw new Error('移动课表请求失败，请重试');
+        var rows = response.kbList;
+        for (var i = 0; i < rows.length; i++) {
+          var row = rows[i];
+          if (!row || !row.kcmc || !(row.xqj >= 1 && row.xqj <= 7) || !(row.jcs || row.jc) || !row.zcd)
+            throw new Error('移动课表数据不完整，请重试');
+        }
+        return finish(rows);
       });
     }).catch(function(e){
       fail('FORMAT_ERROR', String(e));

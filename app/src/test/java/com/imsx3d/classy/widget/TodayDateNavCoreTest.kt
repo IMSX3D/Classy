@@ -7,20 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * Pure-JVM tests for [TodayDateNavCore] — 每日课程小组件日期导航的状态核心。
- *
- * 状态语义(与 [[WidgetBindingCore]] 同模式, Android-free):
- * - 每个 appWidgetId 独立存 (selectedEpochDay, anchorEpochDay);
- * - anchor == 今天的 epochDay → 显示 selected (用户导航态);
- * - anchor 过期(跨天) → 显示今天 (R5: 到新的一天回到今天)。
- * 导航偏移钳制在 ±[TodayDateNavCore.MAX_ABS_OFFSET_DAYS] 天内。
- */
 class TodayDateNavCoreTest {
 
     private val todayEpochDay: Long = LocalDate.of(2026, 9, 9).toEpochDay()
 
-    // ---- 稳定契约: prefs 文件名 + key 形状 ----
 
     @Test
     fun `prefs name and key prefixes are stable contract`() {
@@ -31,7 +21,6 @@ class TodayDateNavCoreTest {
         assertEquals("today_nav_anchor_42", TodayDateNavCore.keyAnchor(42))
     }
 
-    // ---- parseAll: 只认自家 key 形状 ----
 
     @Test
     fun `parseAll keeps only own widget entries ignoring foreign keys`() {
@@ -39,8 +28,8 @@ class TodayDateNavCoreTest {
             mapOf(
                 "today_nav_sel_1" to 100L,
                 "today_nav_anchor_1" to 100L,
-                "today_nav_sel_abc" to 7L,      // 非 int id — 忽略
-                "app_widget_1" to 999L,          // 别家的 key(binding store) — 忽略
+                "today_nav_sel_abc" to 7L,
+                "app_widget_1" to 999L,
                 "random" to 5L
             )
         )
@@ -54,7 +43,6 @@ class TodayDateNavCoreTest {
         assertTrue(TodayDateNavCore.parseAll(emptyMap()).isEmpty())
     }
 
-    // ---- resolveTarget: 无状态/导航态/跨天 ----
 
     @Test
     fun `resolveTarget returns today when nothing stored`() {
@@ -73,7 +61,6 @@ class TodayDateNavCoreTest {
 
     @Test
     fun `resolveTarget falls back to today after crossing midnight (stale anchor)`() {
-        // 昨天(9/8)导航到 9/10; 今天(9/9)更新 → 回今天 (R5)
         val stale = TodayDateNavCore.Entry(
             selectedEpochDay = LocalDate.of(2026, 9, 10).toEpochDay(),
             anchorEpochDay = LocalDate.of(2026, 9, 8).toEpochDay()
@@ -90,7 +77,6 @@ class TodayDateNavCoreTest {
         assertEquals(todayEpochDay, TodayDateNavCore.resolveTargetEpochDay(future, todayEpochDay))
     }
 
-    // ---- shift: 推进/回退, 锚点重置, 钳制 ----
 
     @Test
     fun `shift with no state starts from today`() {
@@ -114,7 +100,6 @@ class TodayDateNavCoreTest {
 
     @Test
     fun `shift rebases on today when previous entry is stale`() {
-        // 昨天(9/8)导航到 9/8+3; 跨天后(9/9)再点后一天 → 基准=9/9 → 9/10
         val stale = TodayDateNavCore.Entry(
             selectedEpochDay = LocalDate.of(2026, 9, 8).toEpochDay() + 3,
             anchorEpochDay = LocalDate.of(2026, 9, 8).toEpochDay()
@@ -148,14 +133,12 @@ class TodayDateNavCoreTest {
         assertEquals(todayEpochDay + TodayDateNavCore.MAX_ABS_OFFSET_DAYS, e.selectedEpochDay)
     }
 
-    // ---- 实例隔离 (R4): 各 appWidgetId 互不干扰 ----
 
     @Test
     fun `different widget ids keep independent selections`() {
         val state = mutableMapOf<String, Long>()
         TodayDateNavCore.write(state, 42, TodayDateNavCore.shift(null, todayEpochDay, 1))
         TodayDateNavCore.write(state, 43, TodayDateNavCore.shift(null, todayEpochDay, -1))
-        // 42 号在 +1, 43 号在 -1, 互不污染
         assertEquals(todayEpochDay + 1, TodayDateNavCore.read(state, 42)!!.selectedEpochDay)
         assertEquals(todayEpochDay - 1, TodayDateNavCore.read(state, 43)!!.selectedEpochDay)
     }
@@ -175,7 +158,6 @@ class TodayDateNavCoreTest {
         assertEquals(todayEpochDay - 1, TodayDateNavCore.read(state, 43)!!.selectedEpochDay)
     }
 
-    // ---- write/delete 的 key 形状 (prefs 落盘契约) ----
 
     @Test
     fun `write uses both sel and anchor keys`() {

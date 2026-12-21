@@ -4,11 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 更新日志 Markdown 解析(纯 Kotlin, 无 Android 依赖)。
- * 替换黑盒 MarkdownText: 解析出的块结构由 Compose 端显式排版,
- * 标题/列表/粗体/链接都有确定的视觉结果,不再依赖第三方库的隐式行为。
- */
 class MarkdownBlocksTest {
 
     @Test
@@ -60,16 +55,13 @@ class MarkdownBlocksTest {
 
     @Test
     fun githubBulletWithNestedIndentIsTreatedAsListItem() {
-        // release notes 有时用 2 空格缩进的子项; 至少不能当成普通段落吞掉列表结构
         val blocks = MarkdownBlocks.parse("- a\n  - b")
         val list = blocks.filterIsInstance<MarkdownBlocks.Block.Bullet>().firstOrNull()
         assertTrue("no bullet block", list != null)
         assertEquals(listOf("a", "b"), list?.items)
     }
 
-    // ==== 探针: 覆盖 release notes 会出现的冷门/畸形 Markdown ====
 
-    /** 模拟即将发出的 v1.0.41 探针 release body, 与该版本发布说明保持一致 */
     private val probeBody = """
 # 渲染探针一级标题
 
@@ -120,13 +112,11 @@ class MarkdownBlocksTest {
                 Regex("""^(#{1,6})\s+(.*)$""").find(line.trim())
                     ?.let { it.groupValues[1].length to it.groupValues[2] }
             }
-        // 1/2/3/4/5/6 级标题全部出现, 每级各一次
         assertEquals(listOf(1, 2, 3, 4, 5, 6), headings.map { it.first })
     }
 
     @Test
     fun probeMixedListMarkersAllBecomeBulletItems() {
-        // 9 个列表行(-*+ 三种符号 + 缩进子项 + 独立缩进组)必须全部进 Bullet 块, 一行都不能丢
         val items = MarkdownBlocks.parse(probeBody)
             .filterIsInstance<MarkdownBlocks.Block.Bullet>()
             .flatMap { it.items }
@@ -140,7 +130,6 @@ class MarkdownBlocksTest {
 
     @Test
     fun probeUnclosedBoldStaysAsText() {
-        // "**未闭合的粗体段" 没有 ** 闭合, parseInline 不应丢字
         val spans = MarkdownBlocks.parseInline("**未闭合的粗体段")
         val joined = spans.joinToString("") {
             when (it) {
@@ -155,7 +144,6 @@ class MarkdownBlocksTest {
 
     @Test
     fun probeNestedParenUrlLinkParses() {
-        // wiki 链接里带括号, regex 非贪婪匹配会在第一个 ) 停下 — 只要不崩且文字不丢即可
         val spans = MarkdownBlocks.parseInline("[文字](https://en.wikipedia.org/wiki/Sleep_(disorder))")
         val joined = spans.joinToString("") {
             when (it) {
@@ -170,7 +158,6 @@ class MarkdownBlocksTest {
 
     @Test
     fun probeNoContentLossAcrossWholeBody() {
-        // 全文所有非空白字符在 parse + parseInline 前后必须保持数量一致(不吞字)
         val blocks = MarkdownBlocks.parse(probeBody)
         val allInline = blocks.flatMap { b ->
             when (b) {
@@ -188,7 +175,6 @@ class MarkdownBlocksTest {
             }
         }
         val sourceChars = probeBody.filter { !it.isWhitespace() }
-        // 渲染会去掉 ** ` []() 这些标记字符, 所以只验证: 渲染结果里的中文字符集合与源一致
         val sourceCjk = probeBody.filter { it.code > 0x4E00 && it.code < 0x9FFF }.toSet()
         val renderedCjk = rendered.filter { it.code > 0x4E00 && it.code < 0x9FFF }.toSet()
         assertEquals(sourceCjk, renderedCjk)

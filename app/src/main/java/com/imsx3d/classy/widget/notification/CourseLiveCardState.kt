@@ -1,9 +1,5 @@
 package com.imsx3d.classy.widget.notification
 
-/**
- * The single course-card state shared by every Android vendor renderer.
- * Vendor adapters may change presentation, never the lifecycle semantics.
- */
 data class CourseLiveCardState(
     val courseName: String,
     val room: String,
@@ -12,7 +8,10 @@ data class CourseLiveCardState(
     val notifyEpoch: Long,
     val classEpoch: Long,
     val nowEpoch: Long,
-    val updateSequence: Int = 0
+    val updateSequence: Int = 0,
+    val notificationId: Int = CourseNotificationScheduler.NOTIFY_BEFORE_CLASS_BASE,
+    val accentArgb: Int? = null,
+    val appearanceGeneration: Long = com.imsx3d.classy.data.StudioCommitGate.token(),
 ) {
     val progress: Int
         get() = progressPercent(notifyEpoch, classEpoch, nowEpoch)
@@ -22,6 +21,11 @@ data class CourseLiveCardState(
 
     val primaryText: String
         get() = courseName
+
+    val remainingMinutes: Int
+        get() = ((classEpoch - nowEpoch) / 60_000L).coerceAtLeast(1L).toInt()
+
+    val occurrenceKey: String get() = "$notificationId:$classEpoch"
 
     val detailText: String
         get() = buildList {

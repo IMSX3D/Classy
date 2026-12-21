@@ -5,10 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * T5 新增: 验证 JwImportViewModel.parseZfNewBridgeResult 的三层语义拆分。
- * 不依赖 Android, 纯 JVM。
- */
 class JwImportViewModelBridgeTest {
 
     @Test
@@ -25,7 +21,6 @@ class JwImportViewModelBridgeTest {
         assertTrue("ok 应为 true", ok2)
         assertEquals("kind 应为空", "", kind)
         assertTrue("payload 含 kbList", payload.contains("\"kbList\""))
-        // 进一步喂给 JwNewZfParser 验证 T4 已修好 jc='1-2'
         val courses = JwNewZfParser(payload).generateCourseList()
         assertEquals("应解出 1 门课", 1, courses.size)
         assertEquals("高等数学", courses[0].name)
@@ -50,7 +45,6 @@ class JwImportViewModelBridgeTest {
         val raw = """{"ok":true,"data":"{\"kbList\":[]}","emptySemester":true,"format":"zf_new"}"""
         val (ok, payload, kind) = JwImportViewModel.parseZfNewBridgeResult(raw)
         assertTrue("ok 应为 true (有合法空 JSON)", ok)
-        // 调用方应再调 JwNewZfParser 验证 courses.isEmpty()
         val courses = JwNewZfParser(payload).generateCourseList()
         assertEquals("应解出 0 门课 (kbList=[])", 0, courses.size)
     }
@@ -73,7 +67,6 @@ class JwImportViewModelBridgeTest {
 
     @Test
     fun `zf_new fetch js constant contains path fingerprint and kbList sniff`() {
-        // JS 契约静态校验: 关键锚点必须在
         val js = com.imsx3d.classy.ui.screen.imports.ZF_NEW_FETCH_JS
         assertTrue(js.contains("/jwglxt/"))
         assertTrue(js.contains("/kbcx/"))
@@ -82,7 +75,6 @@ class JwImportViewModelBridgeTest {
         assertTrue(js.contains("SESSION_EXPIRED"))
         assertTrue(js.contains("NOT_ON_TIMETABLE"))
         assertTrue(js.contains("parseZfNewBridgeResult") || js.contains("format:'zf_new'"))
-        // 2026-09 新版正方裸 /kbcx/ (广东医科等): pathPrefix 推导后 API 不再硬编 /jwglxt
         assertTrue("apiPath 必须通过 pathPrefix 拼接, 不能硬编 /jwglxt/kbcx",
             js.contains("pathPrefix + '/kbcx/xskbcx_cxXsgrkb.html"))
     }
@@ -98,7 +90,6 @@ class JwImportViewModelBridgeTest {
         assertTrue(js.contains("type=term"))
         assertTrue(js.contains("arrangedList"))
         assertTrue(js.contains("onWiseduResult"))
-        // 2026-09-19 byxt.buaa.edu.cn 加入同协议族: host 闸从单域名字面量扩为 NEU_HOSTS 白名单数组
         assertTrue("host 闸必须为 NEU_HOSTS 白名单 (NEU + byxt)",
             js.contains("NEU_HOSTS = ['jwxt.neu.edu.cn', 'byxt.buaa.edu.cn']"))
         assertTrue(js.contains("isSupportedHost"))

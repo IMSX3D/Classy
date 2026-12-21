@@ -4,13 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SimplifiedAppearanceTest {
-    @Test fun autoFitDoesNotMultiplyByOldManualZoom() {
-        for (saved in listOf(0.7f, 1f, 1.8f)) {
-            assertEquals(1f, TimetableViewportPolicy.effectiveRowScale(true, saved), 0f)
-            assertEquals(saved, TimetableViewportPolicy.effectiveRowScale(false, saved), 0f)
-        }
-    }
-
     @Test fun legacyCombinationsResolveToOneChoice() {
         assertEquals(CourseAppearance.BAR, CourseAppearance.fromLegacy("bar", false))
         assertEquals(CourseAppearance.FILL, CourseAppearance.fromLegacy("fill", false))

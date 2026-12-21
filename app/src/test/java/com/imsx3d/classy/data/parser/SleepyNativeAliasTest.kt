@@ -6,11 +6,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * issue#26 课程别名 × sleepy-v1 原生格式:
- * C 行可选第 11 列 = 课程别名(escape 后写入)。导出仅 alias 非空时写第 11 列;
- * 导入读到第 11 列则取值, 缺列/空值 → ""(向后兼容既有 v1 文件, 零破坏)。
- */
 class SleepyNativeAliasTest {
 
     private fun parse(text: String) = ScheduleParser.parse(text, 1L).getOrThrow()
@@ -25,7 +20,6 @@ class SleepyNativeAliasTest {
         type = 0, color = "#FF6750A4"
     )
 
-    // ---- 导出 ----
 
     @Test
     fun export_writes_alias_as_11th_column_when_non_empty() {
@@ -44,11 +38,9 @@ class SleepyNativeAliasTest {
             "测试表", "2026-03-02", 20, 12, "", listOf(course("高等数学"))
         )
         val line = out.lineSequence().first { it.startsWith("C") }
-        // token 列(第10列)为空时行尾仍带 '|', 断言只看列数
         assertEquals(10, line.split(Regex("(?<!\\\\)\\|")).size)
     }
 
-    // ---- 导入 ----
 
     @Test
     fun import_reads_alias_from_11th_column() {
@@ -63,7 +55,6 @@ class SleepyNativeAliasTest {
 
     @Test
     fun import_old_v1_file_without_alias_column_yields_empty_alias_and_all_other_fields_intact() {
-        // 既有 v1 文件形状: 恒 10 列, 无第 11 列
         val doc = "#sleepy-v1\nC高等数学|2|1-2|1-16|张三|A101|0|备注||g1"
         val r = parse(doc)
         assertEquals(1, r.courses.size)
@@ -87,7 +78,6 @@ class SleepyNativeAliasTest {
         assertEquals("", r.courses[0].alias)
     }
 
-    // ---- 往返 ----
 
     @Test
     fun round_trip_alias_preserved_with_all_other_fields() {
@@ -121,13 +111,11 @@ class SleepyNativeAliasTest {
 
         assertEquals("DS", byName.getValue("数据结构").alias)
 
-        // 组语义不变: 三条课各自同组(默认按名分区)
         assertEquals(math.groupId, r.courses.first { it.courseName == "高等数学" }.groupId)
     }
 
     @Test
     fun round_trip_alias_with_pipe_and_escapes_survives() {
-        // 别名含转义字符 | 与 \ — escape 后写入, unescape 后还原
         val out = SleepyNativeExporter.exportFile(
             "测试表", "2026-03-02", 20, 12, "",
             listOf(course("影视鉴赏", alias = "A|B\\C组"))

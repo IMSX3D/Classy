@@ -16,37 +16,28 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 
-/**
- * 桌面 WeekList 小组件 — 同步 RemoteViews + Canvas (v1.0.29 起, 从 Glance 移植)。
- * 原因见 [TodayWidgetReceiver] 注释。
- *
- * v1.0.36: 内容装得下走静态 renderAndPush; 超出走 pushScrollable(壳图+条带)。
- *
- * Glance 版 WeekListWidget 类已删除(决策 D5-11); loadDataSync 自 Glance companion 迁入本类。
- */
 open class WeekListWidgetReceiver : AppWidgetProvider() {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** 小组件排版档位 — 基类默认 REGULAR(现有变体); 「本周课表（列表）· 小」子类覆写为 SMALL */
     open val variantHint: WidgetVariant = WidgetVariant.REGULAR
 
     private fun push(context: Context, awm: AppWidgetManager, id: Int) {
-        // 世代闸 (设计 §9.4, 与 Today 同构): resize 连发时旧渲染结果不得覆盖新内容
+        val appearanceToken = com.imsx3d.classy.data.StudioCommitGate.token()
         val gen = WidgetResizeCore.bump(id)
         val data = loadDataSync(context, id)
         val opts = awm.getAppWidgetOptions(id)
-        val (wDp, hDp) = RemoteViewsWidgetHelper.computeSizeDp(opts)
-        // SMALL 变体: compact 分支内部还有 150dp 升档闸, 这里直接传 variant
+        val (wDp, rawHDp) = RemoteViewsWidgetHelper.computeSizeDp(opts)
+        val completedCount = (data.days + data.compactWindow).maxOfOrNull { it.completedCount } ?: 0
+        val footerH = if (completedCount > 0) 48 else 0
+        val hDp = (rawHDp - footerH).coerceAtLeast(1)
+        val scheme = resolveSchemePublic(context, data.themeKey, data.isDark)
+        val configure: (android.widget.RemoteViews) -> Unit = { views ->
+            if (completedCount > 0) CompletedWidgetCourses.footer(context, views, id, completedCount, scheme)
+        }
         val variant = variantHint
-        // FIXED 窗口 (设计 §4.3, 出厂默认): 逐列预算截断 + 列底「+N」; compact 档
-        // (SMALL<150dp) 自有列选取 (今天邻域 ≤3 列), 不叠窗口 (与周视图·小同构)。
-        // 2026-09-29：滚动开关已随编辑页那一节删除 —— 位图系组件一律可滚动（原默认值就是 true）
         val forceScroll = true
         val compactFace = variant == WidgetVariant.SMALL && wDp < 150
-        val visibleDays = com.imsx3d.classy.util.AppPrefs.getVisibleDays(context)
-        // 闸门口径 (§9.1): compact 脸 = 今天邻域 ≤3 列实际列集 (2026-09-14 改版,
-        // 与渲染器 renderWeekListCompact 同口径 — 旧两行纯文本脸已废);
-        // forceScroll 比条带全量 (regular 口径 = 条带口径, WeekList 无 5 门封顶)
+        val visibleDays = data.resolvedVisibleDays(context)
         val contentH = if (!forceScroll && compactFace) {
             WidgetBitmapRenderers.weekListContentHeightDp(
                 context,
@@ -68,28 +59,28 @@ open class WeekListWidgetReceiver : AppWidgetProvider() {
             else null
         }
         if (contentH <= hDp || wins != null) {
-            // 内容装得下 — 原静态路径, 与主分支逐字节一致(REGULAR 时 variant 默认值等价旧调用)
             RemoteViewsWidgetHelper.renderAndPush(
                 context, awm, id, TAG,
                 loadData = { data },
                 renderBitmap = { d, w, h ->
                     WidgetBitmapRenderers.renderWeekList(
-                        context, d, w, h, variant,
+                        context, d, w, (h - footerH).coerceAtLeast(1f), variant,
                         visibleByCol = visibleByCol, footerByCol = footerByCol
                     )
                 },
-                pushGen = gen
+                layoutRes = if (completedCount > 0) R.layout.widget_completed_bitmap else R.layout.widget_bitmap_container,
+                configureViews = configure,
+                pushGen = gen, appearanceToken = appearanceToken
             )
         } else {
-            // 超出 — 可滚动: 壳图 = 原渲染器按容器尺寸画(圆角背景+首屏)
-            // compact 脸 3 列课多时也会超 → 同 regular 走 scrollable 条带
             val shell = WidgetBitmapRenderers.renderWeekList(context, data, wDp.toFloat(), hDp.toFloat(), variant)
             RemoteViewsWidgetHelper.pushScrollable(
                 context, awm, id, TAG,
-                layoutRes = com.imsx3d.classy.R.layout.widget_scroll_weeklist,
+                layoutRes = if (completedCount > 0) R.layout.widget_completed_scroll else R.layout.widget_scroll_weeklist,
                 shellBitmap = shell,
                 scopeExtra = ScrollStripService.StripFactory.SCOPE_WEEKLIST,
-                pushGen = gen
+                configureViews = configure,
+                pushGen = gen, appearanceToken = appearanceToken
             )
         }
     }
@@ -106,6 +97,7 @@ open class WeekListWidgetReceiver : AppWidgetProvider() {
         val pending = goAsync()
         ioScope.launch {
             try {
+                com.imsx3d.classy.diagnostics.DiagnosticWidgetEvents.updated(context, ids)
                 for (id in ids) {
                     try { push(context, awm, id) }
                     catch (e: Throwable) { Log.e(TAG, "render failed $id", e) }
@@ -127,17 +119,17 @@ open class WeekListWidgetReceiver : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
-        for (id in appWidgetIds) { WidgetBindingStore.remove(context, id); WidgetCompactWindowStore.remove(context, id) }
+        val pending = goAsync()
+        ioScope.launch {
+            try { com.imsx3d.classy.diagnostics.DiagnosticWidgetEvents.deleted(context, appWidgetIds) }
+            finally { pending.finish() }
+        }
+        for (id in appWidgetIds) { CompletedWidgetCourses.remove(context, id); WidgetBindingStore.remove(context, id); WidgetCompactWindowStore.remove(context, id) }
     }
 
     companion object {
         private const val TAG = "WeekListRV"
 
-        /**
-         * WeekList 逐列 FIXED 窗口 (设计 §4.3): HEAD 模式 (整周列表无时间锚点);
-         * availH = hDp − 58 − statusH (外pad6×2 + 标题12+14 + chip14+6 + 卡底6);
-         * 行高 16+3 含尾 gap (渲染器每课后加 3dp, 与列底对齐), 页脚同 19dp。
-         */
         internal fun computeWeekListWindows(
             shownDays: List<DayData>,
             hDp: Float,
@@ -158,13 +150,6 @@ open class WeekListWidgetReceiver : AppWidgetProvider() {
             )
         }
 
-        /**
-         * 同步版数据加载 — 7 列日列课程。与 WeekGridWidgetProvider.loadWeekData 结构一致。
-         *
-         * [appWidgetId] is plumbed through so a per-widget binding can override
-         * the app-wide default table; receivers fall back to
-         * [WidgetTableResolver.resolveCurrentTable] when no binding exists.
-         */
         fun loadDataSync(context: Context, appWidgetId: Int): WeekData {
             val today = LocalDate.now()
             val isSystemDark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -181,13 +166,11 @@ open class WeekListWidgetReceiver : AppWidgetProvider() {
                         val table = source.table
                         val week = source.display.targetWeek
                         val status = source.display.semesterStatus
-                        // 学期前: 钳制周=1, 第 1 周课照常显示(预习); 学期后: 课程清空, renderer 画状态行
                         val days = (1..7).map { dayOfWeek ->
                             val date = source.dateFor(dayOfWeek)
                             val visible = source.coursesOn(date)
                             DayData(date = date, dayOfWeek = dayOfWeek, courses = visible, timeJson = table.timeJson)
                         }
-                        // 最小档三天窗口: 真实日期, 上下周打通
                         val compactWindow = WidgetCompactWindow.build(
                             repo, table.id, table.timeJson, table.startDate, table.maxWeek,
                             today, WidgetCompactWindowStore.isTodayFirst(context, appWidgetId),
@@ -198,12 +181,12 @@ open class WeekListWidgetReceiver : AppWidgetProvider() {
                                 source.display.status == com.imsx3d.classy.util.WeekDisplayStatus.NEAREST_BUSY_DAY
                             }
                         )
-                        WeekData(days = days, hasTable = true, isDark = isDark, themeKey = themeKey, semesterStatus = status, compactWindow = compactWindow, weekDisplayStatus = source.display.status)
+                        WeekData(days = days, hasTable = true, isDark = isDark, themeKey = themeKey, semesterStatus = status, compactWindow = compactWindow, weekDisplayStatus = source.display.status, colorCourses = source.courses)
                     }
                 }
             } catch (_: Throwable) {
                 WeekData(days = emptyList(), hasTable = false, isDark = isDark, themeKey = themeKey)
-            }
+            }.withCompletionPolicy(context, appWidgetId)
         }
     }
 }

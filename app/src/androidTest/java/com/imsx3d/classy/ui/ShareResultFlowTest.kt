@@ -26,9 +26,11 @@ class ShareResultFlowTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private class ShareContext(base: Context, val fail: Boolean) : ContextWrapper(base) {
+    private class ShareContext(base: Context, var fail: Boolean) : ContextWrapper(base) {
         var chooser: Intent? = null
+        var launches = 0
         override fun startActivity(intent: Intent) {
+            launches++
             chooser = intent
             if (fail) throw ActivityNotFoundException("Controlled missing share activity")
         }
@@ -78,15 +80,30 @@ class ShareResultFlowTest {
     }
 
     @Test fun periodSheetShowsFailureAndRetainsChoices() {
+        lateinit var shareContext: ShareContext
+        var dismissed = 0
         compose.setContent {
             SleepyThemeProvider {
-                CompositionLocalProvider(LocalContext provides ShareContext(LocalContext.current, true)) {
-                    PeriodTableShareSheet(PeriodTableEntity(name = "Round2"), {})
+                val base = LocalContext.current
+                val wrapped = androidx.compose.runtime.remember(base) { ShareContext(base, true).also { shareContext = it } }
+                CompositionLocalProvider(LocalContext provides wrapped) {
+                    PeriodTableShareSheet(PeriodTableEntity(name = "Round2"), { dismissed++ })
                 }
             }
         }
         compose.onNodeWithText(context.getString(R.string.period_table_share_native_title)).performScrollTo().performClick()
         compose.onNodeWithText(context.getString(R.string.export_share_failed)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.period_table_share_json_title)).assertExists()
+        compose.runOnIdle {
+            assertEquals(0, dismissed)
+            assertEquals(1, shareContext.launches)
+            shareContext.fail = false
+        }
+        compose.onNodeWithText(context.getString(R.string.period_table_share_native_title)).performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(1, dismissed)
+            assertEquals(2, shareContext.launches)
+            assertEquals(Intent.ACTION_CHOOSER, shareContext.chooser?.action)
+        }
     }
 }

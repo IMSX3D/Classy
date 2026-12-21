@@ -5,28 +5,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 东南大学 SEUTimetable 协议 (正方 URP 系 JSON, sakimidare/SEUTimetable Apache-2.0 同源) 解析器测试。
- *
- * 数据：src/test/resources/jw/fixtures/seu/courses.sample.json
- * 该 JSON 形态取自 SEUTimetable TableParserUtils.parseCoursesFromJsonArray 输入数组 (用户粘入)。
- *
- * 字段契约（与 SEUTimetable TableParserUtils.kt 对齐）：
- *   KCM  课程名   → name
- *   SKJS 教师     → teacher
- *   JASMC 教室    → room
- *   SKXQ 星期(1-7) → day
- *   KSJC 起始节   → startNode
- *   JSJC 结束节   → endNode
- *   ZCMC 周次串   → 范围/单双周 (parseWeekRange 自写)
- *   KCH  课程号   → 不映射（Sleepy 无 note 字段）
- *   JXBQH 教学班群号 → 忽略
- *
- * v1 限制（详见 JwSeuParser KDoc）：
- *   1. 周次按 ZCMC 串直接解析 (1-16, 1-10周(单), 2,4,6周) — 一行多种周次产多条 JwCourse
- *   2. 无 bitmap (与 EAMS5 不同, zju-ical 的"全表一次性"形态)
- *   3. KSJC/JSJC 即节点号 (同 zju-ical 形态, 不做时间→节次推断)
- */
 class JwSeuParserTest {
 
     private fun loadJson(): String {
@@ -40,7 +18,6 @@ class JwSeuParserTest {
     @Test
     fun `parses SEU courses - total count is correct`() {
         val courses = parse()
-        // 4 个示例课程 (含单/双周展开); 总数 = 1-16周 1 + 2-15单 1 + 2,4,6周 3 + 1-16双 1 = 6
         assertEquals("期望 6 条 JwCourse", 6, courses.size)
     }
 
@@ -76,7 +53,6 @@ class JwSeuParserTest {
 
     @Test
     fun `parses SEU courses - 离散周 2,4,6 expands to three entries`() {
-        // 实验课 ZCMC="2,4,6周" — 应产出 3 条 JwCourse (type=0 每周)
         val courses = parse()
         val lab = courses.filter { it.name == "数据结构实验" }
         assertEquals("离散周展开为 3 条", 3, lab.size)
@@ -103,7 +79,6 @@ class JwSeuParserTest {
 
     @Test
     fun `parses SEU courses - null or missing fields tolerate`() {
-        // 缺字段: SKJS=null, JASMC="null" 字串
         val parser = JwSeuParser("""
             [
               {
@@ -138,25 +113,20 @@ class JwSeuParserTest {
 
     @Test
     fun `mixed parity string applies marker per segment`() {
-        // "1-8周(单),9-16周(双)": 整串 first-match 会把后半段标成单周,
-        // 偶周 10,12,14,16 全丢且多出 4 个假周。按段检测后两段各自正确。
         val ranges = JwSeuParser("{}").parseWeekRanges("1-8(单),9-16(双)")
         assertEquals(2, ranges.size)
-        assertEquals(Triple(1, 8, 1), ranges[0])   // 单周段: start 已奇不动; end 不做奇偶收缩
-        assertEquals(Triple(10, 16, 2), ranges[1]) // 双周段: 9→10 抬起点
+        assertEquals(Triple(1, 8, 1), ranges[0])
+        assertEquals(Triple(10, 16, 2), ranges[1])
     }
 
     @Test
     fun `single week segment equal endpoints does not invert`() {
-        // "6-6(单)" 旧实现产出 (7,6) 倒挂; 共享 helper 把 end 抬回 start
         val ranges = JwSeuParser("{}").parseWeekRanges("6-6(单)")
         assertEquals(listOf(Triple(7, 7, 1)), ranges)
     }
 
     @Test
     fun `scalar root json returns empty list not exception`() {
-        // root 是标量 (用户误粘 "42") 旧实现抛 IllegalArgumentException;
-        // 对齐同批 parser 的 as? 安全转换 — 形状不符走 0 课路径
         val courses = JwSeuParser("42").generateCourseList()
         assertTrue(courses.isEmpty())
     }

@@ -7,13 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * T10 学校清单一致性测试 — schools.json 的 type 必须同时满足:
- *   1) 是 JwProtocol 已声明常量 (含 hnust — 历史漂移点);
- *   2) 能被 JwParserRegistry 路由到 parser (isRoutable);
- *   3) 有非空 displayName 与 category。
- * 另附覆盖面闸: 14+ 个协议 type 在清单中至少出现一次。
- */
 class SchoolsJsonConsistencyTest {
 
     private val schoolsJson: String by lazy {
@@ -85,8 +78,6 @@ class SchoolsJsonConsistencyTest {
 
     @Test
     fun `all routable types can actually parse a trivial source without crashing`() {
-        // 与路由闸互补: type → parser 实例 → 空 HTML 也能走完 generateCourseList (不抛非契约异常)。
-        // qz_crazy 在 schools.json 0 校使用但 Registry 必须能造它 — 防枚举漂移回潮。
         for (t in JwProtocol.ALL_TYPES) {
             if (!JwImportViewModel.isRoutable(t)) continue
             val parser = JwParserRegistry.parserFor(t, "<html><body></body></html>")
@@ -96,19 +87,16 @@ class SchoolsJsonConsistencyTest {
 
     @Test
     fun `explicitly listed drift-prone types have live entries`() {
-        // "hnust 等" 漂移点的定点回归: 这 4 个 type 当前都在清单中有学校, 不许悄悄消失或改名
         val types = loadEntries().mapNotNull { it.type }
         for (t in listOf(JwProtocol.TYPE_HNUST, JwProtocol.TYPE_CF, JwProtocol.TYPE_PKU, JwProtocol.TYPE_BNUZ)) {
             assertTrue("type=$t 应至少有 1 所学校", types.count { it == t } >= 1)
         }
-        // 且每所 hnust 学校现在真的能路由 (T3 之前这里会失败 — 正确的失败)
         val hnust = loadEntries().filter { it.type == JwProtocol.TYPE_HNUST }
-        assertEquals(3, hnust.size)  // 湖南科技大学 / 潇湘学院 / 东北石油大学
+        assertEquals(3, hnust.size)
     }
 
     @Test
     fun `B-batch first wave (seu zju ustc scu) has at least one live entry each`() {
-        // B 档第一波 (宽松/无 license) 漂移点: 这 4 个 type 落地 parser 后必须有 schools.json 条目
         val types = loadEntries().mapNotNull { it.type }
         for (t in listOf(JwProtocol.TYPE_SEU, JwProtocol.TYPE_ZJU, JwProtocol.TYPE_USTC, JwProtocol.TYPE_SCU, JwProtocol.TYPE_NEU)) {
             assertTrue("B档第一波 type=$t 应至少有 1 所学校", types.count { it == t } >= 1)
@@ -117,7 +105,6 @@ class SchoolsJsonConsistencyTest {
 
     @Test
     fun `status field if present is one of the known lifecycle values`() {
-        // T13 会引入 status; 现清单 (2026-08) 无该键。此测试向前兼容:
         val known = setOf("supported", "pending", "grad_supported", "grad_pending", "legacy")
         val arr = JSONArray(schoolsJson)
         val bad = mutableListOf<String>()

@@ -1,5 +1,13 @@
 package com.imsx3d.classy.ui.screen.edit
 
+import com.imsx3d.classy.ui.classy.*
+import com.imsx3d.classy.ui.component.*
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import com.imsx3d.classy.R
 import com.imsx3d.classy.ui.component.ColorPickerDialog
 import androidx.compose.animation.AnimatedVisibility
@@ -12,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -28,6 +36,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -40,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,10 +77,9 @@ import com.imsx3d.classy.SleepyApp
 import com.imsx3d.classy.data.entity.CourseEntity
 import com.imsx3d.classy.data.entity.TimeTableEntity
 import com.imsx3d.classy.ui.component.SettingsSwitchRow
-import com.imsx3d.classy.ui.component.SettingsScaffold
+import com.imsx3d.classy.ui.classy.ClassyScrollingPage
 import com.imsx3d.classy.ui.screen.schedule.ScheduleViewModel
 import com.imsx3d.classy.ui.component.SegmentedSwitcher
-import com.imsx3d.classy.ui.component.TimePickerField
 import com.imsx3d.classy.ui.theme.SleepyTheme
 import com.imsx3d.classy.ui.theme.selectedSurfaceColors
 import com.imsx3d.classy.ui.theme.noRippleClickable
@@ -89,34 +98,28 @@ import com.imsx3d.classy.ui.component.sleepyIndicatorSpec
 import com.imsx3d.classy.ui.component.GlasenseIconButton
 import com.imsx3d.classy.ui.component.settingsCard
 import com.imsx3d.classy.ui.component.GlasenseButton
+import com.imsx3d.classy.ui.theme.ClassyLayout
+import com.imsx3d.classy.ui.theme.rememberDefaultUiPalette
 
-/** issue#23 逐卡: UI 工作副本 — 卡片勾「非常规节次」新建槽位时暂存,
- *  落库前不污染 timeJson, 保存时串接 [TimeTableUtils.insertEdgeNode] 一次性写回。
- *  ownerBlockId = 创建它的卡片 id, 卡片取消勾选且无他卡引用时回收暂存项。 */
 internal data class PendingEdgeInsert(
     val edgeClass: TimeTableUtils.EdgeClass,
-    /** 用户所点的候选编号 — 暂存期编号簿记, 落库仍由 insertEdgeNode 按序分配 */
     val node: Int = 0,
     val start: String,
     val end: String,
     val ownerBlockId: Int = 0
 )
 
-/** issue#23 逐卡: 已有槽位默认时间编辑 — 保存时串接 [TimeTableUtils.updateEdgeNodeTimes]
- *  写回课表, 全局生效于所有引用该槽位的课程。 */
 internal data class EdgeSlotEdit(
     val node: Int,
     val start: String,
     val end: String
 )
 
-/** issue#23 逐卡: 「新建槽位」确认弹层的目标 — 哪张卡片选择了哪个候选 */
 private data class NewSlotTarget(
     val block: MeetingBlockDraft,
     val candidate: TimeTableUtils.EdgeCandidate
 )
 
-/** issue#23 逐卡: 已有槽位默认时间编辑弹层的目标 */
 internal data class SlotEditTarget(
     val node: Int,
     val start: String,
@@ -147,7 +150,6 @@ internal class MeetingBlockDraft(
     var step by mutableStateOf(step)
     var startTime by mutableStateOf(startTime)
     var endTime by mutableStateOf(endTime)
-    /** issue#23 §2.4 B 规则: 持续时长(分钟)文本 — 改起止重算, 改时长反推结束 */
     var durationText by mutableStateOf("")
     var startWeek by mutableStateOf(startWeek)
     var endWeek by mutableStateOf(endWeek)
@@ -157,18 +159,13 @@ internal class MeetingBlockDraft(
     var noteState by mutableStateOf(note)
     var colorState by mutableStateOf(color)
     var colorModeState by mutableStateOf(colorMode)
-    /** issue#23 逐卡: 绑定边缘槽位 (0/-1/N+1…); true 时位置=selectedEdgeNode, step 锁 1 */
+    var colorRenderVersion by mutableStateOf("same-tone-v1")
     var isIrregularNode by mutableStateOf(isIrregularNode)
     var selectedEdgeNode by mutableIntStateOf(selectedEdgeNode)
-    /** issue#23 逐卡: 本卡覆盖起止时间 (与落库 ownTime 同值, §5 契约) */
     var isIrregularTime by mutableStateOf(isIrregularTime)
-    /** 非常规选项折叠栏: 编辑已启用任一非常规项的卡时自动展开, 否则默认收起 (普通课程主路径不被"非常规"字样干扰) */
     var irregularOptionsExpanded by mutableStateOf(isIrregularNode || isIrregularTime)
-    // issue#9 延伸: NumberField 把超界输入静默夹紧时, 置 true → 编辑器顶红块提示
-    // 用户感知到"我输 100 被改成了 2", 而不是无报错地接受了错值
     var clamped by mutableStateOf(false)
 
-    /** §3.3 契约: 本卡生效起止 = 覆盖值 / 槽位默认 / 标准节次时间, 单一出口 */
     fun effectiveRange(timeJson: String): Pair<String, String>? =
         TimeTableUtils.effectiveCourseTime(
             isIrregularTime = isIrregularTime,
@@ -192,27 +189,29 @@ fun AddCourseScreen(
     onSaved: () -> Unit,
     editingCourse: CourseEntity? = null,
     prefill: com.imsx3d.classy.util.CourseGridPrefill? = null,
+    occurrenceWeek: Int? = null,
     viewModel: ScheduleViewModel = viewModel(),
     loadGroupCourses: suspend (Long, String) -> List<CourseEntity> = { tableId, groupId ->
         SleepyApp.get().repository.getGroupCourses(tableId, groupId)
     },
-    writeGroupColor: suspend (Long, String, String) -> Unit = { tableId, groupId, hex ->
-        SleepyApp.get().repository.setGroupSourceColor(tableId, groupId, hex)
-    }
+    executeSave: suspend (suspend () -> Unit) -> Unit = { write -> write() }
 ) {
     val state by viewModel.state.collectAsState()
+    val detailRequest = LocalCourseEditHandoff.current?.pending?.takeIf { it.courseId == editingCourse?.id }
+    val enteredFromDetail = rememberSaveable(editingCourse?.id) { detailRequest != null }
+    val handoffContent = if (detailRequest == null) Modifier else Modifier.onPlaced {
+        if (it.size.width > 0 && it.size.height > 0) detailRequest.contentPlaced.complete(Unit)
+    }
+    val periodTablesSnapshot by viewModel.periodTablesSnapshot.collectAsState()
+    val periodTables = periodTablesSnapshot.orEmpty()
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val currentTable = state.effectiveCurrentTable
     val validPrefill = prefill?.takeIf { editingCourse == null }
     LaunchedEffect(validPrefill?.tableId) {
         if (validPrefill != null && state.selectedTableId != validPrefill.tableId) viewModel.selectTable(validPrefill.tableId)
     }
     val fieldShape = SleepyTheme.fieldShape
-    val fieldColors = SleepyTheme.fieldColors()
 
-    // issue#23 逐卡: 待落库的新建槽位 / 已有槽位默认时间编辑 — UI 工作副本,
-    // 落库前不污染 timeJson; 保存时串接 insertEdgeNode / updateEdgeNodeTimes 后一次性 updateTable
     val pendingEdgeInserts = rememberSaveable(editingCourse?.id, saver = EdgeInsertsSaver) {
         mutableStateListOf<PendingEdgeInsert>()
     }
@@ -220,10 +219,27 @@ fun AddCourseScreen(
         mutableStateListOf<EdgeSlotEdit>()
     }
 
-    // issue#9/issue#23: 生效时间表 = 课表 timeJson + 本次会话暂存的新建槽位 + 槽位时间编辑。
-    // 候选集合/槽位时间展示/校验/落库全部以它为唯一依据。
+    val sourceTable = when {
+        validPrefill != null -> state.tables.find { it.id == validPrefill.tableId }
+        editingCourse != null -> state.tables.find { it.id == editingCourse.tableId }
+        else -> state.currentTable
+    }
+    val hydratedSourceTable = sourceTable?.hydratedWith(
+        periodTables.find { it.id == sourceTable.periodTableId }
+    )
+    val prefillReady = validPrefill == null || hydratedSourceTable?.id == validPrefill.tableId
+    val editingSourceReady = editingCourse == null || hydratedSourceTable?.id == editingCourse.tableId
+    val periodTableSourceMissing = sourceTable?.periodTableId != null &&
+        periodTablesSnapshot != null && periodTables.none { it.id == sourceTable.periodTableId }
+    val creatingFirstTable = editingCourse == null && validPrefill == null && !state.loading &&
+        state.tables.isEmpty() && state.selectedTableId == null
+    val sourceReady = (sourceTable != null || creatingFirstTable) && prefillReady && editingSourceReady &&
+        (sourceTable?.periodTableId == null || periodTables.any { it.id == sourceTable.periodTableId })
+    val hydratedSourceReady = sourceTable?.periodTableId == null ||
+        periodTables.any { it.id == sourceTable.periodTableId }
     val effectiveTimeJson = run {
-        val base = currentTable?.timeJson ?: TimeTableUtils.DEFAULT_TIME_JSON
+        val base = if (hydratedSourceReady) hydratedSourceTable?.timeJson ?: TimeTableUtils.DEFAULT_TIME_JSON
+        else TimeTableUtils.DEFAULT_TIME_JSON
         val withInserts = pendingEdgeInserts.fold(base) { json, insert ->
             TimeTableUtils.insertEdgeNode(json, insert.edgeClass, insert.start, insert.end)
         }
@@ -231,45 +247,23 @@ fun AddCourseScreen(
             TimeTableUtils.updateEdgeNodeTimes(json, edit.node, edit.start, edit.end)
         }
     }
-    // 标准 1..N 连续节次上界 — 标准卡片 startNode/step 的取值范围
     val maxStd = remember(effectiveTimeJson) { TimeTableUtils.maxStandardNode(effectiveTimeJson) }
 
     var courseName by rememberSaveable(editingCourse?.id) { mutableStateOf(editingCourse?.courseName ?: "") }
-    // issue#26: 课程别名(可选) — 空串 = 处处显示原名; 组级属性, 编辑页保存时整组覆盖
     var courseAlias by rememberSaveable(editingCourse?.id) { mutableStateOf(editingCourse?.alias ?: "") }
-    // issue#22: teacher/room/note/color/colorMode 已下沉到 MeetingBlockDraft(每个时段独立编辑)
     var startWeek by rememberSaveable(editingCourse?.id) { mutableIntStateOf(editingCourse?.startWeek ?: 1) }
     var endWeek by rememberSaveable(editingCourse?.id) { mutableIntStateOf(editingCourse?.endWeek ?: validPrefill?.maxWeek ?: 16) }
     var nextBlockId by rememberSaveable(editingCourse?.id) { mutableIntStateOf(2) }
     var validationIssues by remember { mutableStateOf<List<ValidationIssue>>(emptyList()) }
-    // issue#23 逐卡: 三个弹层目标 — 顶层持状态, 内容按卡片渲染
     var edgePickTarget by remember { mutableStateOf<MeetingBlockDraft?>(null) }
     var newSlotTarget by remember { mutableStateOf<NewSlotTarget?>(null) }
     var slotEditTarget by remember { mutableStateOf<SlotEditTarget?>(null) }
-    // 颜色选择器改为按 block 持有状态(每节次独立弹窗) — 删除顶层 showColorPicker
-    // v7.10.16u: 保存时冲突明细(非阻塞) — 弹窗完整列出撞车细节, 用户「仍然保存」放行
-    // rememberSaveable: 旋转/配置变更时 Activity 重建, remember 会丢明细列表导致弹窗消失
     var pendingConflictDetails by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
-    // 改组色弹层状态(issue#22 spec §6.2 恢复): 编辑模式才有组色源, 新建模式无组
     var showGroupColorPicker by rememberSaveable { mutableStateOf(false) }
-    // 组色源色值: 同组 colorMode=GROUP 中 id 最小行的 color — UI 显示 + 改组色弹层初值。
-    // 编辑时从数据库回填；新建时为草稿，随创建课程一起提交。
     var groupSourceColorHex by rememberSaveable { mutableStateOf("") }
-    // 改组色两段式: 调色盘选中 → 暂存 → 确认对话框(spec §6.3"组色会影响本组所有跟随组色的节次")→ 落库
     var pendingGroupColorHex by rememberSaveable { mutableStateOf<String?>(null) }
 
     val colorSession = rememberSaveable { java.util.UUID.randomUUID().toString() }
-    val groupColorAction: CourseGroupColorAction = androidx.lifecycle.viewmodel.compose.viewModel(key = "group-color-$colorSession")
-    var appliedColorResult by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(groupColorAction.result) {
-        groupColorAction.result?.let { (version, hex) ->
-            if (appliedColorResult != version) {
-                groupSourceColorHex = hex
-                pendingGroupColorHex = null
-                appliedColorResult = version
-            }
-        }
-    }
 
     val meetingBlocks = rememberSaveable(editingCourse?.id, saver = MeetingBlocksSaver) {
         mutableStateListOf(initialMeetingBlock(editingCourse).also { block ->
@@ -288,22 +282,27 @@ fun AddCourseScreen(
     var blocksLoaded by rememberSaveable(editingCourse?.id) { mutableStateOf(false) }
     fun draftFingerprint() = courseDraftFingerprint(courseName, courseAlias, startWeek, endWeek,
         meetingBlocks, pendingEdgeInserts, pendingEdgeEdits) +
-        if (editingCourse == null) "|$groupSourceColorHex" else ""
+        "|$groupSourceColorHex"
     var originalDraft by rememberSaveable(editingCourse?.id) { mutableStateOf(draftFingerprint()) }
     var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
 
     var loadFailed by remember(editingCourse?.id) { mutableStateOf(false) }
+    var missingEditTarget by remember(editingCourse?.id) { mutableStateOf(false) }
     var loadAttempt by remember { mutableIntStateOf(0) }
 
-    // 编辑模式：查同 groupId 全部课程，按时段分组回填多个 block (issue#22 分组规则不变)
-    LaunchedEffect(editingCourse?.id, state.selectedTableId, loadAttempt) {
-        if (blocksLoaded) return@LaunchedEffect
+    LaunchedEffect(editingCourse?.id, state.selectedTableId, loadAttempt, sourceReady) {
+        if (blocksLoaded || !sourceReady) return@LaunchedEffect
         val eg = editingCourse
         if (eg != null && eg.groupId.isNotBlank()) {
             val tid = eg.tableId
             loadFailed = false
             val groupCourses = try {
-                loadGroupCourses(tid, eg.groupId).also { check(it.isNotEmpty()) }
+                loadGroupCourses(tid, eg.groupId).also { rows ->
+                    if (rows.none { it.id == eg.id && it.tableId == tid }) {
+                        missingEditTarget = true
+                        return@LaunchedEffect
+                    }
+                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -311,15 +310,12 @@ fun AddCourseScreen(
                 return@LaunchedEffect
             }
             if (groupCourses.isNotEmpty()) {
-                // 组色源: 同组 colorMode=GROUP 中 id 最小行的 color (CourseColorUtil 单点)
                 groupSourceColorHex = CourseColorUtil.groupSourceColorHex(groupCourses)
                 val slots = groupSlotsForEdit(groupCourses)
                 meetingBlocks.clear()
                 var bid = 1
-                // issue#23 §4.3: startNode 落在边缘槽位 → 点亮该卡「非常规节次」;
-                // ownTime=true → 点亮「非常规时间」并预填课程起止 (旧 ByClock 并入此开关)
                 val edgeNodes = TimeTableUtils.parseTimeSlotRows(
-                    currentTable?.timeJson ?: TimeTableUtils.DEFAULT_TIME_JSON
+                    requireNotNull(hydratedSourceTable).timeJson
                 ).filter { it.edgeClass != null }.map { it.node }.toSet()
                 for (courses in slots) {
                     val first = courses.first()
@@ -345,8 +341,7 @@ fun AddCourseScreen(
                         note = first.note,
                         color = first.color,
                         colorMode = first.colorMode
-                    ))
-                    // §2.4: 覆盖时间的卡补派生时长文本
+                    ).also { it.colorRenderVersion = first.colorRenderVersion })
                     val b = meetingBlocks.last()
                     if (b.isIrregularTime) {
                         b.durationText = minutesBetween(b.startTime, b.endTime)?.toString() ?: ""
@@ -355,10 +350,9 @@ fun AddCourseScreen(
             }
         }
         nextBlockId = (meetingBlocks.maxOfOrNull { it.id } ?: 0) + 1
-        // Only asynchronous edit loading replaces the initial baseline; new-form input is user data.
         if (editingCourse != null) originalDraft = courseDraftFingerprint(
             editingCourse.courseName, editingCourse.alias, editingCourse.startWeek, editingCourse.endWeek,
-            meetingBlocks, emptyList(), emptyList())
+            meetingBlocks, emptyList(), emptyList()) + "|$groupSourceColorHex"
         blocksLoaded = true
     }
 
@@ -370,8 +364,9 @@ fun AddCourseScreen(
     var localSaveError by remember { mutableStateOf<String?>(null) }
     val saveError = localSaveError ?: operations.save.error?.let { stringResource(R.string.editor_action_failed) }
     val completed = operations.result
-    LaunchedEffect(completed?.first) {
+    LaunchedEffect(completed?.first, showDeleteConfirm) {
         completed?.let { (id, details) ->
+            if (showDeleteConfirm && details.isEmpty()) return@let
             if (details.isEmpty()) {
                 showDeleteConfirm = false
                 onSaved()
@@ -387,28 +382,22 @@ fun AddCourseScreen(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                // Recovery reads never trigger writes; explicit Save still uses transactional deduplication.
             }
         }
     }
     fun requestBack() {
-        if (saving || deletion.busy || groupColorAction.busy) return
+        if (saving || deletion.busy) return
         if (draftFingerprint() != originalDraft) showDiscardConfirm = true else onBack()
     }
-    // Clean exits belong to NavDisplay's predictive back; intercept only protected work.
-    androidx.activity.compose.BackHandler(enabled = saving || deletion.busy || groupColorAction.busy || draftFingerprint() != originalDraft) { requestBack() }
-    val prefillReady = (validPrefill == null || currentTable?.id == validPrefill.tableId) &&
-        (editingCourse == null || currentTable?.id == editingCourse.tableId)
-    val canSave = !operations.finished && !saving && !deletion.busy && !groupColorAction.busy && blocksLoaded && prefillReady && courseName.isNotBlank() && meetingBlocks.isNotEmpty()
+    androidx.activity.compose.BackHandler(enabled = saving || deletion.busy || draftFingerprint() != originalDraft) { requestBack() }
+    val canSave = !operations.finished && !saving && !deletion.busy && blocksLoaded && sourceReady && courseName.isNotBlank() && meetingBlocks.isNotEmpty()
 
-    // 星期名(1=周一..7=周日), 冲突明细文案取用;模板在此取(stringResource 不能进协程)
     val dayNames = context.resources.getStringArray(R.array.day_names)
     val conflictTemplate = stringResource(R.string.conflict_detail_line)
 
-    // 保存主流程: 校验 → 草稿 → 冲突明细 → 落库。forceAfterConflict = 冲突弹窗「仍然保存」回调
     fun performSave(forceAfterConflict: Boolean) {
-        if (saving || deletion.busy || groupColorAction.busy) return
-        if (!prefillReady) {
+        if (saving || deletion.busy) return
+        if (!sourceReady) {
             localSaveError = context.getString(R.string.course_source_unavailable)
             return
         }
@@ -423,18 +412,20 @@ fun AddCourseScreen(
         validationIssues = issues
         if (issues.isNotEmpty()) return
 
-        val draftTableId = editingCourse?.tableId ?: validPrefill?.tableId ?: state.selectedTableId  // 进入 scope 前取，drafts 需要
+        val draftTableId = editingCourse?.tableId ?: validPrefill?.tableId ?: state.selectedTableId
+        if (!creatingFirstTable && (draftTableId == null || sourceTable?.id != draftTableId)) {
+            localSaveError = context.getString(R.string.course_source_unavailable)
+            return
+        }
         val drafts = meetingBlocks.flatMap { block ->
             block.days.sorted().map { day ->
                 buildCourseEntity(
                     tableId = draftTableId ?: 0L,
-                    groupId = "",  // 编辑模式暂留 "", 落库前再覆盖 editingCourse.groupId
+                    groupId = "",
                     courseName = courseName.trim(),
                     block = block,
                     day = day,
                     alias = courseAlias.trim(),
-                    // 用户报障 2026-09-10: ownTime 课落库即反算真实节点 —
-                    // 裸节点消费方(今日页/小组件/详情页)不再拿到表单占位节点
                     timeJson = effectiveTimeJson
                 ).let { course ->
                     if (editingCourse == null && course.colorMode == com.imsx3d.classy.data.entity.CourseColorMode.GROUP && groupSourceColorHex.isNotBlank())
@@ -447,6 +438,21 @@ fun AddCourseScreen(
         val appContext = context.applicationContext
         operations.save {
             val repo = SleepyApp.get().repository
+            if (forceAfterConflict) {
+                val originalTable = draftTableId?.let { id -> repo.getAllTables().firstOrNull { it.id == id } }
+                val originalStillExists = draftTableId == null && creatingFirstTable || originalTable != null
+                val originalBindingReady = originalTable?.periodTableId == null ||
+                    originalTable?.periodTableId?.let { id -> repo.getAllPeriodTables().any { it.id == id } } == true
+                val originalCourseReady = editingCourse?.let { target ->
+                    if (target.groupId.isBlank()) repo.getCourses(target.tableId).any { it.id == target.id }
+                    else repo.getGroupCourses(target.tableId, target.groupId).any {
+                        it.id == target.id && it.tableId == target.tableId
+                    }
+                } ?: true
+                check(originalStillExists && originalBindingReady && originalCourseReady) {
+                    context.getString(R.string.course_source_unavailable)
+                }
+            }
             if (!forceAfterConflict && draftTableId != null) {
                 val existing = repo.getCourses(draftTableId)
                     .filter { it.groupId != (editingCourse?.groupId ?: creationGroupId) }
@@ -461,7 +467,8 @@ fun AddCourseScreen(
             var index = names.size + 1
             var name = appContext.getString(R.string.default_table_with_num, index)
             while (name in names) { index++; name = appContext.getString(R.string.default_table_with_num, index) }
-            repo.saveCourseDrafts(
+            val undoBefore=com.imsx3d.classy.data.undo.UndoManager.peek()
+            executeSave { repo.saveCourseDrafts(
                 selectedTableId = draftTableId,
                 drafts = drafts,
                 editingGroupId = editingCourse?.groupId,
@@ -479,7 +486,8 @@ fun AddCourseScreen(
                         TimeTableUtils.updateEdgeNodeTimes(value, edit.node, edit.start, edit.end)
                     }
                 }
-            )
+            ) }
+            CourseEditorFeedback.publish(appContext.getString(R.string.editor_saved),undoBefore)
             emptyList()
         }
     }
@@ -489,420 +497,264 @@ fun AddCourseScreen(
             onDismiss = { showDeleteConfirm = false },
             onConfirm = {
                 operations.delete {
+                    val undoBefore=com.imsx3d.classy.data.undo.UndoManager.peek()
                     SleepyApp.get().repository.deleteCourseFromEditor(editingCourse)
+                    CourseEditorFeedback.publish(context.getString(R.string.editor_deleted,editingCourse.courseName),undoBefore)
+                }
+            },
+            week = occurrenceWeek?.takeIf { editingCourse.inWeek(it) &&
+                (com.imsx3d.classy.util.courseSpansMultipleWeeks(editingCourse) ||
+                    editingCourse.groupId.isNotBlank()) },
+            onConfirmWeek = {
+                val week = requireNotNull(occurrenceWeek)
+                operations.delete {
+                    val undoBefore=com.imsx3d.classy.data.undo.UndoManager.peek()
+                    SleepyApp.get().repository.deleteCourseWeek(editingCourse, week)
+                    CourseEditorFeedback.publish(context.getString(R.string.editor_deleted_week,editingCourse.courseName,week),undoBefore)
                 }
             })
     }
 
-    saveError?.let { message ->
-        AlertDialog(
-            onDismissRequest = { localSaveError = null; operations.save.clearError() },
-            title = { Text(stringResource(R.string.course_save_failed)) },
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = { localSaveError = null; operations.save.clearError() }) { Text(stringResource(R.string.action_confirm)) } }
-        )
-    }
-
-    // v7.10.16u 冲突明细弹窗(非阻塞): 列出 星期几/第几节/哪几周/撞哪门课 全部细节,
-    // 「仍然保存」= 明确放行落库, 「返回修改」= 关弹窗不保存。
-    if (pendingConflictDetails.isNotEmpty()) {
-        AlertDialog(
-            onDismissRequest = { pendingConflictDetails = emptyList() },
-            title = { Text(stringResource(R.string.conflict_detail_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    pendingConflictDetails.take(6).forEach { line ->
-                        Text(text = "• $line", style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (pendingConflictDetails.size > 6) {
-                        Text(
-                            text = stringResource(R.string.more_unexpanded, pendingConflictDetails.size - 6),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 统一色块按钮行
-                    com.imsx3d.classy.ui.component.DialogActionButtons(
-                        confirmText = stringResource(R.string.conflict_detail_save_anyway),
-                        onConfirm = {
-                            // 二次进入 save scope: pendingConflictDetails 已空 → 直接落库
-                            pendingConflictDetails = emptyList()
-                            performSave(forceAfterConflict = true)
-                        },
-                        dismissText = stringResource(R.string.conflict_detail_go_back),
-                        onDismiss = { pendingConflictDetails = emptyList() },
-                        destructive = true
-                    )
-                }
-            },
-            confirmButton = {},
-            dismissButton = {}
-        )
-    }
-
-    // ── 改组色弹层(issue#22 spec §6.2/§6.3 恢复): 调色盘 + 全组影响确认 ──
-    // 已有课程确认即生效；新建课程仅更改草稿。
-    if (showGroupColorPicker) {
-        ColorPickerDialog(
-            initialHex = groupSourceColorHex.ifBlank { "#FF6750A4" },
-            onConfirm = { hex ->
-                showGroupColorPicker = false
-                pendingGroupColorHex = hex
-            },
-            onDismiss = { showGroupColorPicker = false }
-        )
-    }
-    pendingGroupColorHex?.let { hex ->
-        AlertDialog(
-            onDismissRequest = { if (!groupColorAction.busy) pendingGroupColorHex = null },
-            properties = androidx.compose.ui.window.DialogProperties(
-                dismissOnBackPress = !groupColorAction.busy, dismissOnClickOutside = !groupColorAction.busy),
-            title = { Text(stringResource(R.string.group_color_confirm_title)) },
-            confirmButton = {
-                com.imsx3d.classy.ui.component.DialogActionButtons(
-                    confirmText = stringResource(if (groupColorAction.busy) R.string.move_saving else R.string.action_confirm),
-                    confirmEnabled = !groupColorAction.busy,
-                    dismissEnabled = !groupColorAction.busy,
-                    onConfirm = {
-                        groupColorAction.submit(hex) {
-                            editingCourse?.let { course ->
-                                writeGroupColor(course.tableId, course.groupId, hex)
-                            }
-                        }
-                    },
-                    dismissText = stringResource(R.string.cancel),
-                    onDismiss = { if (!groupColorAction.busy) pendingGroupColorHex = null }
-                )
-            },
-            dismissButton = {},
-            // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 统一色块按钮行
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        GroupColorSwatch(hex = hex)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(hex, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (groupColorAction.failed) {
-                        Text(stringResource(R.string.group_color_failed), color = colors.error)
-                    } else {
-                        Text(stringResource(if (editingCourse == null) R.string.group_color_new_confirm_msg else R.string.group_color_confirm_msg))
-                    }
-                }
+    val snack=remember {SnackbarHostState()}
+    LaunchedEffect(saveError) {
+        saveError?.let {message ->
+            if(snack.showSnackbar(message,context.getString(R.string.update_retry),
+                duration=androidx.compose.material3.SnackbarDuration.Indefinite)==SnackbarResult.ActionPerformed) {
+                localSaveError=null;operations.save.clearError();performSave(false)
             }
-        )
+        }
     }
-
-    // ── issue#23 逐卡: 候选弹层 / 新建槽位弹窗 / 槽位默认时间编辑弹窗 ──
-    edgePickTarget?.let { target ->
-        EdgeCandidatePickerDialog(
-            candidates = TimeTableUtils.edgeCandidates(effectiveTimeJson),
-            onPickExisting = { node ->
-                target.isIrregularNode = true
-                target.selectedEdgeNode = node
-                edgePickTarget = null
-            },
-            onPickNew = { candidate ->
-                edgePickTarget = null
-                newSlotTarget = NewSlotTarget(target, candidate)
-            },
-            onDismiss = { edgePickTarget = null }
-        )
+    if(pendingConflictDetails.isNotEmpty()) {
+        val conflict=rememberClassyOverlayState(initiallyOpen=true)
+        var accept by remember {mutableStateOf(false)}
+        ClassyDialog(conflict,stringResource(R.string.conflict_detail_title),stringResource(R.string.conflict_detail_save_anyway),
+            cancelLabel=stringResource(R.string.conflict_detail_go_back),onConfirm={accept=true},onClosed={
+                pendingConflictDetails=emptyList();if(accept)performSave(true)
+            }) {
+            pendingConflictDetails.take(3).forEach {Text(it,style=ClassyType.body,color=ClassyTheme.colors.contentPrimary)}
+            if(pendingConflictDetails.size>3) Text(stringResource(R.string.more_unexpanded,pendingConflictDetails.size-3),
+                style=ClassyType.callout,color=ClassyTheme.colors.contentSecondary)
+        }
     }
-    newSlotTarget?.let { target ->
-        NewEdgeSlotDialog(
-            candidate = target.candidate,
-            onConfirm = { start, end ->
-                val c = target.candidate
-                pendingEdgeInserts.add(
-                    PendingEdgeInsert(c.edgeClass, c.node, start, end, ownerBlockId = target.block.id)
-                )
-                target.block.isIrregularNode = true
-                target.block.selectedEdgeNode = c.node
-                newSlotTarget = null
-            },
-            onDismiss = { newSlotTarget = null }
-        )
+    val colorList=rememberClassyOverlayState()
+    if(showGroupColorPicker) {
+        ColorPickerDialog(initialHex=groupSourceColorHex.ifBlank {"#FF6750A4"},coursePreview=true,
+            onConfirm={pendingGroupColorHex=it;showGroupColorPicker=false},onDismiss={showGroupColorPicker=false})
     }
-    slotEditTarget?.let { target ->
-        SlotEditDialog(
-            node = target.node,
-            initialStart = target.start,
-            initialEnd = target.end,
-            onConfirm = { s, e ->
-                // 同节点旧编辑项覆盖 (最新一次编辑为准)
-                pendingEdgeEdits.removeAll { it.node == target.node }
-                pendingEdgeEdits.add(EdgeSlotEdit(target.node, s, e))
-                slotEditTarget = null
-            },
-            onDismiss = { slotEditTarget = null }
-        )
+    CourseEditorColorSheet(colorList,courseName) {selected ->
+        if(selected=="more")showGroupColorPicker=true else pendingGroupColorHex=selected
     }
-
+    pendingGroupColorHex?.let {hex ->
+        fun applyDraftColor() {
+            meetingBlocks.forEach {block ->
+                block.colorModeState=if(hex=="auto")com.imsx3d.classy.data.entity.CourseColorMode.GROUP else com.imsx3d.classy.data.entity.CourseColorMode.CUSTOM
+                block.colorState=if(hex=="auto")"" else hex
+            }
+            groupSourceColorHex=if(hex=="auto")"" else hex
+        }
+        if(meetingBlocks.sumOf {it.days.size}<=1) LaunchedEffect(hex) {applyDraftColor();pendingGroupColorHex=null}
+        else {
+            val confirm=rememberClassyOverlayState(initiallyOpen=true)
+            ClassyDialog(confirm,stringResource(R.string.group_color_confirm_title),stringResource(R.string.edit_change_color),
+                body=stringResource(R.string.edit_color_all_times),onConfirm={applyDraftColor()},onClosed={pendingGroupColorHex=null})
+        }
+    }
+    var meetingId by rememberSaveable {mutableStateOf<Int?>(null)}
+    var addingMeeting by rememberSaveable {mutableStateOf(false)}
+    val activeMeeting=rememberSaveable(saver=MeetingBlocksSaver) {mutableStateListOf<MeetingBlockDraft>()}
+    var allWeeks by rememberSaveable {mutableStateOf(false)}
+    fun editMeeting(block: MeetingBlockDraft,new: Boolean=false) {
+        if(saving || deletion.busy)return
+        activeMeeting.clear();activeMeeting.add(copyMeetingDraft(block));meetingId=block.id;addingMeeting=new
+    }
+    if(meetingId!=null && activeMeeting.isNotEmpty()) key(meetingId) {
+        CourseMeetingEditor(activeMeeting.single(),effectiveTimeJson,sourceTable?.maxWeek ?: 16,
+            canRemove=!addingMeeting && meetingBlocks.size>1,
+            onSave={updated,inserts,edits ->
+                val index=meetingBlocks.indexOfFirst {it.id==meetingId}.takeIf {it>=0} ?: meetingBlocks.size
+                if(!addingMeeting)meetingBlocks.removeAll {it.id==meetingId}
+                updated.forEachIndexed {offset,block ->
+                    meetingBlocks.add(index+offset,copyMeetingDraft(block,if(offset==0)block.id else nextBlockId++))
+                }
+                pendingEdgeInserts.addAll(inserts)
+                pendingEdgeInserts.removeAll {insert ->insert.ownerBlockId==meetingId && meetingBlocks.none {
+                    it.isIrregularNode && it.selectedEdgeNode==insert.node
+                }}
+                edits.forEach {edit ->pendingEdgeEdits.removeAll {it.node==edit.node};pendingEdgeEdits.add(edit)}
+            },onDelete={
+                meetingBlocks.removeAll {it.id==meetingId}
+                pendingEdgeInserts.removeAll {insert ->insert.ownerBlockId==meetingId && meetingBlocks.none {
+                    it.isIrregularNode && it.selectedEdgeNode==insert.node
+                }}
+            },onDismiss={meetingId=null})
+    }
+    if(allWeeks) EditorWeekRange(startWeek,endWeek,sourceTable?.maxWeek ?: 16,onConfirm={first,last ->
+        startWeek=first;endWeek=last
+        val updated=editorAllWeeks(meetingBlocks,first,last);meetingBlocks.clear();meetingBlocks.addAll(updated)
+    },onDismiss={allWeeks=false})
     if (showDiscardConfirm) {
-        com.imsx3d.classy.ui.component.DiscardChangesDialog(
-            onKeepEditing = { showDiscardConfirm = false },
-            onDiscard = { showDiscardConfirm = false; onBack() }
-        )
+        val discard=rememberClassyOverlayState(initiallyOpen=true)
+        var action by remember {mutableStateOf("")}
+        ClassyDialog(discard,stringResource(R.string.u13_discard_title),stringResource(R.string.u13_save),
+            confirmEnabled=canSave,onConfirm={action="save"},cancelLabel=stringResource(R.string.unsaved_discard),
+            onSecondary={action="discard"},secondaryDestructive=true,onClosed={
+                showDiscardConfirm=false
+                when(action) {"save" ->performSave(false);"discard" ->onBack()}
+            })
     }
 
-    // Do not compose an editable, top-positioned placeholder while group rows are loading.
-    // The first list measurement must already know the selected meeting block.
-    if (editingCourse != null && !blocksLoaded) {
-        SettingsScaffold(
-            title = stringResource(R.string.edit_course),
-            onBack = { requestBack() }
-        ) {
-            item {
-                if (loadFailed) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(stringResource(R.string.course_load_failed))
-                        TextButton(onClick = { loadFailed = false; loadAttempt++ }) {
-                            Text(stringResource(R.string.update_retry))
-                        }
+    val title=stringResource(if(editingCourse!=null)R.string.edit_course else R.string.edit_add_course_title)
+    val defaultAppearance = rememberDefaultUiPalette(forScheduleDisplay = true) != null
+    if (!sourceReady || (editingCourse != null && !blocksLoaded)) {
+        CourseEditorScreen(title,{requestBack()},{},false,false, defaultAppearance = defaultAppearance, showSave = false) {
+            item {if (editingCourse != null && loadFailed) Column(handoffContent) {
+                Text(stringResource(R.string.course_load_failed),style=ClassyType.body,color=ClassyTheme.colors.contentPrimary)
+                TextButton(onClick={loadFailed=false;loadAttempt++}) {Text(stringResource(R.string.update_retry))}
+            } else if (missingEditTarget) Column(handoffContent) {
+                Text(stringResource(R.string.course_source_unavailable),style=ClassyType.body,color=ClassyTheme.colors.contentPrimary)
+                TextButton(onClick={requestBack()}) {Text(stringResource(R.string.back))}
+            } else if (!sourceReady && !state.loading && (sourceTable == null || periodTableSourceMissing)) Column(handoffContent) {
+                Text(stringResource(R.string.course_source_unavailable),style=ClassyType.body,color=ClassyTheme.colors.contentPrimary)
+                TextButton(onClick={requestBack()}) {Text(stringResource(R.string.back))}
+            } else if (enteredFromDetail) {
+                SupportingText(stringResource(R.string.loading), handoffContent)
+            } else Column(Modifier.fillMaxWidth().semantics {contentDescription=context.getString(R.string.loading)},
+                verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(ClassySpace.groupGap)) {
+                    repeat(2) {
+                        Box(Modifier.fillMaxWidth().height(56.dp).clip(fieldShape).background(ClassyTheme.colors.fill))
                     }
-                } else Text(stringResource(R.string.loading), modifier = Modifier.padding(16.dp))
-            }
-        }
-        return
+                }
+                repeat(2) {Box(Modifier.fillMaxWidth().height(72.dp).clip(ClassyShapes.card).background(ClassyTheme.colors.fill))}
+            }}
+        };return
     }
-    // rememberLazyListState restores the saved position on recreation. The initial index
-    // applies only to a fresh entry; no post-layout scroll can interrupt the page transition.
-    val targetBlock = findTargetBlockIndex(meetingBlocks, editingCourse)
+    val targetBlock=findTargetBlockIndex(meetingBlocks,editingCourse)
     val editListState = androidx.compose.foundation.lazy.rememberLazyListState(
-        initialFirstVisibleItemIndex = if (targetBlock >= 0)
-            targetBlock + 5 + if (validationIssues.isNotEmpty()) 1 else 0
-        else 0
+        initialFirstVisibleItemIndex = courseEditorInitialListIndex(targetBlock),
     )
-
-    // UI-7b: 页头统一成「我的」页那套 32sp 大标题 + 返回行（原来 M3 小标题顶栏）
-    SettingsScaffold(
-        title = stringResource(if (editingCourse != null) R.string.edit_course else R.string.create_course),
-        onBack = { requestBack() },
-        listState = editListState,
-        verticalSpacing = 14.dp
-    ) {
-        item { Spacer(modifier = Modifier.height(2.dp)) }
-
-        if (validationIssues.isNotEmpty()) {
-            item {
-                ValidationCard(issues = validationIssues)
+    val nameField=rememberClassyFieldState()
+    val editorContent: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+        item("identity") {
+            Column(handoffContent) {
+                SettingsGroupCard {
+                    val nameError = nameField.touched && courseName.isBlank()
+                    TextField(courseName,{courseName=it.take(40);nameField.edited()},enabled=!saving&&!deletion.busy,label={Text(stringResource(R.string.course_name_required))},
+                        isError = nameError,
+                        supportingText = if (nameError) {{ Text(stringResource(R.string.edit_name_required)) }} else null,
+                        singleLine=true,modifier=Modifier.fillMaxWidth().testTag("editor-name"),shape=fieldShape,colors=SleepyTheme.fieldColors(inlineRow = true))
+                    SettingsRowDivider()
+                    TextField(courseAlias,{courseAlias=it.take(20)},enabled=!saving&&!deletion.busy,label={Text(stringResource(R.string.course_alias))},singleLine=true,
+                        modifier=Modifier.fillMaxWidth(),shape=fieldShape,colors=SleepyTheme.fieldColors(inlineRow = true))
+                }
             }
         }
-
-        item {
-            CardSection(
-                title = stringResource(R.string.course_basic_info),
-                subtitle = stringResource(R.string.course_basic_info_sub)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextField(
-                        value = courseName,
-                        onValueChange = { courseName = it },
-                        label = { Text(stringResource(R.string.course_name_required)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = fieldShape,
-                        colors = fieldColors
-                    )
-                    // issue#26: 别名输入(可选) — 空 = 原名; 语义是"展示名", 不参与身份/匹配
-                    TextField(
-                        value = courseAlias,
-                        onValueChange = { courseAlias = it },
-                        label = { Text(stringResource(R.string.course_alias)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = fieldShape,
-                        colors = fieldColors
-                    )
-                    // 组色 — 前置课程级色源: 基础信息卡
-                    // 只放整组组色编辑; 各时段卡保留自己的颜色行(见 ColorSection)
-                    if (meetingBlocks.isNotEmpty()) {
-                        GroupColorSection(
-                            groupSourceColorHex = groupSourceColorHex,
-                            onChangeGroupColor = {
-                                if (!operations.finished && !saving && !deletion.busy && !groupColorAction.busy) {
-                                    groupColorAction.clearFailure()
-                                    showGroupColorPicker = true
-                                }
-                            }
-                        )
+        item("meetings-title") {Text(stringResource(R.string.edit_meetings),style=ClassyType.headline,color=ClassyTheme.colors.contentPrimary)}
+        itemsIndexed(meetingBlocks,key={_,block ->block.id}) {_,block ->
+            SettingsGroupCard {
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).then(handoffContent).testTag("editor-meeting-${block.id}")
+                    .classyU13RowClick(!saving&&!deletion.busy,androidx.compose.ui.semantics.Role.Button) {editMeeting(block)}
+                    .padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Text(meetingSummary(block,context),style=ClassyType.body,color=ClassyTheme.colors.contentPrimary)
+                        val location=editorMeetingSummary(block).location
+                        if(location.isNotEmpty()) Text(location,style=ClassyType.callout,color=ClassyTheme.colors.contentSecondary,
+                            maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
-                    // issue#22: teacher/room/note 仍下沉到每个 MeetingBlockDraft(同名多地点独立编辑)
+                    Icon(Icons.Outlined.ChevronRight,null,tint=ClassyTheme.colors.contentSecondary)
                 }
             }
         }
-
-        item {
-            CardSection(
-                title = stringResource(R.string.week_range),
-                subtitle = stringResource(R.string.week_range_sub)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    NumberField(
-                        label = stringResource(R.string.start_week),
-                        value = startWeek,
-                        min = 1,
-                        max = 30,
-                        modifier = Modifier.weight(1f),
-                        shape = fieldShape,
-                        colors = fieldColors
-                    ) { startWeek = it }
-                    NumberField(
-                        label = stringResource(R.string.end_week),
-                        value = endWeek,
-                        min = 1,
-                        max = 30,
-                        modifier = Modifier.weight(1f),
-                        shape = fieldShape,
-                        colors = fieldColors
-                    ) { endWeek = it }
-                }
-                // 显式应用 — 不再隐式下发，由用户一键覆盖所有时段
-                GlasenseButton(
-                    text = stringResource(R.string.apply_to_all_slots),
-                    onClick = {
-                        meetingBlocks.forEach { b ->
-                            b.startWeek = startWeek
-                            b.endWeek = endWeek
-                        }
-                    }
-                )
-            }
+        item("meeting-actions") {
+            TextButton(enabled=!saving&&!deletion.busy,onClick={
+                val first=meetingBlocks.firstOrNull()
+                val block=newMeetingDraft(first,nextBlockId++,sourceTable?.maxWeek ?: 16)
+                editMeeting(block,true)
+            }) {Text(stringResource(R.string.edit_add_meeting))}
+            if(meetingBlocks.size>1) TextButton(enabled=!saving&&!deletion.busy,onClick={allWeeks=true}) {Text(stringResource(R.string.edit_all_weeks))}
         }
-
-        // 上课时段 — 标题（blocks 懒加载以支持大量时段）
-        item {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.meeting_slots),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.onSurface
-                )
-                Text(
-                    text = stringResource(R.string.meeting_slots_sub),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant
-                )
-            }
+        item("color") {
+            val choices=meetingBlocks.map {block ->when(block.colorModeState) {
+                com.imsx3d.classy.data.entity.CourseColorMode.CUSTOM ->"custom:${block.colorState}"
+                com.imsx3d.classy.data.entity.CourseColorMode.AUTO ->"auto"
+                else ->if(CourseColorUtil.hasCustomColorHex(groupSourceColorHex))"custom:$groupSourceColorHex" else "auto"
+            }}.distinct()
+            val hex=choices.singleOrNull()?.takeIf {it.startsWith("custom:")}?.removePrefix("custom:")
+            SettingsGroupCard {SettingsGroupRow(title=stringResource(R.string.course_color),
+                subtitle=stringResource(when {choices.size>1 ->R.string.edit_mixed_colors;hex!=null ->R.string.edit_custom_color;else ->R.string.edit_color_auto_short}),
+                onClick={if(!saving&&!deletion.busy)colorList.open()},leading={GroupColorSwatch(hex.orEmpty(),hex!=null)})}
         }
-
-        // 每个 block 独立懒加载，不再一次性全渲染
-        itemsIndexed(meetingBlocks) { index, block ->
-            val blockIssues = validationIssues.filter { it.blockId == block.id }.map { it.message }
-            MeetingBlockEditor(
-                title = stringResource(R.string.slot_n, index + 1),
-                block = block,
-                groupSourceColorHex = groupSourceColorHex,
-                canRemove = meetingBlocks.size > 1,
-                issues = blockIssues,
-                fieldShape = fieldShape,
-                fieldColors = fieldColors,
-                maxStd = maxStd,
-                timeJson = effectiveTimeJson,
-                candidates = TimeTableUtils.edgeCandidates(effectiveTimeJson),
-                onRemove = { meetingBlocks.remove(block) },
-                onPickEdge = { edgePickTarget = block },
-                onEditSlot = { node, s, e -> slotEditTarget = SlotEditTarget(node, s, e) },
-                onDeselectEdge = { released ->
-                    // 无他卡引用的 owned 暂存槽位回收 (§2.3 槽位复用)
-                    pendingEdgeInserts.removeAll { ins ->
-                        ins.ownerBlockId == block.id && ins.node == released &&
-                            meetingBlocks.none { o ->
-                                o.id != block.id && o.isIrregularNode && o.selectedEdgeNode == released
-                            }
-                    }
-                }
-            )
+        item("note") {
+            TextField(meetingBlocks.firstOrNull()?.noteState.orEmpty(),{value ->meetingBlocks.forEach {it.noteState=value.take(200)}},
+                enabled=!saving&&!deletion.busy,label={Text(stringResource(R.string.course_note))},modifier=Modifier.fillMaxWidth(),minLines=2,maxLines=5,shape=fieldShape,colors=SleepyTheme.fieldColors(inlineRow = true))
         }
-
-        // 新增时段按钮
-        item {
-            GlasenseButton(
-                text = stringResource(R.string.add_slot),
-                onClick = {
-                    // 新时段沿用上一张卡的老师/地点,减少重复输入;
-                    // 时间、星期、周次仍采用新卡默认值,避免误复制上一卡的时段。
-                    val previous = meetingBlocks.lastOrNull()
-                    meetingBlocks.add(
-                        MeetingBlockDraft(
-                            id = nextBlockId,
-                            days = mutableStateListOf(2),
-                            startNode = 3,
-                            step = 2,
-                            startTime = "10:00",
-                            endTime = "11:40",
-                            startWeek = 1,
-                            endWeek = 16,
-                            weekType = 0,
-                            room = previous?.roomState.orEmpty(),
-                            teacher = previous?.teacherState.orEmpty()
-                        )
-                    )
-                    nextBlockId += 1
-                },
-                leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) }
-            )
-        }
-
-        item {
-            Button(
-            colors = primaryFilledButtonColors(),
-                onClick = { performSave(forceAfterConflict = false) },
-                enabled = canSave,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(SleepyTheme.Buttons.ctaHeight),
-                shape = SleepyTheme.Buttons.shape
-            ) {
-                Icon(Icons.Outlined.Check, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(if (editingCourse != null) R.string.save_course else R.string.create_course_btn))
-            }
-        }
-
-        if (editingCourse != null) {
-            item {
-                // [intentional custom] 官方 Button 无 error 语义变体(MD3 规范删除动作用
-                // TextButton+error 文字色); 此处沿用 errorContainer 色块 = Sleepy 视觉语言。
-                Button(
-                    onClick = { showDeleteConfirm = true },
-                    enabled = !operations.finished && !saving && !deletion.busy && !groupColorAction.busy,
-                    modifier = Modifier.fillMaxWidth().height(SleepyTheme.Buttons.regularHeight),
-                    shape = SleepyTheme.Buttons.shape,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.errorContainer)
-                ) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = colors.onErrorContainer)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.delete_course), color = colors.onErrorContainer)
-                }
-            }
-        }
-
-        item { Spacer(modifier = Modifier.height(32.dp)) }
+            if(editingCourse!=null) item("delete") {TextButton(onClick={showDeleteConfirm=true},enabled=!saving&&!deletion.busy) {
+            Text(stringResource(R.string.delete_course),color=ClassyTheme.colors.errorContent)
+        } }
     }
-
-    // issue#22: 顶层 ColorPickerDialog 已删 — 颜色按 block 独立弹窗(见 MeetingBlockEditor 内的 ColorSection)
+    CourseEditorScreen(
+        title = title,
+        onBack = { requestBack() },
+        onSave = { performSave(false) },
+        saveEnabled = canSave && validateCourseDraft(courseName,meetingBlocks,startWeek,endWeek,effectiveTimeJson,context).isEmpty(),
+        busy = saving || deletion.busy,
+        defaultAppearance = defaultAppearance,
+        list = editListState,
+        snackbar = snack,
+        content = editorContent,
+    )
 }
 
 
 
-/** 编辑回填：按完整时段特征分组。周次/单双周/地点/老师 参与分组，
- *  保证「同节次不同周次」「同名多地点」「同名多老师」回填成多个 block 而不是被错误合并。
- *  issue#22: room/teacher 进分组 key — 同名同周次不同地点/老师 → 独立编辑块 */
+
+@Composable
+private fun CourseEditorScreen(
+    title: String,
+    onBack: () -> Unit,
+    onSave: () -> Unit,
+    saveEnabled: Boolean,
+    busy: Boolean,
+    defaultAppearance: Boolean,
+    showSave: Boolean = true,
+    list: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    snackbar: SnackbarHostState? = null,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) {
+    if (!defaultAppearance) {
+        CourseEditorPage(title, onBack, onSave, saveEnabled, busy, showSave, list, snackbar, content)
+        return
+    }
+    SettingsFamilyScaffold(
+        title = title,
+        onBack = onBack,
+        listState = list,
+        bottomCTA = if (showSave) {{
+            Column(Modifier.padding(horizontal = ClassyLayout.pagePadding, vertical = 8.dp)) {
+                snackbar?.let { androidx.compose.material3.SnackbarHost(it) }
+                if (busy) SupportingText(stringResource(R.string.editor_working))
+                Button(
+                    onClick = onSave,
+                    enabled = saveEnabled && !busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = SleepyTheme.Buttons.ctaHeight),
+                    shape = SleepyTheme.Buttons.shape,
+                    colors = primaryFilledButtonColors(),
+                ) { Text(stringResource(R.string.u13_save)) }
+            }
+        }} else null,
+    ) { content() }
+}
+
 internal fun groupSlotsForEdit(courses: List<CourseEntity>): List<List<CourseEntity>> =
     courses.groupBy { c ->
-        "${c.ownTime}|${c.startNode}|${c.step}|${c.startTime}|${c.endTime}|${c.startWeek}|${c.endWeek}|${c.type}|${c.room}|${c.teacher}"
+        "${c.ownTime}|${c.startNode}|${c.step}|${c.startTime}|${c.endTime}|${c.startWeek}|${c.endWeek}|${c.type}|${c.room}|${c.teacher}|${c.colorMode}|${c.color}|${c.colorRenderVersion}"
     }.values.toList()
 
 internal fun findTargetBlockIndex(blocks: List<MeetingBlockDraft>, course: CourseEntity?): Int =
     if (course == null) -1 else blocks.indexOfFirst { course.id in it.sourceIds }
+
+internal fun courseEditorInitialListIndex(targetBlock: Int): Int = if (targetBlock > 0) targetBlock + 2 else 0
 
 private fun initialMeetingBlock(course: CourseEntity?): MeetingBlockDraft {
     if (course == null) {
@@ -933,10 +785,9 @@ private fun initialMeetingBlock(course: CourseEntity?): MeetingBlockDraft {
         note = course.note,
         color = course.color,
         colorMode = course.colorMode
-    )
+    ).also { it.colorRenderVersion = course.colorRenderVersion }
 }
 
-/** issue#26: internal 以便 BuildCourseEntityAliasTest 同包直测保存路径 */
 internal fun buildCourseEntity(
     tableId: Long,
     groupId: String,
@@ -944,23 +795,16 @@ internal fun buildCourseEntity(
     block: MeetingBlockDraft,
     day: Int,
     alias: String = "",
-    // 用户报障 2026-09-10: 落库前把 ownTime 课的占位节点反算成真实节点
-    // (timeToNode), 时间零交集的 ownTime 课对不再共享相同节点区间 —
-    // 裸节点消费方(今日页/小组件/详情页/prune)从此拿到自洽坐标。
     timeJson: String = ""
 ): CourseEntity {
-    // issue#22: color/colorMode 从 block 取;AUTO 模式 color 留空(渲染时按 hash 取)
     val finalColor = when (block.colorModeState) {
         com.imsx3d.classy.data.entity.CourseColorMode.CUSTOM ->
             block.colorState.ifBlank { "#FF6750A4" }
         com.imsx3d.classy.data.entity.CourseColorMode.AUTO -> ""
         else -> block.colorState.ifBlank { "#FF6750A4" }
     }
-    // issue#23 逐卡: 边缘槽位卡 → startNode=槽位号, step 锁 1;
-    // 覆盖时间卡 → ownTime=isIrregularTime 且起止为覆盖值 (§5 同值契约)
     val rawStartNode = if (block.isIrregularNode) block.selectedEdgeNode else block.startNode
     val rawStep = if (block.isIrregularNode) 1 else block.step
-    // ownTime 反算: 时间可解析且非边缘槽位卡 → 真实节点; 失败/边缘卡保持原值
     val (finalNode, finalStep) = if (block.isIrregularTime && !block.isIrregularNode && timeJson.isNotBlank()) {
         TimeTableUtils.timeToNode(block.startTime.trim(), block.endTime.trim(), timeJson)
             ?: (rawStartNode to rawStep)
@@ -983,6 +827,7 @@ internal fun buildCourseEntity(
         type = block.weekType,
         color = finalColor,
         colorMode = block.colorModeState,
+        colorRenderVersion = block.colorRenderVersion,
         isIrregularNode = block.isIrregularNode,
         isIrregularTime = block.isIrregularTime,
         ownTime = block.isIrregularTime,
@@ -1002,7 +847,6 @@ private fun validateCourseDraft(
     val issues = mutableListOf<ValidationIssue>()
     if (courseName.isBlank()) issues += ValidationIssue(null, context.getString(R.string.course_name_empty))
     if (startWeek <= 0 || endWeek <= 0) issues += ValidationIssue(null, context.getString(R.string.week_must_be_positive))
-    // 生效时间表唯一依据: 候选/展示/校验/落库全走 effectiveTimeJson
     val rows = TimeTableUtils.parseTimeSlotRows(timeJson)
     val maxStd = TimeTableUtils.maxStandardNode(timeJson)
 
@@ -1011,8 +855,6 @@ private fun validateCourseDraft(
             issues += ValidationIssue(block.id, context.getString(R.string.slot_at_least_one_day, index + 1))
         }
         if (block.startWeek > block.endWeek) issues += ValidationIssue(block.id, context.getString(R.string.slot_week_order, index + 1))
-        // issue#23 逐卡: 非常规节次卡 → 槽位必须真实存在于生效时间表;
-        // 标准卡 → 1..maxStd 越界拒绝。时间格式/顺序只对勾了「非常规时间」的卡检查。
         if (block.isIrregularNode) {
             val row = rows.firstOrNull { it.node == block.selectedEdgeNode && it.edgeClass != null }
             if (row == null) {
@@ -1024,7 +866,6 @@ private fun validateCourseDraft(
                 context.getString(R.string.slot_start_node_positive, index + 1)
             )
             if (block.step <= 0) issues += ValidationIssue(block.id, context.getString(R.string.slot_step_positive, index + 1))
-            // issue#9: startNode+step-1 越过标准 1..maxStd 段上界时拒绝保存(边缘槽位不受此限)
             val endNode = block.startNode + block.step - 1
             if (endNode > maxStd) {
                 issues += ValidationIssue(
@@ -1070,7 +911,6 @@ private fun validateCourseDraft(
     return issues
 }
 
-/** §3.3 契约的分钟化: 本卡生效起止 → [startMin, endMin), 用于卡间重叠检测 */
 private fun blockRangeMinutes(block: MeetingBlockDraft, timeJson: String): Pair<Int, Int>? {
     val range = block.effectiveRange(timeJson) ?: return null
     val start = parseHm(range.first) ?: return null
@@ -1084,15 +924,12 @@ private fun parseHm(value: String): LocalTime? = try {
     null
 }
 
-/** §2.4 B 规则: 起止时间差(分钟), 解析失败返回 null */
 private fun minutesBetween(start: String, end: String): Int? {
     val s = parseHm(start) ?: return null
     val e = parseHm(end) ?: return null
     return (e.hour * 60 + e.minute) - (s.hour * 60 + s.minute)
 }
 
-/** 非常规选项折叠态摘要 — 收起但已启用选项时, 栏头露出启用了什么。
- *  纯函数便于 JVM 直测; 参数都是已解析的文案/值, 不触 Compose。 */
 internal fun irregularOptionsSummary(
     isIrregularNode: Boolean,
     isIrregularTime: Boolean,
@@ -1107,7 +944,6 @@ internal fun irregularOptionsSummary(
         parts += listOf(nodeSwitchLabel, edgeNodeLabel).joinToString(" · ")
     }
     if (isIrregularTime) {
-        // 起止齐全才拼区间; 缺一(如跨午夜回退清空)只显示开关名, 不露半截区间
         parts += if (startTime.isNotBlank() && endTime.isNotBlank()) {
             listOf(timeSwitchLabel, "$startTime–$endTime").joinToString(" · ")
         } else {
@@ -1118,890 +954,8 @@ internal fun irregularOptionsSummary(
 }
 
 @Composable
-private fun ValidationCard(issues: List<ValidationIssue>) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(SleepyTheme.shapes.large)
-            .background(colors.errorContainer)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.fix_issues_first),
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.onErrorContainer
-        )
-        issues.take(4).forEach { issue ->
-            Text(
-                text = "• ${issue.message}",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onErrorContainer
-            )
-        }
-        if (issues.size > 4) {
-            Text(
-                text = stringResource(R.string.more_unexpanded, issues.size - 4),
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onErrorContainer
-            )
-        }
-    }
-}
-
-@Composable
-private fun CardSection(
-    title: String,
-    subtitle: String,
-    content: @Composable () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .settingsCard(colors.surfaceContainer)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.onSurface
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant
-            )
-        }
-        content()
-    }
-}
-
-/** issue#23 逐卡: 标签 + 副标题 + Switch 的标准行 — 卡内两个非常规开关共用 */
-@Composable
-private fun SwitchRow(
-    label: String,
-    sub: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    SettingsSwitchRow(
-        title = label,
-        subtitle = sub,
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        horizontalPadding = 0.dp
-    )
-}
-
-@Composable
-private fun MeetingBlockEditor(
-    title: String,
-    block: MeetingBlockDraft,
-    groupSourceColorHex: String,
-    canRemove: Boolean,
-    issues: List<String>,
-    fieldShape: CornerBasedShape,
-    fieldColors: androidx.compose.material3.TextFieldColors,
-    maxStd: Int,
-    timeJson: String,
-    candidates: List<TimeTableUtils.EdgeCandidate>,
-    onRemove: () -> Unit,
-    onPickEdge: () -> Unit,
-    onEditSlot: (node: Int, start: String, end: String) -> Unit,
-    onDeselectEdge: (releasedNode: Int) -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(SleepyTheme.shapes.large)
-            // 错误态: errorContainer 色块底替代 error 描边 (2026-08-25 色块统一)
-            // issue#9 延伸: NumberField 被夹紧时 block.clamped=true 也走 errorContainer,
-            // 提示用户"输入超界被改值"
-            .background(if (issues.isNotEmpty() || block.clamped) colors.errorContainer else colors.surfaceContainerHigh)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // issue#9 延伸: 用户输了超出 maxStd 的数字时显示提示, 并提供去课表管理的快捷入口
-        if (block.clamped) {
-            Text(
-                text = stringResource(
-                    R.string.slot_step_clamped_hint,
-                    block.startNode,
-                    block.startNode + block.step - 1,
-                    maxStd
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onErrorContainer
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.onSurface
-                )
-                MeetingBlockSummary(block = block, timeJson = timeJson)
-            }
-            if (canRemove) {
-                GlasenseIconButton(
-                    icon = Icons.Outlined.Close,
-                    contentDescription = stringResource(R.string.delete_slot),
-                    onClick = onRemove,
-                    tint = colors.onSurfaceVariant)
-            }
-        }
-
-        MultiDayPicker(selectedDays = block.days.toSet(), onToggleDay = { day ->
-            if (day in block.days) block.days.remove(day) else block.days.add(day)
-        })
-
-        // 标准卡: startNode/step, 1..maxStd — 普通课程主路径, 不被"非常规"折叠栏干扰
-        if (!block.isIrregularNode) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                NumberField(
-                    label = stringResource(R.string.start_node),
-                    value = block.startNode,
-                    min = 1,
-                    max = maxStd,
-                    modifier = Modifier.weight(1f),
-                    shape = fieldShape,
-                    colors = fieldColors,
-                    onClamp = { block.clamped = true }
-                ) { v ->
-                    block.startNode = v
-                    val stepCap = (maxStd - block.startNode + 1).coerceAtLeast(1)
-                    if (block.step > stepCap) block.step = stepCap
-                }
-                NumberField(
-                    label = stringResource(R.string.step_count),
-                    value = block.step,
-                    min = 1,
-                    max = (maxStd - block.startNode + 1).coerceAtLeast(1),
-                    modifier = Modifier.weight(1f),
-                    shape = fieldShape,
-                    colors = fieldColors,
-                    onClamp = { block.clamped = true }
-                ) { v -> block.step = v }
-            }
-        }
-
-        // issue#23 逐卡: 非常规节次 / 非常规时间 — 收进同一折叠栏 (用户反馈 2026-09-09:
-        // 平铺的"非常规"字样让用户误以为表单不能添加正常课程)
-        IrregularOptionsSection(
-            block = block,
-            fieldShape = fieldShape,
-            fieldColors = fieldColors,
-            timeJson = timeJson,
-            candidates = candidates,
-            onPickEdge = onPickEdge,
-            onEditSlot = onEditSlot,
-            onDeselectEdge = onDeselectEdge
-        )
-
-        // 周次 — 每时段独立
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            NumberField(
-                label = stringResource(R.string.slot_week_range) + " " + stringResource(R.string.start_week),
-                value = block.startWeek,
-                min = 1,
-                max = 30,
-                modifier = Modifier.weight(1f),
-                shape = fieldShape,
-                colors = fieldColors
-            ) { block.startWeek = it }
-            NumberField(
-                label = stringResource(R.string.slot_week_range) + " " + stringResource(R.string.end_week),
-                value = block.endWeek,
-                min = 1,
-                max = 30,
-                modifier = Modifier.weight(1f),
-                shape = fieldShape,
-                colors = fieldColors
-            ) { block.endWeek = it }
-        }
-        // 单双周 + 按周次 — 4 态 SegmentedSwitcher
-        // 0=每周 1=单周 2=双周 3=按周次列实际指定的周（导入 type=3 单次实验课时出现）
-        SegmentedSwitcher(
-            options = listOf(
-                0 to stringResource(R.string.week_every),
-                1 to stringResource(R.string.week_odd),
-                2 to stringResource(R.string.week_even),
-                3 to stringResource(R.string.week_custom)
-            ),
-            selected = block.weekType,
-            onSelect = { block.weekType = it },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // issue#22: 老师/地点/备注下沉到每时段独立编辑 — 同名同周次不同地点时不再相互覆盖
-        TextField(
-            value = block.teacherState,
-            onValueChange = { block.teacherState = it },
-            label = { Text(stringResource(R.string.course_teacher)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            shape = fieldShape,
-            colors = fieldColors
-        )
-        TextField(
-            value = block.roomState,
-            onValueChange = { block.roomState = it },
-            label = { Text(stringResource(R.string.course_room)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            shape = fieldShape,
-            colors = fieldColors
-        )
-        TextField(
-            value = block.noteState,
-            onValueChange = { block.noteState = it },
-            label = { Text(stringResource(R.string.course_note)) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            maxLines = 4,
-            shape = fieldShape,
-            colors = fieldColors
-        )
-
-        // 颜色 — 三态(GROUP 跟组 / AUTO 自动 / CUSTOM 自定义); 改组色入口在
-        // 基础信息卡组色节, 逐卡 OFF 态仅显示组色
-        ColorSection(
-            block = block,
-            groupSourceColorHex = groupSourceColorHex
-        )
-
-        if (issues.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                issues.forEach { issue ->
-                    Text(
-                        text = issue,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.error
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * 卡头采用两行可扫读摘要：
- * 1. 上课日 + 周次范围 + 周次类型；
- * 2. 节次/自定时间 + 已填写的老师和地点。
- *
- * 摘要直接读取 [MeetingBlockDraft] 的 Compose 状态，因此用户修改下面任一字段时会立即更新。
- */
-@Composable
-private fun MeetingBlockSummary(block: MeetingBlockDraft, timeJson: String) {
-    val colors = MaterialTheme.colorScheme
-    val context = LocalContext.current
-
-    val daysText = if (block.days.isEmpty()) {
-        stringResource(R.string.select_at_least_one_day)
-    } else {
-        block.days.sorted().joinToString(" / ") { DateUtils.localizedDay(it, context) }
-    }
-    val weekRangeText = if (block.startWeek == block.endWeek) {
-        stringResource(R.string.slot_summary_week_single, block.startWeek)
-    } else {
-        stringResource(R.string.slot_summary_week_range, block.startWeek, block.endWeek)
-    }
-    val weekTypeText = when (block.weekType) {
-        1 -> stringResource(R.string.week_odd)
-        2 -> stringResource(R.string.week_even)
-        3 -> stringResource(R.string.week_custom)
-        else -> stringResource(R.string.week_every)
-    }
-    val calendarSummary = listOf(daysText, weekRangeText, weekTypeText).joinToString(" · ")
-
-    val effectiveRange = block.effectiveRange(timeJson)
-    val timingSummary = when {
-        block.isIrregularTime -> stringResource(
-            R.string.slot_summary_time_range,
-            block.startTime.ifBlank { "--:--" },
-            block.endTime.ifBlank { "--:--" }
-        )
-        block.isIrregularNode -> {
-            val nodeText = stringResource(R.string.edge_node_label, block.selectedEdgeNode)
-            if (effectiveRange == null) {
-                nodeText
-            } else {
-                "$nodeText · " + stringResource(
-                    R.string.slot_summary_time_range,
-                    effectiveRange.first,
-                    effectiveRange.second
-                )
-            }
-        }
-        block.step <= 1 -> stringResource(R.string.slot_summary_period_single, block.startNode)
-        else -> stringResource(
-            R.string.slot_summary_period_range,
-            block.startNode,
-            block.startNode + block.step - 1,
-            block.step
-        )
-    }
-    val teacherSummary = if (block.teacherState.isBlank()) {
-        null
-    } else {
-        stringResource(R.string.slot_summary_teacher, block.teacherState.trim())
-    }
-    val roomSummary = if (block.roomState.isBlank()) {
-        null
-    } else {
-        stringResource(R.string.slot_summary_room, block.roomState.trim())
-    }
-    val detailSummary = listOfNotNull(timingSummary, teacherSummary, roomSummary).joinToString(" · ")
-
-    Text(
-        text = calendarSummary,
-        style = MaterialTheme.typography.labelSmall,
-        color = colors.onSurfaceVariant,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis
-    )
-    Text(
-        text = detailSummary,
-        style = MaterialTheme.typography.bodySmall,
-        color = colors.onSurfaceVariant,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis
-    )
-}
-
-/** 非常规选项折叠栏 (用户反馈 2026-09-09): 「非常规节次」「非常规时间」两个开关
- *  绑到一起收进可展开区块, 默认折叠 — 普通课程用户不再被平铺的"非常规"字样干扰。
- *  展开模式沿用仓库既有写法 (EditTableScreen 节次时间表 / SettingsCards.SettingsCard):
- *  ExpandMore chevron 随展开旋转 180f + AnimatedVisibility 高度/淡入动画。
- *  编辑已启用任一非常规项的卡时自动展开 (irregularOptionsExpanded 由构造参数派生),
- *  收起但已启用选项时栏头露出摘要, 用户能看见"这里有东西开着"。 */
-@Composable
-private fun IrregularOptionsSection(
-    block: MeetingBlockDraft,
-    fieldShape: CornerBasedShape,
-    fieldColors: androidx.compose.material3.TextFieldColors,
-    timeJson: String,
-    candidates: List<TimeTableUtils.EdgeCandidate>,
-    onPickEdge: () -> Unit,
-    onEditSlot: (node: Int, start: String, end: String) -> Unit,
-    onDeselectEdge: (releasedNode: Int) -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    val arrowRotation by animateFloatAsState(
-        targetValue = if (block.irregularOptionsExpanded) 180f else 0f,
-        animationSpec = sleepyIndicatorSpec(),
-        label = "irregular-options-arrow"
-    )
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(SleepyTheme.shapes.medium)
-            .background(colors.surfaceContainerHighest)
-    ) {
-        // 栏头: 标题 + 摘要 + chevron, 整行可点
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .noRippleClickable { block.irregularOptionsExpanded = !block.irregularOptionsExpanded }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.irregular_options_section),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.onSurface
-                )
-                Text(
-                    text = if (block.irregularOptionsExpanded) {
-                        stringResource(R.string.irregular_options_section_sub)
-                    } else {
-                        irregularOptionsSummary(
-                            isIrregularNode = block.isIrregularNode,
-                            isIrregularTime = block.isIrregularTime,
-                            startTime = block.startTime,
-                            endTime = block.endTime,
-                            nodeSwitchLabel = stringResource(R.string.irregular_node_switch),
-                            edgeNodeLabel = if (block.selectedEdgeNode != 0) {
-                                stringResource(R.string.edge_node_label, block.selectedEdgeNode)
-                            } else {
-                                ""
-                            },
-                            timeSwitchLabel = stringResource(R.string.irregular_time_switch)
-                        ).ifBlank { stringResource(R.string.irregular_options_section_sub) }
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 2
-                )
-            }
-            Icon(
-                Icons.Outlined.ExpandMore,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier
-                    .size(20.dp)
-                    .rotate(arrowRotation)
-            )
-        }
-        AnimatedVisibility(
-            visible = block.irregularOptionsExpanded,
-            enter = sleepyExpandEnter(),
-            exit = sleepyExpandExit()
-        ) {
-            Column(
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // issue#23 逐卡: 开关一 — 非常规节次 (§4 逐卡开关设计, 行为原样保留)
-                SwitchRow(
-                    label = stringResource(R.string.irregular_node_switch),
-                    sub = stringResource(R.string.irregular_node_switch_sub),
-                    checked = block.isIrregularNode,
-                    onCheckedChange = { on ->
-                        if (on) {
-                            block.isIrregularNode = true
-                            onPickEdge()
-                        } else {
-                            val released = block.selectedEdgeNode
-                            block.isIrregularNode = false
-                            block.selectedEdgeNode = 0
-                            onDeselectEdge(released)
-                        }
-                        block.clamped = false
-                    }
-                )
-
-                if (block.isIrregularNode) {
-                    // 非常规节次卡: 槽位摘要 + 换一个节次 + 已有槽位默认时间编辑入口
-                    val selected = candidates.firstOrNull { it.node == block.selectedEdgeNode }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = if (selected != null && selected.exists) {
-                                stringResource(
-                                    R.string.edge_node_range,
-                                    selected.node,
-                                    selected.start,
-                                    selected.end
-                                )
-                            } else {
-                                stringResource(R.string.edge_node_label, block.selectedEdgeNode)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (selected != null && selected.exists) {
-                            GlasenseIconButton(
-                                icon = Icons.Outlined.Edit,
-                                contentDescription = stringResource(R.string.irregular_slot_edit_title),
-                                onClick = { onEditSlot(selected.node, selected.start, selected.end) },
-                                tint = colors.onSurfaceVariant
-                                                                )
-                        }
-                    }
-                }
-
-                // issue#23 逐卡: 开关二 — 非常规时间 (行为原样保留)
-                SwitchRow(
-                    label = stringResource(R.string.irregular_time_switch),
-                    sub = stringResource(R.string.irregular_time_switch_sub),
-                    checked = block.isIrregularTime,
-                    onCheckedChange = { on ->
-                        if (on) {
-                            block.isIrregularTime = true
-                            if (block.startTime.isBlank() || block.endTime.isBlank()) {
-                                // 首次开启: 预填本卡生效时间 (槽位默认 / 标准节次时间), 见 §4 B 规则
-                                val r = block.effectiveRange(timeJson)
-                                if (r != null) {
-                                    block.startTime = r.first
-                                    block.endTime = r.second
-                                }
-                            }
-                            if (block.durationText.isBlank()) {
-                                block.durationText = minutesBetween(block.startTime, block.endTime)?.toString() ?: ""
-                            }
-                        } else {
-                            // 关闭覆盖时间 → 回落槽位默认 / 标准节次时间
-                            block.startTime = ""
-                            block.endTime = ""
-                            block.durationText = ""
-                        }
-                    }
-                )
-                if (block.isIrregularTime) {
-                    // §2.4 B 规则: 起止/时长三输入, 最后编辑的输入对为权威 — 改起止重算时长,
-                    // 改时长反推结束时间; 三者都允许填写
-                    com.imsx3d.classy.ui.component.AdaptiveTimeRangeFields(
-                        start = block.startTime,
-                        end = block.endTime,
-                        startLabel = stringResource(R.string.start_time),
-                        endLabel = stringResource(R.string.end_time),
-                        onStartChange = { v ->
-                            block.startTime = v
-                            block.durationText = minutesBetween(block.startTime, block.endTime)?.toString() ?: ""
-                        },
-                        onEndChange = { v ->
-                            block.endTime = v
-                            block.durationText = minutesBetween(block.startTime, block.endTime)?.toString() ?: ""
-                        }
-                    )
-                    NumberField(
-                        label = stringResource(R.string.irregular_duration_label),
-                        value = block.durationText.toIntOrNull() ?: 0,
-                        min = 1,
-                        max = 24 * 60,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = fieldShape,
-                        colors = fieldColors
-                    ) { mins ->
-                        if (mins > 0) {
-                            block.durationText = mins.toString()
-                            parseHm(block.startTime)?.let { s ->
-                                val end = s.plusMinutes(mins.toLong())
-                                block.endTime = end.toString()
-                            }
-                            val diff = minutesBetween(block.startTime, block.endTime)
-                            if (diff != null && diff != mins) {
-                                // plusMinutes 跨午夜会把 end 翻到次日, 回退清空交由校验报错
-                                block.endTime = ""
-                                block.durationText = ""
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** issue#23 §2.2 候选弹层: Before 组升序 + After 组升序, 已有槽位显示默认时间,
- *  「新建」候选点击后进入 NewEdgeSlotDialog 填时间 */
-@Composable
-private fun EdgeCandidatePickerDialog(
-    candidates: List<TimeTableUtils.EdgeCandidate>,
-    onPickExisting: (Int) -> Unit,
-    onPickNew: (TimeTableUtils.EdgeCandidate) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.irregular_node_pick)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                candidates.forEach { c ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(SleepyTheme.shapes.medium)
-                            .background(
-                                if (c.exists) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
-                            .noRippleClickable {
-                                if (c.exists) onPickExisting(c.node) else onPickNew(c)
-                            }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (c.exists) {
-                                stringResource(
-                                    R.string.edge_node_range,
-                                    c.node,
-                                    c.start,
-                                    c.end
-                                )
-                            } else {
-                                stringResource(R.string.irregular_node_new, c.node)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (c.exists) colors.onSecondaryContainer else colors.onSurface
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 色块按钮
-            Button(
-                onClick = onDismiss,
-                shape = SleepyTheme.Buttons.shape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            ) { Text(stringResource(R.string.cancel), maxLines = 1) }
-        }
-    )
-}
-
-/** issue#23: 新建槽位 — 输入起止时间后加入 pendingEdgeInserts (保存时写回课表) */
-@Composable
-private fun NewEdgeSlotDialog(
-    candidate: TimeTableUtils.EdgeCandidate,
-    onConfirm: (start: String, end: String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var start by remember { mutableStateOf("") }
-    var end by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.irregular_node_new_title, candidate.node)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TimePickerField(
-                    value = start,
-                    onValueChange = { start = it },
-                    label = stringResource(R.string.edge_insert_start_label),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                TimePickerField(
-                    value = end,
-                    onValueChange = { end = it },
-                    label = stringResource(R.string.edge_insert_end_label),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 色块按钮
-            Button(
-                colors = primaryFilledButtonColors(),
-                enabled = parseHm(start) != null && parseHm(end) != null,
-                onClick = { onConfirm(start, end) },
-                shape = SleepyTheme.Buttons.shape
-            ) { Text(stringResource(R.string.edge_insert_ok), maxLines = 1) }
-        },
-        dismissButton = {
-            Button(
-                onClick = onDismiss,
-                shape = SleepyTheme.Buttons.shape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            ) { Text(stringResource(R.string.cancel), maxLines = 1) }
-        }
-    )
-}
-
-/** issue#23 §2.5: 已有槽位默认时间编辑 — 全局生效于所有引用该槽位的课程 */
-@Composable
-private fun SlotEditDialog(
-    node: Int,
-    initialStart: String,
-    initialEnd: String,
-    onConfirm: (start: String, end: String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var start by remember(node) { mutableStateOf(initialStart) }
-    var end by remember(node) { mutableStateOf(initialEnd) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.irregular_slot_edit_title, node)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TimePickerField(
-                    value = start,
-                    onValueChange = { start = it },
-                    label = stringResource(R.string.edge_insert_start_label),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                TimePickerField(
-                    value = end,
-                    onValueChange = { end = it },
-                    label = stringResource(R.string.edge_insert_end_label),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 色块按钮
-            Button(
-                colors = primaryFilledButtonColors(),
-                enabled = parseHm(start) != null && parseHm(end) != null,
-                onClick = { onConfirm(start, end) },
-                shape = SleepyTheme.Buttons.shape
-            ) { Text(stringResource(R.string.edge_insert_ok), maxLines = 1) }
-        },
-        dismissButton = {
-            Button(
-                onClick = onDismiss,
-                shape = SleepyTheme.Buttons.shape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            ) { Text(stringResource(R.string.cancel), maxLines = 1) }
-        }
-    )
-}
-
-/** 组色 — 课程级色源(基础信息卡): 整组统一色的唯一编辑入口
- *  (弹调色盘+全组确认, 只写组色源; 跟随组色的节次渲染随之更新)。
- *  前面放组色一档, 各节次卡保留自己的颜色行。 */
-@Composable
-private fun GroupColorSection(
-    groupSourceColorHex: String,
-    onChangeGroupColor: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.course_group_color),
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.onSurfaceVariant
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GroupColorSwatch(hex = groupSourceColorHex)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (CourseColorUtil.hasCustomColorHex(groupSourceColorHex)) groupSourceColorHex
-                else stringResource(R.string.color_group_auto),
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Button(
-                onClick = onChangeGroupColor,
-                shape = SleepyTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            ) {
-                Text(stringResource(R.string.change_group_color), style = MaterialTheme.typography.labelMedium)
-            }
-        }
-    }
-}
-
-/** 颜色三态 — 开关 OFF = 跟组色(GROUP);开关 ON 后可切 AUTO/CUSTOM
- *  - GROUP(默认): colorState 留空,渲染按组色源取统一色
- *  - AUTO: 同 GROUP 但色相按块序号 + 黄金角(137.508°)发散,自动换色
- *  - CUSTOM: 用户在 ColorPickerDialog 里挑的固定 hex
- *  每张节次卡保留自己的颜色行; 改组色入口
- *  上移基础信息卡 GroupColorSection, OFF 态仅显示组色色块+hex。
- *  开关左侧文案固定「自定义颜色」(只描述开=什么, 不随开关态变)。 */
-@Composable
-private fun ColorSection(
-    block: MeetingBlockDraft,
-    groupSourceColorHex: String
-) {
-    val colors = MaterialTheme.colorScheme
-    val useDifferent = block.colorModeState != com.imsx3d.classy.data.entity.CourseColorMode.GROUP
-    var showColorPicker by rememberSaveable { mutableStateOf(false) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SettingsSwitchRow(
-            title = stringResource(R.string.color_custom_switch),
-            checked = useDifferent,
-            horizontalPadding = 0.dp,
-            onCheckedChange = { on ->
-                block.colorModeState = if (on) {
-                    com.imsx3d.classy.data.entity.CourseColorMode.AUTO
-                } else {
-                    com.imsx3d.classy.data.entity.CourseColorMode.GROUP
-                }
-            }
-        )
-        if (!useDifferent) {
-            // OFF = 跟随组色: 仅显示组色 (改组色入口在基础信息卡组色节)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                GroupColorSwatch(hex = groupSourceColorHex)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (CourseColorUtil.hasCustomColorHex(groupSourceColorHex)) groupSourceColorHex
-                    else stringResource(R.string.color_group_auto),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant
-                )
-            }
-        }
-        if (useDifferent) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // 自动 — 按块序号散色(渲染时由 hueForCourse 计算)
-                AutoColorDot(
-                    selected = block.colorModeState == com.imsx3d.classy.data.entity.CourseColorMode.AUTO,
-                    onClick = {
-                        block.colorModeState = com.imsx3d.classy.data.entity.CourseColorMode.AUTO
-                        block.colorState = ""
-                    }
-                )
-                // 自定义 — 弹出调色盘选固定色
-                CustomColorDot(
-                    hex = block.colorState.takeIf {
-                        it.isNotBlank() && block.colorModeState == com.imsx3d.classy.data.entity.CourseColorMode.CUSTOM
-                    },
-                    onClick = { showColorPicker = true }
-                )
-                if (block.colorModeState == com.imsx3d.classy.data.entity.CourseColorMode.CUSTOM && block.colorState.isNotBlank()) {
-                    Text(
-                        text = block.colorState,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-
-    if (showColorPicker) {
-        ColorPickerDialog(
-            initialHex = block.colorState.ifBlank { "#FF6750A4" },
-            onConfirm = { hex ->
-                block.colorState = hex
-                block.colorModeState = com.imsx3d.classy.data.entity.CourseColorMode.CUSTOM
-                showColorPicker = false
-            },
-            onDismiss = { showColorPicker = false }
-        )
-    }
-}
-
-/** GROUP 模式组色色块 — 有自定义组色显示色块, 无则显示 AUTO 黄金角中性色 */
-@Composable
-private fun GroupColorSwatch(hex: String) {
-    val hasCustom = CourseColorUtil.hasCustomColorHex(hex)
+private fun GroupColorSwatch(hex: String,explicit: Boolean=false) {
+    val hasCustom = explicit || CourseColorUtil.hasCustomColorHex(hex)
     val swatchColor: Color = if (hasCustom) {
         runCatching { Color(android.graphics.Color.parseColor(hex)) }
             .getOrDefault(MaterialTheme.colorScheme.surfaceVariant)
@@ -2011,153 +965,20 @@ private fun GroupColorSwatch(hex: String) {
     Box(
         modifier = Modifier
             .size(20.dp)
-            .clip(androidx.compose.foundation.shape.CircleShape)
+            .clip(com.imsx3d.classy.ui.classy.ClassyShapes.capsule)
             .background(swatchColor)
     )
 }
 
-@Composable
-private fun MultiDayPicker(
-    selectedDays: Set<Int>,
-    onToggleDay: (Int) -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    // UI-4s: 选中块走共享的"选中面"取色（深色下不再实心铺浅主色 → 不刺眼、字清楚）
-    val sel = selectedSurfaceColors()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (row in listOf((1..4).toList(), (5..7).toList())) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                row.forEach { day ->
-                    val selected = day in selectedDays
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(40.dp)
-                            .clip(SleepyTheme.shapes.medium)
-                            .background(if (selected) sel.container else colors.surfaceContainerHighest)
-                            .noRippleClickable { onToggleDay(day) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = DateUtils.localizedDay(day, LocalContext.current),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) sel.content else colors.onSurface
-                        )
-                    }
-                }
-                if (row.size < 4) repeat(4 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
-            }
-        }
+
+internal fun meetingSummary(block: MeetingBlockDraft,context: android.content.Context): String {
+    val summary=editorMeetingSummary(block)
+    val days=summary.days.joinToString("、") {DateUtils.localizedDay(it,context)}
+    val periods=summary.customTime?.let {"${it.first}–${it.second}"} ?: if(block.isIrregularNode)
+        context.getString(if(block.selectedEdgeNode<=0)R.string.edit_before_first else R.string.edit_after_last) else
+        context.getString(R.string.edit_period_range,summary.periods.first,summary.periods.last)
+    val weeks=context.getString(R.string.edit_week_range,summary.weeks.first,summary.weeks.last)+when(summary.weekType) {
+        1 -> " · "+context.getString(R.string.week_odd);2 -> " · "+context.getString(R.string.week_even);else -> ""
     }
-}
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun NumberField(
-    label: String,
-    value: Int,
-    min: Int,
-    max: Int,
-    modifier: Modifier = Modifier,
-    shape: CornerBasedShape,
-    colors: androidx.compose.material3.TextFieldColors,
-    // issue#9 延伸: 输入超界 → 被 coerce 改值时回调, 让父级置 block.clamped=true
-    // 必须放在 onChange 之前, 否则 trailing lambda 会自动绑给 onClamp 而漏 onChange
-    onClamp: (() -> Unit)? = null,
-    onChange: (Int) -> Unit
-) {
-    var text by remember { mutableStateOf(value.toString()) }
-
-    // 仅在外部 value 变化且用户当前文本为空/不匹配时同步
-    LaunchedEffect(value) {
-        val parsed = text.toIntOrNull()
-        if (parsed != value && text.isNotEmpty()) {
-            text = value.toString()
-        }
-    }
-
-    TextField(
-        value = text,
-        onValueChange = { txt ->
-            text = txt
-            if (txt.isEmpty()) {
-                // 清空时回调最小值，保证 model 有合法值
-                onChange(min)
-            } else {
-                val v = txt.toIntOrNull()
-                if (v != null) {
-                    val coerced = v.coerceIn(min, max)
-                    if (coerced != v) onClamp?.invoke()
-                    onChange(coerced)
-                }
-                // 非数字字符不回调，但保留 text 让用户继续编辑
-            }
-        },
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = modifier,
-        shape = shape,
-        colors = colors
-    )
-}
-
-// ── 课程颜色选择器 ──
-
-@Composable
-private fun AutoColorDot(selected: Boolean, onClick: () -> Unit) {
-    // IconButton 包裹 — 裸 32dp 圆点的涟漪半径过小且无 48dp 最小触达区。
-    // UI-31c 说明：这是**色点选择器**（自绘圆点 + 文字），不是图标动作键，
-    // 因此不并入 GlasenseIconButton —— 借 IconButton 只要它的 48dp 触达区与按压反馈。
-    IconButton(onClick = onClick) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant
-                )
-        ) {
-            Text(
-                text = stringResource(R.string.label_from),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
-    }
-}
-
-@Composable
-private fun CustomColorDot(hex: String?, onClick: () -> Unit) {
-    val c = if (hex != null) {
-        runCatching { Color(android.graphics.Color.parseColor(hex)) }
-            .getOrDefault(MaterialTheme.colorScheme.surfaceVariant)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    // IconButton 包裹 — 裸 32dp 圆点的涟漪半径过小且无 48dp 最小触达区。
-    // UI-31c 说明：这是**色点选择器**（自绘圆点 + 文字），不是图标动作键，
-    // 因此不并入 GlasenseIconButton —— 借 IconButton 只要它的 48dp 触达区与按压反馈。
-    IconButton(onClick = onClick) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(c)
-        ) {
-            if (hex == null) {
-                Text(
-                    text = "＋",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-        }
-    }
+    return "$days $periods · $weeks"
 }

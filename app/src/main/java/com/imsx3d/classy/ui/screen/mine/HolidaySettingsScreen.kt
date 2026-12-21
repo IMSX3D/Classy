@@ -20,12 +20,9 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -59,15 +56,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.imsx3d.classy.R
 import com.imsx3d.classy.ui.component.DatePickerField
+import com.imsx3d.classy.ui.component.PickerInitialValues
 import com.imsx3d.classy.ui.component.SectionHeader
-import com.imsx3d.classy.ui.component.SegmentedSwitcher
+import com.imsx3d.classy.ui.component.SettingsChoiceRow
+import com.imsx3d.classy.ui.component.SettingsDisclosureRow
+import com.imsx3d.classy.ui.component.SettingsFamilyScaffold
 import com.imsx3d.classy.ui.component.SettingsGroupCard
+import com.imsx3d.classy.ui.component.SettingsGroupFold
 import com.imsx3d.classy.ui.component.SettingsGroupRow
 import com.imsx3d.classy.ui.component.SettingsRowDivider
+import com.imsx3d.classy.ui.classy.ClassyExposedAnchoredMenu
+import com.imsx3d.classy.ui.classy.ClassyMenuAction
+import com.imsx3d.classy.ui.classy.ClassyMenuGroupDivider
+import com.imsx3d.classy.ui.component.SettingsNoteRow
 import com.imsx3d.classy.ui.component.SettingsRowSegmented
 import com.imsx3d.classy.ui.component.SettingsSwitchRow
 import com.imsx3d.classy.ui.component.settingsCard
-import com.imsx3d.classy.ui.component.SettingsScaffold
+import com.imsx3d.classy.ui.classy.ClassyScrollingPage
 import com.imsx3d.classy.ui.theme.SleepyTheme
 import com.imsx3d.classy.ui.theme.noRippleClickable
 import com.imsx3d.classy.util.AppPrefs
@@ -81,7 +86,6 @@ import kotlinx.coroutines.launch
 import com.imsx3d.classy.ui.component.GlasenseIconButton
 import java.time.LocalDate
 import com.imsx3d.classy.ui.component.GlasenseButton
-import com.imsx3d.classy.ui.component.SettingsSegmentedRow
 
 private sealed interface HolidayUiState {
     data object Loading : HolidayUiState
@@ -90,7 +94,6 @@ private sealed interface HolidayUiState {
     data class Loaded(val entries: List<HolidayEntry>) : HolidayUiState
 }
 
-/** 弹窗编辑目标: isNew=true 添加模式; 网络段派生目标会预填 sourceKey */
 private data class EditingTarget(val range: HolidayRange, val isNew: Boolean)
 
 private const val MIN_YEAR = 2005
@@ -106,7 +109,6 @@ fun HolidaySettingsScreen(
     tableId: Long? = null,
     viewModel: com.imsx3d.classy.ui.screen.schedule.ScheduleViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 ) {
-    val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -115,9 +117,7 @@ fun HolidaySettingsScreen(
     var state by remember { mutableStateOf<HolidayUiState>(HolidayUiState.Loading) }
     var loadJob by remember { mutableStateOf<Job?>(null) }
     var overrides by remember { mutableStateOf(AppPrefs.getHolidayRanges(context)) }
-    var editing by remember { mutableStateOf<EditingTarget?>(null) }
-    // issue#44 调休映射(按课表, 放假日→补班日): 空 = 该放假日按自然星期取课。
-    // 卡内课表切换用局部 activeTableId — 只切"正在编辑哪张表", 不动全局选中课表。
+    var editing by rememberSaveable(stateSaver = HolidayEditingSaver) { mutableStateOf<EditingTarget?>(null) }
     var activeTableId by rememberSaveable(tableId) { mutableStateOf(tableId) }
     var transfers by remember(activeTableId) {
         mutableStateOf(activeTableId?.let { getHolidayTransfers(context, it) } ?: emptyList())
@@ -127,12 +127,10 @@ fun HolidaySettingsScreen(
 
     fun reload() { overrides = AppPrefs.getHolidayRanges(context) }
 
-    /** 设/清某放假日的"调到哪天上课"; 表 id 为空不落盘(卡已隐藏, 此为双保险) */
     fun saveTransfer(sourceDate: LocalDate, targetDate: LocalDate?, segmentId: String) {
         val id = activeTableId ?: return
         AppPrefs.updateHolidayTransfer(context, id, sourceDate, targetDate, segmentId)
         transfers = AppPrefs.getHolidayTransfers(context, id)
-        // issue#44: 映射是按表存的, 只有改到当前选中的那张表才需要刷新课表页/widget/闹钟
         run {
             viewModel.refreshTransfer()
             val app = context.applicationContext
@@ -145,7 +143,6 @@ fun HolidaySettingsScreen(
         }
     }
 
-    /** 保存(新增或替换同 id)一段覆盖 */
     fun saveRange(range: HolidayRange) {
         val next = overrides.filter { it.id != range.id }.toMutableList()
         next.add(range)
@@ -153,10 +150,6 @@ fun HolidaySettingsScreen(
         reload()
     }
 
-    /**
-     * 删除一段: 段 id 在 overrides 里 → 直接移除;
-     * 是网络段(聚合生成、无对应覆盖) → 写 type=REMOVED + sourceKey 的覆盖挂接该网络段。
-     */
     fun deleteRange(range: HolidayRange) {
         val known = overrides.any { it.id == range.id }
         val next = overrides.filter { it.id != range.id }.toMutableList()
@@ -172,7 +165,6 @@ fun HolidaySettingsScreen(
         reload()
     }
 
-    /** 恢复默认: 移除该 id 的覆盖(含 REMOVED 型), 网络段随之回来 */
     fun restoreRange(range: HolidayRange) {
         AppPrefs.setHolidayRanges(context, overrides.filter { it.id != range.id })
         reload()
@@ -197,15 +189,16 @@ fun HolidaySettingsScreen(
 
     LaunchedEffect(year) { load(year) }
 
-    // UI-7b: 页头统一成「我的」页那套 32sp 大标题 + 返回行（原来 M3 小标题顶栏）
-    SettingsScaffold(
+    SettingsFamilyScaffold(
         title = stringResource(R.string.holiday_page_title),
         onBack = onBack
-    ) {
+    ) { defaultUi ->
         item {
+            SettingsGroupCard {
+            val colors = MaterialTheme.colorScheme
             Row(
                 modifier = Modifier
-                    .fillMaxWidth().settingsCard(colors.surfaceContainer)
+                    .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
@@ -227,6 +220,7 @@ fun HolidaySettingsScreen(
                     onClick = { year++ },
                     enabled = year < MAX_YEAR)
             }
+            }
         }
 
         item {
@@ -234,69 +228,66 @@ fun HolidaySettingsScreen(
         }
 
         item {
-            // issue#44 调休说明卡: 说明 + 卡内课表切换(局部 activeTableId, 不动全局选中)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth().settingsCard(colors.surfaceContainer)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = if (tableId == null) stringResource(R.string.holiday_makeup_no_table)
-                    else stringResource(R.string.holiday_makeup_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant
+            SettingsGroupCard {
+                SettingsNoteRow(
+                    text = stringResource(if (tableId == null) R.string.holiday_makeup_no_table
+                        else R.string.holiday_makeup_subtitle),
+                    topPadding = 12.dp
                 )
-                if (tableId != null && vmState.tables.size > 1) {
-                    Spacer(Modifier.height(4.dp))
-                    SegmentedSwitcher(
-                        options = vmState.tables.map { it.id to it.name },
-                        selected = activeTableId,
-                        onSelect = { id -> activeTableId = id },
-                        modifier = Modifier.fillMaxWidth(),
-                        containerColor = colors.surfaceContainerHighest
+                if (activeTableId != null && vmState.tables.isNotEmpty()) {
+                    SettingsRowDivider()
+                    HolidayTimetableScope(
+                        tables = vmState.tables,
+                        activeTableId = activeTableId,
+                        onSelect = { activeTableId = it },
                     )
                 }
-                com.imsx3d.classy.ui.component.SettingsGroupFold(
-                    title = stringResource(R.string.holiday_transfer_help_title),
-                    expanded = helpExpanded,
-                    onToggle = { helpExpanded = !helpExpanded }
-                ) {
-                    com.imsx3d.classy.ui.component.SupportingText(stringResource(R.string.holiday_transfer_help))
+                if (defaultUi && tableId != null) {
+                    SettingsRowDivider()
+                    SettingsDisclosureRow(
+                        title = stringResource(R.string.holiday_transfer_help_title),
+                        expanded = helpExpanded,
+                        onToggle = { helpExpanded = !helpExpanded }
+                    ) {
+                        SettingsNoteRow(stringResource(R.string.holiday_transfer_help), topPadding = 12.dp)
+                    }
+                } else if (!defaultUi) {
+                    SettingsGroupFold(
+                        title = stringResource(R.string.holiday_transfer_help_title),
+                        expanded = helpExpanded,
+                        onToggle = { helpExpanded = !helpExpanded }
+                    ) {
+                        com.imsx3d.classy.ui.component.SupportingText(stringResource(R.string.holiday_transfer_help))
+                    }
                 }
             }
         }
 
         val loaded = state as? HolidayUiState.Loaded
         if (loaded != null) {
-            // 覆盖变化时基于原始网络数据即时重合并, 不重新走网络
             val merged = HolidayRangeOps.mergeSegments(loaded.entries, overrides)
             val userRangeIds = overrides.map { it.id }.toSet()
             val holidaySegments = merged.active.filter { it.type == HolidayManager.TYPE_PUBLIC_HOLIDAY }
             val workdaySegments = merged.active.filter { it.type == HolidayManager.TYPE_TRANSFER_WORKDAY }
 
             if (holidaySegments.isNotEmpty()) {
-                // 默认只展示假期摘要，展开后逐日安排补课；编辑入口始终可见。
                 holidaySegments.forEach { seg ->
                     item(key = "holiday:${seg.id}") {
                         HolidayTransferCard(
                             segment = seg,
                             transfers = transfers,
                             canSetTransfer = activeTableId != null,
+                            defaultUi = defaultUi,
                             workdayDates = workdaySegments
                                 .flatMap { s -> generateSequence(s.startDate) { if (it < s.endDate) it.plusDays(1) else null } }
                                 .distinct()
                                 .sorted(),
                             dayNames = dayNames,
                             onPick = { source, target -> saveTransfer(source, target, seg.id) },
-                            // 用户 2026-09-18 定稿: 每张节卡标题行最右编辑按钮 —
-                            // 国务院数据段只许编辑持续时间(段起止), 走原 HolidayRangeEditDialog
                             onEditSegment = { editing = resolveEditTarget(seg, userRangeIds) }
                         )
                     }
                 }
-                // 孤儿映射: sourceDate 已不在今年任何放假日段里(改年份/换数据源后残留)。
-                // 不删 — 灰卡列出, 行尾"清除"手动处理 (用户决定 C1)
                 val yearDates = holidaySegments
                     .flatMap { s -> generateSequence(s.startDate) { if (it < s.endDate) it.plusDays(1) else null } }
                     .toSet()
@@ -340,13 +331,9 @@ fun HolidaySettingsScreen(
             }
         }
         item {
-            // 单行卡(用户 2026-09-04): URL + 刷新=图标(语言无关, 不随文案伸缩)。
-            // Loading 态图标位转圈占位(行高稳定); Failed 提示行单独挂卡底(信息行不可省)。
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth().settingsCard(colors.surfaceContainer)
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-            ) {
+            SettingsGroupCard {
+            val colors = MaterialTheme.colorScheme
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = stringResource(R.string.holiday_source_label),
@@ -385,6 +372,7 @@ fun HolidaySettingsScreen(
                     )
                 }
             }
+            }
         }
 
 
@@ -397,24 +385,40 @@ fun HolidaySettingsScreen(
             onDismiss = { editing = null },
             onSave = { range ->
                 saveRange(range)
-                editing = null
             },
             onDelete = { range ->
                 deleteRange(range)
-                editing = null
             }
         )
     }
 }
 
-/** 网络段键: "holiday:<start>"/"workday:<start>", 与 HolidayRangeOps.mergeSegments 的命中规则一致 */
+@Composable
+internal fun HolidayTimetableScope(
+    tables: List<com.imsx3d.classy.data.entity.TimeTableEntity>,
+    activeTableId: Long?,
+    onSelect: (Long) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val title = stringResource(R.string.holiday_makeup_timetable)
+    val activeIndex = tables.indexOfFirst { it.id == activeTableId }
+    if (tables.size == 1 && activeIndex == 0) {
+        SettingsGroupRow(title = title, subtitle = tables.single().name)
+    } else if (tables.isNotEmpty()) {
+        SettingsChoiceRow(
+            title = title,
+            options = tables.map { it.name },
+            selectedKey = activeIndex,
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            onSelect = { onSelect(tables[it].id) },
+        )
+    }
+}
+
 private fun networkKeyOf(type: String, date: LocalDate) =
     "${if (type == HolidayManager.TYPE_TRANSFER_WORKDAY) "workday" else "holiday"}:$date"
 
-/**
- * 行点击 → 弹窗编辑目标。网络段(聚合生成的 id 不在 overrides 里)复制一份并
- * 立即补上 sourceKey, 保存/删除时即按该键整段挂接替换/删除, 不产生重复行。
- */
 private fun resolveEditTarget(segment: HolidayRange, userRangeIds: Set<String>): EditingTarget =
     if (segment.id in userRangeIds) {
         EditingTarget(segment, isNew = false)
@@ -425,7 +429,6 @@ private fun resolveEditTarget(segment: HolidayRange, userRangeIds: Set<String>):
         )
     }
 
-/** 段日期展示: 单日 M/d, 跨日 M/d – M/d */
 private fun segmentDateLabel(seg: HolidayRange): String =
     if (seg.startDate == seg.endDate) {
         DateUtils.shortDateSlash(seg.startDate)
@@ -434,19 +437,12 @@ private fun segmentDateLabel(seg: HolidayRange): String =
     }
 
 
-/**
- * issue#44 调休映射卡: 一个放假日段一张卡。每行 = 一个放假日 → 右侧灰圆角格。
- * 右侧下拉菜单固定三项: ① 当年所有官方补班日(扁平全量, 升序, 不分组/不禁用/不猜 — 即使用户已经有 N 天映射,
- * 其它天照列)② 无(清除)③ 其他日期…(弹系统 DatePickerDialog)。
- * 同目标日互斥: 已在 AppPrefs.updateHolidayTransfer → withTargetExclusivity 落实; 选同一 targetDate
- * 会自动把之前选它的那行回灰。UI 不禁用任何项, 不打扰用户操作。
- * 孤儿行(sourceDate 不在今年放假日集合里)直接灰 + 提示"对应放假日已不存在", 单击清掉。
- */
 @Composable
 private fun HolidayTransferCard(
     segment: HolidayRange,
     transfers: List<com.imsx3d.classy.util.HolidayTransferEntry>,
     canSetTransfer: Boolean,
+    defaultUi: Boolean,
     workdayDates: List<LocalDate>,
     dayNames: Array<String>,
     onPick: (LocalDate, LocalDate?) -> Unit,
@@ -465,7 +461,7 @@ private fun HolidayTransferCard(
         SettingsGroupRow(
             title = title,
             subtitle = subtitle,
-            onClick = { expanded = !expanded },
+            onClick = if (defaultUi) null else ({ expanded = !expanded }),
             trailing = {
                 GlasenseIconButton(
                     icon = Icons.Outlined.Edit,
@@ -475,45 +471,63 @@ private fun HolidayTransferCard(
                 )
             }
         )
-        com.imsx3d.classy.ui.component.SettingsGroupFold(
-            title = if (canSetTransfer) stringResource(R.string.holiday_transfer_summary, mappedCount)
-                else stringResource(R.string.holiday_makeup_no_table),
-            expanded = expanded,
-            onToggle = { expanded = !expanded }
-        ) {
-            if (canSetTransfer) {
-                Text(stringResource(R.string.holiday_transfer_columns),
-                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                dates.forEach { date ->
+        val details: @Composable (Boolean) -> Unit = { interactive ->
+            Text(stringResource(R.string.holiday_transfer_columns),
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            dates.forEach { date ->
+                androidx.compose.runtime.key(date) {
                     HolidayTransferRow(
                         date = date,
                         targetDate = transfers.lastOrNull { it.sourceDate == date }?.targetDate,
                         workdayDates = workdayDates,
                         dayNames = dayNames,
+                        interactive = interactive,
                         onPick = { picked -> onPick(date, picked) }
                     )
                 }
             }
         }
+        if (defaultUi && canSetTransfer && dates.isNotEmpty()) {
+            SettingsRowDivider()
+            SettingsDisclosureRow(
+                stringResource(R.string.holiday_transfer_summary, mappedCount),
+                expanded,
+                onToggle = { expanded = !expanded }
+            ) { interactive ->
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { details(interactive) }
+            }
+        } else if (!defaultUi) {
+            SettingsGroupFold(
+                title = if (canSetTransfer) stringResource(R.string.holiday_transfer_summary, mappedCount)
+                    else stringResource(R.string.holiday_makeup_no_table),
+                expanded = expanded,
+                onToggle = { expanded = !expanded },
+            ) { if (canSetTransfer) details(expanded) }
+        }
     }
 }
 
-/**
- * 失效映射卡: 孤儿 entries 的收纳处 — sourceDate 已不在今年任何放假日段里
- * (用户改年份/删段/数据源变动后残留)。不自动删, 灰色列出 + 行尾"清除"手动处理。
- */
 @Composable
 private fun HolidayOrphanCard(
     entries: List<com.imsx3d.classy.util.HolidayTransferEntry>,
     dayNames: Array<String>,
     onClear: (LocalDate) -> Unit
 ) {
+    SettingsGroupCard {
+        HolidayOrphanRows(entries, dayNames, onClear)
+    }
+}
+
+@Composable
+private fun HolidayOrphanRows(
+    entries: List<com.imsx3d.classy.util.HolidayTransferEntry>,
+    dayNames: Array<String>,
+    onClear: (LocalDate) -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier
-            .fillMaxWidth().settingsCard(colors.surfaceContainer)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = stringResource(R.string.holiday_transfer_orphan_title),
@@ -552,17 +566,14 @@ private fun HolidayOrphanCard(
 }
 
 @Composable
-private fun HolidayTransferRow(
+internal fun HolidayTransferRow(
     date: LocalDate,
     targetDate: LocalDate?,
     workdayDates: List<LocalDate>,
     dayNames: Array<String>,
+    interactive: Boolean = true,
     onPick: (LocalDate?) -> Unit
 ) {
-    // 用户 2026-09-18 五次定稿: Material3 ExposedDropdownMenuBox —
-    // 第 0 行 = 日期行 = 锚字段(母格自己), 菜单从锚字段正下方贴着向下展开(topToAnchorBottom),
-    // 容器色 = 母格色、圆角 = 母格同款 → 视觉 = 母格原地长高, 一体同色同弧度, 不是两个东西叠着。
-    // 菜单内候选项 = 第 1 行起: ① 当年所有官方补班日(扁平全量, 升序, 不分组/不禁用/不猜) ② 无 ③ 其他日期…
     val colors = MaterialTheme.colorScheme
     val leftLabel = remember(date, dayNames) {
         "${DateUtils.shortDateSlash(date)} (${dayNames[date.dayOfWeek.value - 1]})"
@@ -575,9 +586,13 @@ private fun HolidayTransferRow(
     val pickOtherLabel = stringResource(R.string.holiday_transfer_pick_other)
     val noMappingLabel = stringResource(R.string.holiday_makeup_unset)
     var menuOpen by remember(date) { mutableStateOf(false) }
-    var showDatePicker by remember(date) { mutableStateOf(false) }
-    val datePickerState = androidx.compose.material3.rememberDatePickerState()
-
+    var showDatePicker by rememberSaveable(date) { mutableStateOf(false) }
+    LaunchedEffect(interactive) {
+        if (!interactive) {
+            menuOpen = false
+            showDatePicker = false
+        }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -597,20 +612,16 @@ private fun HolidayTransferRow(
             modifier = Modifier.size(18.dp)
         )
         Spacer(Modifier.width(10.dp))
-        // 右格本体: Material3 ExposedDropdownMenuBox 的 anchor field。
-        // anchor 字段尺寸始终等于右格原本尺寸(width 不变); 菜单展开后 anchor 不动, 浮层 menu 抬高一层叠在 anchor 下方 —
-        // 视觉 = 10×2 矩形自己变 10×X, 锚点不变, 内容自适应撑高, 关闭后回到原 10×2 状态。
         val targetColor = if (targetDate == null) colors.surfaceContainerHighest else colors.primaryContainer
         val targetContentColor = if (targetDate == null) colors.onSurfaceVariant else colors.onPrimaryContainer
         ExposedDropdownMenuBox(
-            expanded = menuOpen,
-            onExpandedChange = { menuOpen = it },
+            expanded = interactive && menuOpen,
+            onExpandedChange = { if (interactive) menuOpen = it },
             modifier = Modifier.weight(1f)
         ) {
-            // anchor 字段: 右格圆角矩形 (text + 向下箭头)
             Row(
                 modifier = Modifier
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = interactive)
                     .fillMaxWidth()
                     .clip(SleepyTheme.shapes.medium)
                     .background(targetColor)
@@ -623,84 +634,70 @@ private fun HolidayTransferRow(
                     color = targetContentColor,
                     modifier = Modifier.weight(1f)
                 )
-                // ExposedDropdownMenuDefaults.TrailingIcon(expanded) 自动随菜单开合旋转箭头;
-                // 无 tint 参数, 色取 LocalContentColor → 用 CompositionLocalProvider 着色
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.compose.material3.LocalContentColor provides targetContentColor
                 ) {
-                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuOpen)
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = interactive && menuOpen)
                 }
             }
-            // 浮层菜单: 第 0 行 = 日期行(锚字段自己), 菜单从它正下方贴着向下展开 —
-            // 容器色 = 母格色(targetColor)、圆角 = 母格同款 shapes.medium → 格子+菜单一体同色同弧度
-            ExposedDropdownMenu(
-                expanded = menuOpen,
+            ClassyExposedAnchoredMenu(
+                expanded = interactive && menuOpen,
                 onDismissRequest = { menuOpen = false },
                 shape = SleepyTheme.shapes.medium,
-                containerColor = targetColor
+                containerColor = targetColor,
             ) {
-                // 第 1 行起 = 候选项。第 0 行不在菜单里 — 它就是锚字段(日期行)本身
-                // ① 当年所有官方补班日(扁平全量, 升序, 不分组/不禁用/不猜)
                 workdayDates.forEach { wd ->
-                    DropdownMenuItem(
-                        text = { Text("${DateUtils.shortDateSlash(wd)} (${dayNames[wd.dayOfWeek.value - 1]})") },
+                    ClassyMenuAction(
+                        "${DateUtils.shortDateSlash(wd)} (${dayNames[wd.dayOfWeek.value - 1]})",
+                        contentColor = targetContentColor,
                         onClick = { onPick(wd); menuOpen = false }
                     )
                 }
-                HorizontalDivider(color = colors.outlineVariant.copy(alpha = SleepyTheme.Alpha.hairline))
-                // ② 无: 清除该日映射
-                DropdownMenuItem(
-                    text = { Text(noMappingLabel) },
+                if (workdayDates.isNotEmpty()) ClassyMenuGroupDivider()
+                ClassyMenuAction(
+                    noMappingLabel,
+                    contentColor = targetContentColor,
                     onClick = { onPick(null); menuOpen = false }
                 )
-                // ③ 其他日期: 弹系统 DatePickerDialog
-                DropdownMenuItem(
-                    text = { Text(pickOtherLabel) },
+                ClassyMenuAction(
+                    pickOtherLabel,
+                    contentColor = targetContentColor,
                     onClick = { menuOpen = false; showDatePicker = true }
                 )
             }
         }
     }
-    if (showDatePicker) {
-        androidx.compose.material3.DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                androidx.compose.material3.Button(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            val picked = java.time.Instant.ofEpochMilli(millis)
-                                .atZone(java.time.ZoneId.of("Asia/Shanghai"))
-                                .toLocalDate()
-                            onPick(picked)
-                        }
-                        showDatePicker = false
-                    },
-                    shape = SleepyTheme.shapes.medium
-                ) { Text(stringResource(R.string.ok), maxLines = 1) }
-            },
-            dismissButton = {
-                androidx.compose.material3.Button(
-                    onClick = { showDatePicker = false },
-                    shape = SleepyTheme.shapes.medium,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = colors.secondaryContainer,
-                        contentColor = colors.onSecondaryContainer
-                    )
-                ) { Text(stringResource(R.string.cancel), maxLines = 1) }
-            }
-        ) {
-            androidx.compose.material3.DatePicker(state = datePickerState)
-        }
-    }
+    if (interactive && showDatePicker) com.imsx3d.classy.ui.component.ClassyDateValueDialog(
+        initialMillis = targetDate?.toString()?.let(PickerInitialValues::dateMillis),
+        onDismiss = { showDatePicker = false },
+        onConfirm = { millis -> onPick(java.time.Instant.ofEpochMilli(millis)
+            .atZone(java.time.ZoneOffset.UTC).toLocalDate()) })
 }
 
-/** 已删除区块: 被用户删除的网络段, 行尾"恢复默认"移除覆盖使网络段回来 */
 @Composable
 private fun HolidayRemovedCard(
     segments: List<HolidayRange>,
     onRestore: (HolidayRange) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    if (com.imsx3d.classy.ui.theme.LocalDefaultUiPalette.current != null) {
+        SettingsGroupCard {
+            segments.forEachIndexed { index, segment ->
+                val dateLabel = segmentDateLabel(segment)
+                SettingsGroupRow(
+                    title = segment.name.ifBlank { dateLabel },
+                    subtitle = dateLabel.takeIf { segment.name.isNotBlank() },
+                    trailing = {
+                        TextButton(onClick = { onRestore(segment) }) {
+                            Text(stringResource(R.string.holiday_restore))
+                        }
+                    },
+                )
+                if (index != segments.lastIndex) SettingsRowDivider()
+            }
+        }
+        return
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth().settingsCard(colors.surfaceContainer)
@@ -721,7 +718,6 @@ private fun HolidayRemovedCard(
                 )
                 Text(segmentDateLabel(segment), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
-                // 恢复用 secondaryContainer 色块 — 与删除/刷新同风格, 禁悬空文字按钮
                 Button(
                     onClick = { onRestore(segment) },
                     modifier = Modifier.height(SleepyTheme.Buttons.regularHeight),
@@ -737,106 +733,67 @@ private fun HolidayRemovedCard(
     }
 }
 
-/**
- * 编辑/添加弹窗(起止日期范围段)。
- * target 为网络段时, 保存时补 sourceKey="holiday|workday:<首日>" 挂接替换该网络段。
- * 校验: start/end 均有效且 end >= start, 否则禁用保存并提示 holiday_date_invalid。
- * 输入框全走项目 token(TextField + fieldShape + fieldColors, 色块无描线);
- * 类型选择 = SegmentedSwitcher 全宽(与设置页 Tab 同款, 替代散排 chip)。
- */
 @Composable
-private fun HolidayRangeEditDialog(
+internal fun HolidayRangeEditDialog(
     target: HolidayRange,
     isNew: Boolean,
     onDismiss: () -> Unit,
     onSave: (HolidayRange) -> Unit,
     onDelete: (HolidayRange) -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
-    var name by remember(target) { mutableStateOf(target.name) }
-    var startText by remember(target) { mutableStateOf(target.startDate.toString()) }
-    var endText by remember(target) { mutableStateOf(target.endDate.toString()) }
-    var type by remember(target) { mutableStateOf(target.type) }
-    val startDate = try { LocalDate.parse(startText) } catch (_: Exception) { null }
-    val endDate = try { LocalDate.parse(endText) } catch (_: Exception) { null }
-    val datesValid = startDate != null && endDate != null && !endDate.isBefore(startDate)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        titleContentColor = colors.onSurface,
-        textContentColor = colors.onSurfaceVariant,
-        title = { Text(stringResource(if (isNew) R.string.holiday_add_title else R.string.holiday_edit_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                DatePickerField(
-                    value = startText,
-                    onValueChange = { startText = it },
-                    label = stringResource(R.string.holiday_name_label_date),
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = startText.isNotBlank() && startDate == null
-                )
-                DatePickerField(
-                    value = endText,
-                    onValueChange = { endText = it },
-                    label = stringResource(R.string.holiday_name_label_end),
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = endText.isNotBlank() && (endDate == null || (startDate != null && endDate.isBefore(startDate)))
-                )
-                TextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.holiday_name_label)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = SleepyTheme.fieldShape,
-                    colors = SleepyTheme.fieldColors()
-                )
-                SegmentedSwitcher(
-                    options = listOf(
-                        HolidayManager.TYPE_PUBLIC_HOLIDAY to stringResource(R.string.holiday_type_holiday),
-                        HolidayManager.TYPE_TRANSFER_WORKDAY to stringResource(R.string.holiday_type_workday)
-                    ),
-                    selected = type,
-                    onSelect = { type = it },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (!datesValid && (startText.isNotBlank() || endText.isNotBlank())) {
-                    Text(
-                        stringResource(R.string.holiday_date_invalid),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.error
-                    )
-                }
-                if (!isNew) {
-                    // 删除走 errorContainer 色块 — 纯色块禁描边规则。
-                    // 弹窗不设"恢复": 已保存段删除=移除覆盖(可从已删除区恢复), 网络段删除=REMOVED 覆盖(同入口恢复);
-                    // 弹窗内两个按钮会做同一件事, 恢复入口统一收敛到"已删除"区块。
-                    Button(
-                        onClick = { onDelete(target) },
-                        modifier = Modifier.fillMaxWidth().height(SleepyTheme.Buttons.regularHeight),
-                        shape = SleepyTheme.Buttons.shape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.errorContainer,
-                            contentColor = colors.onErrorContainer
-                        )
-                    ) { Text(stringResource(R.string.holiday_delete_range)) }
-                }
-                // 2026-09-16 用户: 裸 TextButton 无边界无色块 — 统一色块按钮行
-                com.imsx3d.classy.ui.component.DialogActionButtons(
-                    confirmText = stringResource(R.string.save),
-                    onConfirm = {
-                        val start = startDate ?: return@DialogActionButtons
-                        val end = endDate ?: return@DialogActionButtons
-                        // sourceKey 由 resolveEditTarget 填好: 网络段派生=挂接键, 纯用户段=保持 null
-                        onSave(HolidayRange(target.id, name.trim(), start, end, type, target.sourceKey))
-                    },
-                    dismissText = stringResource(R.string.cancel),
-                    onDismiss = onDismiss,
-                    confirmEnabled = datesValid
-                )
-            }
-        },
-        confirmButton = {},
-        dismissButton = {}
-    )
+    val initial = HolidayRangeDraft(target.name, target.startDate.toString(), target.endDate.toString(), target.type)
+    val state = com.imsx3d.classy.ui.classy.rememberClassyOverlayState(initial, HolidayDraftSaver, initiallyOpen = true)
+    val draft = state.draft
+    val start = runCatching { LocalDate.parse(draft.start) }.getOrNull()
+    val end = runCatching { LocalDate.parse(draft.end) }.getOrNull()
+    val valid = start != null && end != null && !end.isBefore(start)
+    val startField = com.imsx3d.classy.ui.classy.rememberClassyFieldState()
+    val endField = com.imsx3d.classy.ui.classy.rememberClassyFieldState()
+    val deletion = com.imsx3d.classy.ui.classy.rememberClassyOverlayState()
+    var deleted by rememberSaveable { mutableStateOf(false) }
+    var choosingType by remember(target.id) { mutableStateOf(false) }
+    com.imsx3d.classy.ui.classy.ClassySheet.Form(state,
+        title = stringResource(if (isNew) R.string.holiday_add_title else R.string.holiday_edit_title),
+        saveEnabled = valid, onClosed = onDismiss,
+        onSave = { value -> onSave(HolidayRange(target.id, value.name.trim(), LocalDate.parse(value.start),
+            LocalDate.parse(value.end), value.type, target.sourceKey)) }) {
+        com.imsx3d.classy.ui.classy.ClassySheet.Field(
+            error = if (start == null) stringResource(R.string.holiday_date_invalid) else null, touched = startField.touched) {
+            DatePickerField(draft.start, { startField.edited(); state.edit(draft.copy(start = it)) },
+                stringResource(R.string.holiday_name_label_date), Modifier.fillMaxWidth(), enabled = !state.busy)
+        }
+        com.imsx3d.classy.ui.classy.ClassySheet.Field(
+            error = if (!valid) stringResource(R.string.holiday_date_invalid) else null, touched = endField.touched) {
+            DatePickerField(draft.end, { endField.edited(); state.edit(draft.copy(end = it)) },
+                stringResource(R.string.holiday_name_label_end), Modifier.fillMaxWidth(), enabled = !state.busy)
+        }
+        TextField(draft.name, { state.edit(draft.copy(name = it)) }, enabled = !state.busy,
+            label = { Text(stringResource(R.string.holiday_name_label)) }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(), shape = SleepyTheme.fieldShape, colors = SleepyTheme.fieldColors())
+        val types = listOf(HolidayManager.TYPE_PUBLIC_HOLIDAY, HolidayManager.TYPE_TRANSFER_WORKDAY)
+        SettingsChoiceRow(
+            title = stringResource(R.string.holiday_rule_type),
+            options = listOf(stringResource(R.string.holiday_type_holiday), stringResource(R.string.holiday_type_workday)),
+            selectedKey = types.indexOf(draft.type),
+            onSelect = { state.edit(draft.copy(type = types[it])) },
+            expanded = choosingType,
+            onExpandedChange = { choosingType = it },
+            enabled = state.isOpen && !state.busy,
+        )
+        if (!isNew) com.imsx3d.classy.ui.classy.ClassyU13Button(stringResource(R.string.holiday_delete_range),
+            enabled = !state.busy, dangerous = true, modifier = Modifier.fillMaxWidth()) { deletion.open() }
+    }
+    com.imsx3d.classy.ui.classy.ClassyDialog(deletion,
+        title = stringResource(R.string.holiday_delete_range), confirmLabel = stringResource(R.string.delete), destructive = true,
+        onConfirm = { onDelete(target); deleted = true }, onClosed = { if (deleted) state.discard() })
 }
+
+private data class HolidayRangeDraft(val name: String, val start: String, val end: String, val type: String)
+private val HolidayDraftSaver = androidx.compose.runtime.saveable.Saver<HolidayRangeDraft, List<String>>(
+    save = { listOf(it.name, it.start, it.end, it.type) },
+    restore = { HolidayRangeDraft(it[0], it[1], it[2], it[3]) })
+private val HolidayEditingSaver = androidx.compose.runtime.saveable.Saver<EditingTarget?, List<String>>(
+    save = { value -> value?.let { listOf(it.range.id, it.range.name, it.range.startDate.toString(), it.range.endDate.toString(),
+        it.range.type, it.range.sourceKey.orEmpty(), it.isNew.toString()) } ?: emptyList() },
+    restore = { if (it.isEmpty()) null else EditingTarget(HolidayRange(it[0], it[1], LocalDate.parse(it[2]), LocalDate.parse(it[3]),
+        it[4], it[5].ifEmpty { null }), it[6].toBoolean()) })

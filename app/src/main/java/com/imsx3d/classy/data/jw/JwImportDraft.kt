@@ -2,23 +2,16 @@ package com.imsx3d.classy.data.jw
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URI
 
-/**
- * The resumable part of the JW import confirmation flow.
- *
- * This is deliberately independent of Room, Compose, and Android lifecycle state so a
- * future screen or persistence adapter can consume it without changing the import model.
- */
 data class JwImportDraftSnapshot(
     val school: JwSchoolInfo,
     val courses: List<JwCourse>,
     val periods: List<JwImportDraftPeriod>,
     val termStartDate: String = "",
     val tableName: String = "",
-    /** Serialized SmartPeriodConfig; kept opaque to avoid coupling this contract to UI/entity classes. */
     val smartConfigJson: String = "",
     val phase: JwImportDraftPhase = JwImportDraftPhase.CONFIGURE_CONFIRM,
-    /** -1 creates an imported routine, null uses local times, positive IDs bind a saved routine. */
     val selectedPeriodTableId: Long? = -1L,
     val refreshTableId: Long? = null,
 )
@@ -34,7 +27,6 @@ enum class JwImportDraftPhase {
     CONFIGURE_CONFIRM,
 }
 
-/** Versioned JSON boundary for [JwImportDraftSnapshot]. */
 object JwImportDraftCodec {
     const val SCHEMA_VERSION: Int = 1
 
@@ -55,7 +47,6 @@ object JwImportDraftCodec {
         put("selectedPeriodTableId", snapshot.selectedPeriodTableId ?: JSONObject.NULL)
     }.toString()
 
-    /** Returns null for an unsupported schema or any invalid/incomplete external payload. */
     fun fromJson(json: String): JwImportDraftSnapshot? = runCatching {
         val root = JSONObject(json)
         if (root.optInt("schemaVersion", -1) != SCHEMA_VERSION) return null
@@ -73,6 +64,7 @@ object JwImportDraftCodec {
                 add(courseFromJson(coursesJson.optJSONObject(index) ?: return null) ?: return null)
             }
         }
+        if (school.sortKey.isEmpty() && phase == JwImportDraftPhase.CONFIGURE_CONFIRM && courses.isEmpty()) return null
         val periods = buildList {
             for (index in 0 until periodsJson.length()) {
                 add(periodFromJson(periodsJson.optJSONObject(index) ?: return null) ?: return null)
@@ -96,6 +88,12 @@ object JwImportDraftCodec {
         )
     }.getOrNull()
 
+    internal fun sourceSchoolFromJson(json: String): JwSchoolInfo? = runCatching {
+        val root = JSONObject(json)
+        if (root.optInt("schemaVersion", -1) != SCHEMA_VERSION) return null
+        schoolFromJson(root.getJSONObject("school"))
+    }.getOrNull()
+
     private fun schoolToJson(school: JwSchoolInfo): JSONObject = JSONObject().apply {
         put("sortKey", school.sortKey)
         put("name", school.name)
@@ -105,12 +103,13 @@ object JwImportDraftCodec {
         put("aliases", JSONArray().apply { school.aliases.forEach(::put) })
         put("sortKeyFull", school.sortKeyFull)
         put("enableFetch", school.enableFetch)
+        school.catalogNumber?.let { put("catalogNumber", it) }
     }
 
     private fun schoolFromJson(json: JSONObject): JwSchoolInfo? {
         val sortKey = json.optString("sortKey", "")
         val name = json.optString("name", "")
-        if (sortKey.isBlank() || name.isBlank()) return null
+        if (name.isBlank() || (sortKey.isBlank() && !isCustomSchool(json))) return null
         val aliasesJson = json.optJSONArray("aliases")
         val aliases = if (aliasesJson == null) {
             emptyList()
@@ -127,12 +126,29 @@ object JwImportDraftCodec {
             sortKey = sortKey,
             name = name,
             url = json.optString("url", ""),
-            type = json.optString("type", "").ifBlank { null },
+            type = if (json.isNull("type")) null else json.optString("type", "").ifBlank { null },
             status = json.optString("status", JwSchoolInfo.STATUS_SUPPORTED),
             aliases = aliases,
             sortKeyFull = json.optString("sortKeyFull", ""),
             enableFetch = json.optBoolean("enableFetch", false),
+            catalogNumber = if(json.has("catalogNumber")) json.optInt("catalogNumber").takeIf { it > 0 } else null,
         )
+    }
+
+    private fun isCustomSchool(json: JSONObject): Boolean {
+        if (json.opt("sortKey") != "" || json.opt("name") !is String || json.has("catalogNumber") ||
+            json.opt("status") != JwSchoolInfo.STATUS_SUPPORTED || json.opt("sortKeyFull") != "" ||
+            json.opt("enableFetch") != false || json.optJSONArray("aliases")?.length() != 0
+        ) return false
+        val type = json.opt("type")
+        if (type != JSONObject.NULL && (type !is String ||
+                (type !in JwProtocol.ALL_TYPES && type !in JwProtocol.WAKEUP_COMPAT_TYPES))
+        ) return false
+        val url = json.opt("url") as? String ?: return false
+        if (type == JwProtocol.TYPE_CHAOXING_KB) return isChaoxingKbShareUrl(url)
+        val uri = URI(url)
+        return (uri.scheme == "http" || uri.scheme == "https") && !uri.host.isNullOrBlank() &&
+            uri.rawUserInfo == null && (uri.port == -1 || uri.port in 1..65535)
     }
 
     private fun courseToJson(course: JwCourse): JSONObject = JSONObject().apply {

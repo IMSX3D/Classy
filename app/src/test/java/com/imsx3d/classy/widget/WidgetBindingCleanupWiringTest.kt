@@ -6,36 +6,13 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * R7 wiring test: widget removal must clean the per-widget binding.
- *
- * Every widget receiver — including the five `*SmallWidgetReceiver` shells
- * that inherit everything — must override [AppWidgetProvider.onDeleted]
- * somewhere in its own class hierarchy (never just inherit the no-op from
- * AppWidgetProvider), and the override must live in one of the five known
- * base receiver classes that call [WidgetBindingStore.remove].
- *
- * The call itself can't be asserted without Robolectric (explicitly banned
- * by the repo); the body of each base's onDeleted is `for (id in ids)
- * WidgetBindingStore.remove(context, id)` and was verified by direct code
- * audit of the five base classes. What this test locks is the wiring:
- * no receiver class may silently lose the override through refactoring.
- */
 class WidgetBindingCleanupWiringTest {
 
-    /** Known base classes whose onDeleted calls WidgetBindingStore.remove. */
     private val cleanupBases: Set<Class<out AppWidgetProvider>> = setOf(
-        WeekGridWidgetProvider::class.java,
         TodayWidgetReceiver::class.java,
-        WeekListWidgetReceiver::class.java,
-        WeekViewWidgetReceiver::class.java,
         TwoDayWidgetReceiver::class.java
     )
 
-    /**
-     * The class in [clazz]'s hierarchy that declares onDeleted, stopping
-     * before AppWidgetProvider. Null = would inherit the framework no-op.
-     */
     private fun onDeletedOwner(clazz: Class<out AppWidgetProvider>): Class<*>? {
         var c: Class<*>? = clazz
         while (c != null && c != AppWidgetProvider::class.java) {
@@ -73,13 +50,5 @@ class WidgetBindingCleanupWiringTest {
                 onDeletedOwner(base)
             )
         }
-    }
-
-    @Test
-    fun `all live variants are covered by the cleanup bases`() {
-        // 五个 base 类都还在（尺寸档 receiver 继承它们，将来加回也不用改这里）；
-        // 但**登记的**变体只剩 3 个，所以 3 个都必须落在某个 base 的清理链上。
-        assertEquals(5, cleanupBases.size)
-        assertEquals(4, ALL_WIDGET_VARIANTS.size)
     }
 }

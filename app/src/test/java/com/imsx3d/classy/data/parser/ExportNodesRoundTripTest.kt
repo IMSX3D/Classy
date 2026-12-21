@@ -6,14 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * v7.10.16k 导出→导入闭环矩阵 — "导入导出都应该是无损的"(用户 2026-09-03):
- * 13 节课表(课程真到 13 节)经全部三种导出格式 shareText / JSON / ICS round-trip 后,
- * nodesPerDay 必须仍是 13, timeJson 不得缩水。任何一个格式丢 = 该格式有损。
- */
 class ExportNodesRoundTripTest {
 
-    /** 13 节课表: 作息声明含 13(稀疏: 只存 1/12/13 三个锚点), 课程实际到达 13 */
     private fun table13() = TimeTableEntity(
         id = 1,
         name = "13节表",
@@ -53,7 +47,6 @@ class ExportNodesRoundTripTest {
         val exported = ScheduleExporter.exportWakeUpJson(table13(), courses13())
         val parsed = ScheduleParser.parse(exported, defaultTableId = 999L).getOrThrow()
         assertNodes13(parsed, "json")
-        // JSON 带完整 tableInfo.time → timeJson 必须往返保真不缩水
         assertTrue("[json] timeJson 应保留作息", parsed.timeJson.isNotBlank())
         val nodes = com.imsx3d.classy.util.TimeTableUtils.parseNodes(parsed.timeJson)
         assertEquals("[json] timeJson 第13节不得丢", 13, nodes.maxOf { it.node })

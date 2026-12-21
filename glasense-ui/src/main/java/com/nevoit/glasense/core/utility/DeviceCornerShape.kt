@@ -1,4 +1,7 @@
+// Modified by Classy from Nevodev/Cresto (Apache-2.0). See glasense-ui/NOTICE.
 package com.nevoit.glasense.core.utility
+
+import com.kyant.shapes.RoundedCornerStyle
 
 import android.view.RoundedCorner
 import androidx.compose.runtime.Composable
@@ -48,7 +51,8 @@ fun deviceCornerShape(
             topStart = topLeftRadius,
             topEnd = topRightRadius,
             bottomEnd = bottomRightRadius,
-            bottomStart = bottomLeftRadius
+            bottomStart = bottomLeftRadius,
+            style = RoundedCornerStyle.Continuous
         )
     }
 }
@@ -91,7 +95,8 @@ fun deviceCornerShape(
             topStart = minOf(topLeftRadius, maxRadius),
             topEnd = minOf(topRightRadius, maxRadius),
             bottomEnd = minOf(bottomRightRadius, maxRadius),
-            bottomStart = minOf(bottomLeftRadius, maxRadius)
+            bottomStart = minOf(bottomLeftRadius, maxRadius),
+            style = RoundedCornerStyle.Continuous
         )
     }
 }

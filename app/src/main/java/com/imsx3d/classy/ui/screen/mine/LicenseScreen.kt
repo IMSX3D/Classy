@@ -1,71 +1,78 @@
 package com.imsx3d.classy.ui.screen.mine
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.imsx3d.classy.R
-import com.imsx3d.classy.ui.component.SettingsScaffold
+import com.imsx3d.classy.ui.classy.ClassyScrollingPage
 import com.imsx3d.classy.ui.component.sleepyExpandEnter
-import com.imsx3d.classy.ui.theme.SleepyTheme
 import com.imsx3d.classy.ui.component.sleepyExpandExit
-import com.imsx3d.classy.ui.component.GlasenseIconButton
+import com.imsx3d.classy.ui.component.SectionHeader
+import com.imsx3d.classy.ui.theme.noRippleClickable
+import com.imsx3d.classy.ui.theme.rememberDefaultUiPalette
 
-/**
- * 开源许可与致谢子页 (v1.0.46 从关于页长卡分离; v1.0.50
- * 致谢按"学校 / 跨校项目"两类组织, 单校卡展开看明细)。
- *
- * 关于页原样塞 GPL 正文 + 全部教务适配致谢, B 档 + 179 校 audit 落地后
- * 致谢条目越滚越长, 关于页被拖成一屏读不完。拆为独立二级页:
- *   - 关于页留一行入口 (标题+副题)
- *   - 本页承载全部内容 — 许可证区块 + 致谢区块 + 顶层卡列表
- *   - 顶层卡分两类:
- *       跨校项目 (Foundational) = WakeUp / WakeupSchedule_BUPT / cqu.js 等
- *         通用跨校适配参考, 单卡不可展开
- *       单校项目 (PerSchool) = 1 学校 1 卡, 默认收起, 用户点击展开看该校所
- *         参考的全部学生维护 GitHub 项目
- *   - 展开/收起状态用 mutableStateMapOf 按卡片 id 维护, 进入页面不重置
- *   - 布局与 HolidaySettingsScreen 同款: SettingsScaffold(大标题页头) + LazyColumn
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LicenseScreen(onBack: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val expanded = remember { mutableStateMapOf<String, Boolean>() }
+    var expanded by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    fun toggle(key: String) {
+        expanded = ArrayList(if (key in expanded) expanded - key else expanded + key)
+    }
 
-    // UI-7b: 页头统一成「我的」页那套 32sp 大标题 + 返回行（原来 M3 小标题顶栏）
-    SettingsScaffold(
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val documents = noticeDocuments()
+    androidx.activity.compose.BackHandler(selected != null) { selected = null }
+    androidx.compose.animation.AnimatedContent(selected, label = "notice") { path ->
+        if (path != null) {
+            NoticeReader(documents.first { it.path == path }) { selected = null }
+        } else {
+            LicenseIndex(listState, documents, expanded, ::toggle, onBack) { selected = it }
+        }
+    }
+}
+
+@Composable
+private fun LicenseIndex(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    documents: List<NoticeDocument>,
+    expanded: List<String>,
+    toggle: (String) -> Unit,
+    onBack: () -> Unit,
+    open: (String) -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    ClassyScrollingPage(
+        listState = listState,
         title = stringResource(R.string.license_page_title),
         onBack = onBack,
-        verticalSpacing = 12.dp
+        groupedSpacing = true,
+        containerColor = rememberDefaultUiPalette(forScheduleDisplay = true)?.surfaces?.base ?: colors.background
     ) {
-        // ---- 许可证区块 ----
         item {
-            LicenseCard {
+            LicenseBlock {
                 Text(
                     text = stringResource(R.string.license_gpl_section),
                     style = MaterialTheme.typography.titleMedium,
@@ -80,7 +87,9 @@ fun LicenseScreen(onBack: () -> Unit) {
             }
         }
 
-        // ---- 贡献者区块 (直接向本项目提交代码并合入的开发者, 与上游参考仓库致谢区分) ----
+        item {
+            NoticeLinks(documents, open)
+        }
         item {
             SectionHeader(stringResource(R.string.license_contributor_section))
         }
@@ -94,21 +103,18 @@ fun LicenseScreen(onBack: () -> Unit) {
                 description = stringResource(entry.usageRes),
                 expanded = false,
                 onToggle = {},
-                // UI-41：页面重做时这里退化成了纯文字（契约测试里"链接外指"那条因此变红）。
-                // 现在点卡片 = 打开该贡献者的 GitHub 主页 —— 展示的还是 "GitHub @handle"，
-                // 但点得动；也避免在页面里枚举 PR 编号（可缩放形态）。
                 linkUrl = "https://${entry.profileUrl}"
             )
         }
 
-        // ---- 致谢导语区块 (可折叠: 默认收起, 点击展开看 about_license_body 全文) ----
         item {
-            val bodyExpanded = expanded["__body__"] == true
-            LicenseCard {
+            val bodyExpanded = "__body__" in expanded
+            LicenseBlock {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { expanded["__body__"] = !bodyExpanded },
+                        .noRippleClickable(onClick = { toggle("__body__") })
+                        .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -130,22 +136,17 @@ fun LicenseScreen(onBack: () -> Unit) {
                             color = colors.onSurfaceVariant
                         )
                     }
-                    GlasenseIconButton(
-                        icon = if (bodyExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                        contentDescription = stringResource(if (bodyExpanded) R.string.collapse else R.string.expand),
-                        onClick = { expanded["__body__"] = !bodyExpanded },
-                        tint = colors.onSurfaceVariant
-                                                )
+                    ExpansionIndicator(bodyExpanded)
                 }
                 AnimatedVisibility(
                     visible = bodyExpanded,
                     enter = sleepyExpandEnter(),
                     exit = sleepyExpandExit()
                 ) {
-                    Column(modifier = Modifier.padding(top = 8.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(
                             text = stringResource(R.string.about_license_body),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurfaceVariant
                         )
                     }
@@ -153,7 +154,6 @@ fun LicenseScreen(onBack: () -> Unit) {
             }
         }
 
-        // ---- 跨校普适项目 (Foundational) ----
         item {
             SectionHeader(stringResource(R.string.license_foundational_section))
         }
@@ -170,7 +170,6 @@ fun LicenseScreen(onBack: () -> Unit) {
             )
         }
 
-        // ---- 按学校致谢 (PerSchool, 可展开) ----
         item {
             SectionHeader(stringResource(R.string.license_perschool_section))
         }
@@ -182,14 +181,14 @@ fun LicenseScreen(onBack: () -> Unit) {
                 title = entry.title,
                 subtitle = null,
                 description = null,
-                expanded = expanded[entry.id] == true,
-                onToggle = { expanded[entry.id] = !(expanded[entry.id] ?: false) },
+                expanded = entry.id in expanded,
+                onToggle = { toggle(entry.id) },
                 expandedContent = {
                     Column {
                         entry.usage.split("\n").forEach { line ->
                             Text(
                                 text = line,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = colors.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 2.dp)
                             )
@@ -201,7 +200,6 @@ fun LicenseScreen(onBack: () -> Unit) {
     }
 }
 
-/** 一条顶层致谢卡: 跨校项目=不可展开, 单校=可展开。 */
 @Composable
 private fun AttributionCard(
     title: String,
@@ -214,11 +212,12 @@ private fun AttributionCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val context = androidx.compose.ui.platform.LocalContext.current
-    LicenseCard {
+    val isAction = expandedContent != null || linkUrl != null
+    LicenseBlock {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = expandedContent != null || linkUrl != null) {
+                .then(if (isAction) Modifier.noRippleClickable(onClick = {
                     if (linkUrl != null) {
                         runCatching {
                             context.startActivity(
@@ -229,7 +228,7 @@ private fun AttributionCard(
                             )
                         }
                     } else onToggle()
-                },
+                }).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp) else Modifier),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -243,69 +242,43 @@ private fun AttributionCard(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.primary
+                        color = colors.onSurfaceVariant
                     )
+                }
+                if (!description.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
             }
             if (expandedContent != null) {
-                GlasenseIconButton(
-                    icon = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = if (expanded) "collapse" else "expand",
-                    onClick = onToggle,
-                    tint = colors.onSurfaceVariant
-                                        )
+                ExpansionIndicator(expanded)
             }
-        }
-        if (!expanded && !description.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant
-            )
         }
         AnimatedVisibility(
             visible = expanded && expandedContent != null,
             enter = sleepyExpandEnter(),
             exit = sleepyExpandExit()
         ) {
-            Spacer(modifier = Modifier.height(6.dp))
-            expandedContent?.invoke()
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { expandedContent?.invoke() }
         }
     }
 }
 
 @Composable
-private fun SectionHeader(text: String) {
-    val colors = MaterialTheme.colorScheme
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = colors.primary,
-        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
+private fun ExpansionIndicator(expanded: Boolean) {
+    Icon(
+        imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+        contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 8.dp)
     )
 }
 
 @Composable
-private fun LicenseCard(content: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(colors.surfaceContainer)
-            .padding(16.dp)
-    ) {
-        content()
-    }
+private fun LicenseBlock(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) { content() }
 }
 
-/**
- * 顶层致谢条目 (跨校项目卡)。description 为可见文字段, 与原 BATCH_A/B/C/BATCH_D
- * 致谢条目等价, 用于满足 AboutLicenseAttributionTest 的串级漂移测试。
- * 项目名 / 作者 / license 名字符串是通用标识不翻译; description 文本是说明,
- * 与 strings.xml 的 about_license_body 必须保持一致 (写卡 = 用户界面补强)。
- */
 private data class AttributionEntry(
     val id: String,
     val title: String,
@@ -313,7 +286,6 @@ private data class AttributionEntry(
     val usage: String
 )
 
-/** 跨校普适项目 (单卡, 不可展开)。 */
 private val attributionEntries: List<AttributionEntry> = listOf(
     AttributionEntry(
         "foundational-wakeup", "WakeUp 课程表 (YZune)", "Apache-2.0",
@@ -333,7 +305,7 @@ private val attributionEntries: List<AttributionEntry> = listOf(
     ),
     AttributionEntry(
         "foundational-shiguang", "shiguang_warehouse (XingHeYuZhuan)", "MIT",
-        "武汉理工大学 kcbcxby 协议、经典金智 EAMS (hunnu/uestc/hpu) 与新正方网格视图 (zhengfang_01) 的协议形态参考"
+        "武汉理工大学 whut_01.js 节次映射表来源。kcbcxby 协议、经典金智 EAMS (hunnu/uestc/hpu) 与新正方网格视图 (zhengfang_01) 的协议形态参考"
     ),
     AttributionEntry(
         "foundational-zfn", "zfn_api (openschoolcn)", "MPL-2.0",
@@ -353,11 +325,6 @@ private val attributionEntries: List<AttributionEntry> = listOf(
     )
 )
 
-/**
- * 按学校聚合: 每校一条卡, 展开后看到该校所参考的所有 GitHub 项目。
- * 项目名 / 作者 / license 是通用标识, 不做翻译 (与测试 token 一致)。
- * 用法: \n 分隔的字符串, 每行 = 一个仓库 + (作者, license)。
- */
 private data class PerSchoolEntry(val id: String, val title: String, val usage: String)
 
 private val perSchoolEntries: List<PerSchoolEntry> = listOf(
@@ -415,7 +382,7 @@ private val perSchoolEntries: List<PerSchoolEntry> = listOf(
     ),
     PerSchoolEntry(
         "school-gdmu", "广东医科大学 GDMU",
-        "用户采集包实锤 zf_new 协议形态 (新正方 zftal-ui-v5 裸 /kbcx/ 路径)"
+        "感谢用户协助确认新正方 zf_new 教务协议"
     ),
     PerSchoolEntry(
         "school-csust", "长沙理工大学 CSUST",
@@ -537,19 +504,10 @@ private val perSchoolEntries: List<PerSchoolEntry> = listOf(
     )
 )
 
-/**
- * 贡献者: 直接向本项目提交代码并合入的开发者 (与"上游参考仓库"致谢是两回事)。
- * v1.0.53 收录 PR #29 作者 jim139129 (NEU 教务导入修复)。
- * v1.0.57 收录 YYiChen (PR #43 课表自适应高度 + PR #48 前一晚明日预告)、
- *                  LzBsA (PR #30 燕山大学研究生 boya_pp 协议,虽 PR 已 CLOSED 但 commit
- *                  `1a0b78d4` 走 contributor-preserving merge `2b0a9119` 保留作者落 main)。
- * 姓名/handle 是通用标识不翻译; 贡献描述沿用本页硬编码中文说明的既有模式。
- */
 private data class ContributorEntry(
     val id: String,
     val title: String,
     val meta: String,
-    /** GitHub 主页（外指用；"github.com/<handle>" 的**字面形态**同时被契约测试锁着） */
     val profileUrl: String,
     @androidx.annotation.StringRes val usageRes: Int
 )

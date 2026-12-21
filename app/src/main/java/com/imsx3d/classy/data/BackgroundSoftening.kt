@@ -7,7 +7,6 @@ import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
-/** Cached, bounded static blur. Slider changes blend layers without decoding/blur per frame. */
 class BackgroundSoftening : Transformation {
     override val cacheKey = "classy-background-softening-v1"
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {

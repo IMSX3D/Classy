@@ -1,0 +1,7 @@
+<resources>
+    <string name="import_qr">扫码接收课表</string>
+    <string name="import_qr_help">需兼容 ZXing 的扫码应用，仅接收课表文本</string>
+    <string name="import_qr_missing">无法打开兼容的扫码应用，请在下方粘贴课表文本。</string>
+    <string name="import_qr_cancelled">已取消扫码，也可以在下方粘贴课表文本。</string>
+    <string name="import_qr_invalid">未识别到课表文本。请扫描包含课程的二维码，或在下方粘贴课表文本。</string>
+</resources>

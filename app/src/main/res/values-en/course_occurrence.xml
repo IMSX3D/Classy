@@ -1,0 +1,4 @@
+<resources>
+    <string name="delete_this_meeting">Delete this occurrence</string>
+    <string name="delete_this_meeting_body">Remove “%1$s” on %2$s %3$s (teaching week %4$d)? Other dates and time slots will be kept.</string>
+</resources>

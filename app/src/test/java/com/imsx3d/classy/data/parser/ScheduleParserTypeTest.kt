@@ -3,15 +3,9 @@ package com.imsx3d.classy.data.parser
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * [ScheduleParser.parseType] 的语义 — 类型列缺失/未知时返回 3=按周次,
- * 而不是 0=每周. 这是修复"用户截图实验课 type=0 误标每周都上"的关键.
- */
 class ScheduleParserTypeTest {
 
     private fun parseType(s: String): Int {
-        // 通过反射访问 private parseType — parseType 是 private, 通过 parse() 路径验证
-        // 此处走 parse() 的反向路径: 用 scheduleParser 测试包内可见性, 直接调用
         val m = ScheduleParser::class.java.getDeclaredMethod("parseType", String::class.java)
         m.isAccessible = true
         return m.invoke(ScheduleParser, s) as Int
@@ -50,15 +44,11 @@ class ScheduleParserTypeTest {
 
     @Test
     fun unknownGarbage_returns3_notZero() {
-        // 关键: 未知值不再回退到 0=每周, 否则"周次=6 单次实验"会被错误标成每周
         assertEquals(3, parseType("每周都上但我不确定"))
         assertEquals(3, parseType("??"))
         assertEquals(3, parseType("99"))
     }
 
-    /**
-     * 端到端验证: 解析真实粘贴数据时, 类型列缺失应得到 type=3
-     */
     @Test
     fun endToEnd_missingTypeColumn_resultsInType3() {
         val text = """
@@ -75,15 +65,11 @@ class ScheduleParserTypeTest {
         assertEquals("类型缺失应得 type=3", 3, c.type)
         assertEquals("第 6 周一次实验", 6, c.startWeek)
         assertEquals(6, c.endWeek)
-        // 关键: inWeek 第 6 周 true, 第 5/7 周 false
         assertEquals(true, c.inWeek(6))
         assertEquals(false, c.inWeek(5))
         assertEquals(false, c.inWeek(7))
     }
 
-    /**
-     * 端到端: 类型列显式写 0 应保留 0=每周 (兼容旧数据)
-     */
     @Test
     fun endToEnd_explicitType0_remains0() {
         val text = """

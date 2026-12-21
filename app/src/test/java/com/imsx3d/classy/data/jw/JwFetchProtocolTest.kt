@@ -55,7 +55,6 @@ class JwFetchProtocolTest {
     }
 
     @Test fun `qz WebVPN webhost still picked`() {
-        // qz WebVPN 形态: host 段包含 jsxsd... 按 enableFetch 默认策略, JSNU 未启用 → null (走 outerHTML)
         val url = "https://webvpn.example.edu.cn/webvpn/jwxt.jsnu.edu.cn/jsxsd/xskb/xskb_list.do"
         assertNull("未启用 enableFetch 的 QZ 默认走 outerHTML", JwFetchProtocol.pick(qzWebvpn, url))
     }

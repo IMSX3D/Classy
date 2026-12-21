@@ -36,15 +36,6 @@ private fun course(
     credit = credit, level = level
 )
 
-/**
- * issue#22 行级 diff/patch 核心 — TDD 6 用例覆盖:
- *   - 草稿一致 → 空 diff
- *   - 改 1 行的 room → 该行 update,其他不动
- *   - 删 1 行 → 该行 id 进 toDelete,其他不动
- *   - 增 1 行 → 该行进 toInsert(原 groupId 保留)
- *   - 跨 groupId 不互相影响
- *   - 改字段不进 row key → 走 update 而非 delete+insert
- */
 class RowKeyDifferTest {
 
     @Test fun `同名 3 个不同地点,server 3 行 与 draft 一致 → diff 空`() {
@@ -61,15 +52,14 @@ class RowKeyDifferTest {
     }
 
     @Test fun `同名 3 行 server,草稿改 A 楼地点 → A 行 delete + A2 行 insert,其他 2 行不动`() {
-        // RowKey 含 room → 改地点等于换新节次,旧行删 + 新行插
         val server = listOf(
             course(id = 1, room = "A"),
             course(id = 2, room = "B"),
             course(id = 3, room = "C")
         )
         val draft = listOf(
-            course(id = 0, room = "A2"),  // 新地点 A2(新 RowKey)
-            course(id = 2, room = "B"),   // 保持
+            course(id = 0, room = "A2"),
+            course(id = 2, room = "B"),
             course(id = 3, room = "C")
         )
         val diff = RowKeyDiffer.diff(draft, server)
@@ -89,7 +79,6 @@ class RowKeyDifferTest {
         val draft = listOf(
             course(id = 1, room = "A"),
             course(id = 3, room = "C")
-            // id=2 被删
         )
         val diff = RowKeyDiffer.diff(draft, server)
         assertEquals(emptyList<CourseEntity>(), diff.toInsert)
@@ -102,7 +91,7 @@ class RowKeyDifferTest {
             course(id = 1, room = "A"),
             course(id = 2, room = "B")
         )
-        val draft = server + course(id = 0, room = "D")  // 新行 id=0 让 Room 自增
+        val draft = server + course(id = 0, room = "D")
         val diff = RowKeyDiffer.diff(draft, server)
         assertEquals(1, diff.toInsert.size)
         assertEquals(0L, diff.toInsert[0].id)
@@ -120,7 +109,7 @@ class RowKeyDifferTest {
         val draft = listOf(
             course(id = 1, gid = "g1", room = "A"),
             course(id = 2, gid = "g2", room = "B"),
-            course(id = 0, gid = "g1", room = "A2")  // 新加到 g1
+            course(id = 0, gid = "g1", room = "A2")
         )
         val diff = RowKeyDiffer.diff(draft, server)
         assertEquals(1, diff.toInsert.size)
@@ -144,7 +133,6 @@ class RowKeyDifferTest {
         assertEquals("新", diff.toUpdate[0].note)
     }
 
-    /** 用户报障 2026-09-11: 别名无法保存 — fieldsDiffer 漏比 alias, 改别名 diff 判"相同"跳过 update */
     @Test fun `只改别名 → 该行走 update 保留 id, 不删不插`() {
         val server = listOf(
             course(id = 1, room = "A")
@@ -160,7 +148,6 @@ class RowKeyDifferTest {
         assertEquals("高数(强化)", diff.toUpdate[0].alias)
     }
 
-    /** 别名清空也是变更 — 空回退原名(CourseDisplayUtil), 但存量行必须同步清掉 */
     @Test fun `别名清空 → 该行走 update 写回空串`() {
         val server = listOf(
             course(id = 1, room = "A").copy(alias = "高数(强化)")
@@ -174,7 +161,6 @@ class RowKeyDifferTest {
         assertEquals("", diff.toUpdate[0].alias)
     }
 
-    /** 相同别名不动 — diff 空(别让修补把跳过路径打穿成全量 update) */
     @Test fun `别名相同 → diff 空`() {
         val server = listOf(
             course(id = 1, room = "A").copy(alias = "高数(强化)")

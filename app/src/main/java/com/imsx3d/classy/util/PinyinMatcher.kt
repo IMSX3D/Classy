@@ -2,9 +2,6 @@ package com.imsx3d.classy.util
 
 import java.util.Locale
 
-/**
- * 拼音首字母搜索匹配器（轻量级，零依赖）
- */
 object PinyinMatcher {
 
     private val FIRST_LETTER: Array<String?> by lazy {
@@ -51,7 +48,6 @@ object PinyinMatcher {
         return py.contains(q)
     }
 
-    // 精选 1500 常用汉字首字母表
     private val BASIC_MAP: List<Pair<Char, String>> = listOf(
         '啊' to "A", '阿' to "A", '埃' to "A", '挨' to "A", '哎' to "A", '唉' to "A",
         '爱' to "A", '矮' to "A", '安' to "A", '暗' to "A", '昂' to "A", '袄' to "A", '澳' to "A",

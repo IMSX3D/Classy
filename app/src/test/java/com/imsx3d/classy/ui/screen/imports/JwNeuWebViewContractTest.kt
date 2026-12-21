@@ -3,23 +3,6 @@ package com.imsx3d.classy.ui.screen.imports
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * issue #27: NEU WebView capture contract.
- *
- * NEU's timetable lives only in the mobile JSON API under /jwapp/sys/homeapp/
- * (PR #29): the page HTML carries no course data, so the capture dispatcher
- * must pick a dedicated JS branch for TYPE_NEU instead of falling through to
- * the generic Wisedu dqxnxq/xskcb flow. The JS must:
- *   - refuse to run off jwxt.neu.edu.cn,
- *   - resolve the current term via currentUser.do and the campus via
- *     getMyScheduledCampus.do?termCode=,
- *   - POST getMyScheduleDetail.do with termCode/campusCode/type=term and
- *     assert the datas.arrangedList payload,
- *   - send session cookies via credentials:'include',
- *   - return the raw JSON through __sleepyBridge.onWiseduResult with the
- *     {ok, data} envelope so the Kotlin handler routes it into
- *     JwImportViewModel.parseHtml(..., "neu").
- */
 class JwNeuWebViewContractTest {
 
     private val source: String = sequenceOf(

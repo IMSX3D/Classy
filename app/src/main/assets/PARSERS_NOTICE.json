@@ -10,8 +10,31 @@
       "app/src/main/java/com/imsx3d/classy/data/jw/JwParser.kt",
       "app/src/main/java/com/imsx3d/classy/data/jw/JwQzParser.kt",
       "app/src/main/java/com/imsx3d/classy/data/jw/JwQzCrazyParser.kt",
+      "app/src/main/java/com/imsx3d/classy/data/jw/JwBnuzParser.kt",
+      "app/src/main/java/com/imsx3d/classy/data/jw/JwChengFangParser.kt",
+      "app/src/main/java/com/imsx3d/classy/data/jw/JwHnustParser.kt",
+      "app/src/main/java/com/imsx3d/classy/data/jw/JwNewZfParser.kt",
+      "app/src/main/java/com/imsx3d/classy/data/jw/JwOldQzParser.kt",
+      "app/src/main/java/com/imsx3d/classy/data/jw/JwOldZfParser.kt",
+      "app/src/main/java/com/imsx3d/classy/data/jw/JwPekingParser.kt",
+      "app/src/main/java/com/imsx3d/classy/data/jw/JwQzBrParser.kt",
+      "app/src/main/java/com/imsx3d/classy/data/jw/JwQzWithNodeParser.kt",
+      "app/src/main/java/com/imsx3d/classy/data/jw/JwUrpParser.kt",
       "app/src/main/assets/schools.json"
     ],
-    "notes": "原仓库为 Apache-2.0 协议。本项目仅复用协议解析算法与学校 URL 表，UI 层、登录流程、数据库 schema 均为 Classy 课表 独立实现。"
+    "notes": "WakeupSchedule_BUPT 基于 YZune 的 WakeUp 3.621。Classy 沿用并调整学校入口、协议类型、课程模型与解析逻辑。所列实现包含移植、简化和结构参考。WebViewLoginFragment.kt 仅作登录实现参考。",
+    "copyright": "Copyright YZune(杨增)",
+    "notes_en": "WakeupSchedule_BUPT derives from WakeUp 3.621 by YZune. Classy adapts school URLs, protocol types, course models and parsers, including ports, simplifications and structural references. WebViewLoginFragment.kt was a login design reference."
+  },
+  {
+    "name": "XingHeYuZhuan / shiguang_warehouse",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2025 星河欲转",
+    "source": "https://github.com/ShiGuangSchedule/shiguang_warehouse",
+    "modified_files": [
+      "app/src/main/java/com/imsx3d/classy/data/jw/JwWhutParser.kt"
+    ],
+    "notes": "武汉理工节次映射表改编自 resources/WHUT/whut_01.js 的 fallback 表。",
+    "notes_en": "WHUT period mapping adapted from the fallback table in resources/WHUT/whut_01.js."
   }
 ]

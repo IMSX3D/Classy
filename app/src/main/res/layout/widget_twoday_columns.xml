@@ -7,8 +7,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:src="@drawable/widget_card_fill"
-        android:scaleType="fitXY"
-        android:importantForAccessibility="no" />
+        android:scaleType="fitXY" />
 
 <LinearLayout
  android:id="@+id/twoday_root" android:layout_width="match_parent" android:layout_height="match_parent"
@@ -17,19 +16,93 @@
   <TextView android:id="@+id/twoday_header" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
   <TextView android:id="@+id/twoday_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:maxLines="1" android:layout_marginStart="6dp" />
  </LinearLayout>
- <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:layout_marginTop="3dp">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:layout_marginTop="0dp">
   <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical">
-   <TextView android:id="@+id/twoday_left_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:paddingHorizontal="6dp" android:maxLines="1" android:ellipsize="end" />
+   <LinearLayout
+       android:id="@+id/twoday_left_heading"
+       android:layout_width="match_parent"
+       android:layout_height="wrap_content"
+       android:orientation="horizontal"
+       android:gravity="center_vertical"
+       android:paddingHorizontal="0dp">
+    <ImageView android:id="@+id/twoday_left_mark" android:layout_width="22dp"
+        android:layout_height="20dp" android:layout_marginEnd="4dp" android:importantForAccessibility="no" />
+    <TextView
+        android:id="@+id/twoday_left_title" android:textStyle="bold"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textSize="11sp"
+        android:maxLines="1"
+        android:ellipsize="end" />
+    <TextView
+        android:id="@+id/twoday_left_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="3dp"
+        android:textSize="11sp"
+        android:maxLines="1"
+        android:visibility="gone" />
+   </LinearLayout>
+   <TextView
+       android:id="@+id/twoday_left_completed"
+       android:layout_width="match_parent"
+       android:layout_height="wrap_content"
+       android:minHeight="48dp"
+       android:background="?android:attr/selectableItemBackground"
+       android:gravity="start|center_vertical"
+       android:paddingHorizontal="0dp"
+       android:textSize="11sp"
+       android:maxLines="2"
+       android:ellipsize="end"
+       android:visibility="gone" />
    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-    <ListView android:id="@+id/twoday_left_list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:scrollbars="none" android:listSelector="@android:color/transparent" android:cacheColorHint="@android:color/transparent" />
+    <ListView android:id="@+id/twoday_left_list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:scrollbars="vertical" android:scrollbarStyle="insideOverlay" android:listSelector="@android:color/transparent" android:cacheColorHint="@android:color/transparent" />
     <TextView android:id="@+id/twoday_left_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textSize="12sp" android:text="@string/widget_day_empty" android:visibility="gone" />
    </FrameLayout>
   </LinearLayout>
-  <ImageView android:id="@+id/twoday_divider" android:layout_width="1dp" android:layout_height="match_parent" android:background="#FFD6D6D6" />
+  <FrameLayout android:layout_width="20dp" android:layout_height="match_parent" />
   <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical">
-   <TextView android:id="@+id/twoday_right_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:paddingHorizontal="6dp" android:maxLines="1" android:ellipsize="end" />
+   <LinearLayout
+       android:id="@+id/twoday_right_heading"
+       android:layout_width="match_parent"
+       android:layout_height="wrap_content"
+       android:orientation="horizontal"
+       android:gravity="center_vertical"
+       android:paddingHorizontal="0dp">
+    <ImageView android:id="@+id/twoday_right_mark" android:layout_width="22dp"
+        android:layout_height="20dp" android:layout_marginEnd="4dp" android:importantForAccessibility="no" />
+    <TextView
+        android:id="@+id/twoday_right_title" android:textStyle="bold"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textSize="11sp"
+        android:maxLines="1"
+        android:ellipsize="end" />
+    <TextView
+        android:id="@+id/twoday_right_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="3dp"
+        android:textSize="11sp"
+        android:maxLines="1"
+        android:visibility="gone" />
+   </LinearLayout>
+   <TextView
+       android:id="@+id/twoday_right_completed"
+       android:layout_width="match_parent"
+       android:layout_height="wrap_content"
+       android:minHeight="48dp"
+       android:background="?android:attr/selectableItemBackground"
+       android:gravity="start|center_vertical"
+       android:paddingHorizontal="0dp"
+       android:textSize="11sp"
+       android:maxLines="2"
+       android:ellipsize="end"
+       android:visibility="gone" />
    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-    <ListView android:id="@+id/twoday_right_list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:scrollbars="none" android:listSelector="@android:color/transparent" android:cacheColorHint="@android:color/transparent" />
+    <ListView android:id="@+id/twoday_right_list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:scrollbars="vertical" android:scrollbarStyle="insideOverlay" android:listSelector="@android:color/transparent" android:cacheColorHint="@android:color/transparent" />
     <TextView android:id="@+id/twoday_right_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textSize="12sp" android:text="@string/widget_day_empty" android:visibility="gone" />
    </FrameLayout>
   </LinearLayout>

@@ -1,0 +1,20 @@
+<resources>
+<string name="course_skin_glass">Colored glass</string>
+<string name="course_skin_vivid">Vivid</string>
+<string name="schedule_now_current">%1$s · %2$s · %3$d min left</string>
+<string name="schedule_now_next">Next %1$s %2$s · %3$s</string>
+<string name="schedule_now_tomorrow">Tomorrow %1$s %2$s · %3$s</string>
+<string name="schedule_now_free">No classes today</string>
+<string name="schedule_timeline">Day timeline</string>
+<string name="schedule_occurrence">Session %1$d/%2$d · %3$d remaining</string>
+<string name="schedule_occurrence_position">Session %1$d/%2$d</string>
+<string name="schedule_occurrence_completed">Completed · %1$d sessions total</string>
+<string name="schedule_period_info">Period %1$s · %2$s\nBreak: %3$d min</string>
+<string name="schedule_manage_current">Manage this timetable</string>
+<string name="schedule_now_tomorrow_free">No classes tomorrow</string>
+<string name="schedule_now_done">Today’s classes have finished</string>
+<string name="schedule_day_free">No classes on this day</string>
+<string name="schedule_now_description">Now: %1$s</string>
+<string name="schedule_now_upcoming">Next %1$s %2$s %3$s</string>
+</resources>
+

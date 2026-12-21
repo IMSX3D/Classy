@@ -9,24 +9,11 @@ import com.imsx3d.classy.data.entity.CourseColorMode
 import com.imsx3d.classy.data.entity.CourseEntity
 import com.imsx3d.classy.ui.theme.CoursePalette
 
-/** Course color source and presentation rules.
- * Sources preserve CUSTOM/GROUP/AUTO and the legacy sentinel. Table slots use normalized
- * names in ID order; callers without a slot use a deterministic hash. Neither guarantees
- * different courses always have different colors. displayFill and softenedIndicator are
- * display transforms only; persisting their output would progressively bleach saved colors.
- */
 object CourseColorUtil {
 
-    /** Decorative course markers share one surface-relative treatment; never use for text.
-     * Keep the original course color in storage and in the color picker.
-     */
     fun softenedIndicator(accent: Color, surface: Color): Color =
         lerp(surface, accent, 0.68f)
 
-    /** Display-only, opaque fill. Stored custom colors and picker swatches remain unchanged.
-     * Clamp HSL chroma as well as lightness: mixing neon magenta with white alone can still
-     * clip to an intense pink. Bars retain their independent softenedIndicator treatment.
-     */
     fun displayFill(source: Color, isDark: Boolean): Color {
         val max = maxOf(source.red, source.green, source.blue)
         val min = minOf(source.red, source.green, source.blue)
@@ -41,93 +28,64 @@ object CourseColorUtil {
             }
             (sector * 60f + 360f) % 360f
         }
-        return hslToColor(hue, saturation.coerceAtMost(if (isDark) .28f else .35f),
-            if (isDark) lightness.coerceIn(.20f, .28f) else lightness.coerceIn(.84f, .90f))
+        val displaySaturation = (saturation * if (isDark) .90f else .85f)
+            .coerceAtMost(if (isDark) .52f else .58f)
+        val displayLightness = if (isDark) .16f + lightness * .18f
+            else .76f + lightness * .18f
+        return hslToColor(hue, displaySaturation, displayLightness)
     }
 
     fun displayFill(source: Int, isDark: Boolean): Int = displayFill(Color(source), isDark).toArgb()
 
-    /** Relative luminance contrast on the final opaque card surface. */
     fun contrastRatio(a: Color, b: Color): Float {
         val x = a.relativeLuminance()
         val y = b.relativeLuminance()
         return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
     }
 
-    // ============================ 第一层 · 常量 ============================
 
-    /** 黄金角 137.508°，相邻 id 色差最大化（13 门课最少差 ~27°） */
     private const val GOLDEN_ANGLE = 137.508f
 
-    /** 哨兵色 "#FF6750A4"，标记「未设置颜色」，与主题默认紫完全相同（Phase2 换 isCustomColor 布尔 + DB migration） */
     private const val SENTINEL_COLOR = "#FF6750A4"
 
-    /** Base light-theme source saturation, before display-only softening. */
     private const val S_LIGHT = 0.52f
 
-    /** Dark-theme source saturation; displayFill controls final intensity. */
     private const val S_DARK = 0.44f
 
-    /** Base light-theme source lightness. */
     private const val L_LIGHT = 0.80f
 
-    /** Base dark-theme source lightness. */
     private const val L_DARK = 0.34f
 
-    // ============================ 第二层 · 纯逻辑（无平台依赖） ============================
 
-    /**
-     * 基于课程组 ID 计算稳定色相（0°~360°）。
-     * hue 种子必须是 groupId（课程身份标识），不能用 course.id（数据库自增主键，随导入顺序漂移）。
-     */
     fun stableHue(groupId: String): Float =
         ((groupId.hashCode().toLong() * GOLDEN_ANGLE) % 360f + 360f) % 360f
 
-    /** Nine source hues. Slots stride across this ring; perceptual separation is not guaranteed. */
     private val HUE_RING = floatArrayOf(
         145f, 170f, 195f, 220f, 245f, 270f, 300f, 325f, 350f
     )
 
-    /** Relative source-tone offsets; do not confuse these with final surface lightness. */
     private val TONE_L_LIGHT = floatArrayOf(0.07f, 0f, -0.07f)
     private val TONE_S_LIGHT = floatArrayOf(-0.08f, 0f, 0.08f)
 
-    /** 同色相三档（暗色）：明度允许更亮（更亮更清晰），饱和度只增大；不往更暗更浊走。 */
     private val TONE_L_DARK = floatArrayOf(0f, 0.09f, -0.06f)
     private val TONE_S_DARK = floatArrayOf(0f, 0.07f, -0.05f)
 
-    /**
-     * 32 位哈希混合（MurmurHash3 finalizer）。
-     *
-     * 为什么不能直接用 `seed.hashCode() % 9`：中文课名的 `String.hashCode()` 是
-     * `Σ cᵢ·31^(n-1-i)` 这种**线性组合**（31 ≡ 4 (mod 9)），取模后聚堆得厉害 ——
-     * 实测 15 个真实课名只落到 **6/9** 个色相（195° 一档挤了 4 门，正是用户说的"扎堆"）。
-     * 混合后再取模落到 8/9，且不再与档位相关（档位用另一个混合值，见 [slotFor]）。
-     */
     private fun mix32(v: Int): Int {
         var h = v
         h = h xor (h ushr 16)
-        h *= -0x7A143595            // 0x85EBCA6B
+        h *= -0x7A143595
         h = h xor (h ushr 13)
-        h *= -0x3D4D51CB            // 0xC2B2AE35
+        h *= -0x3D4D51CB
         h = h xor (h ushr 16)
         return h
     }
 
-    /** 档位偏移盐（黄金比例常数），让"色相"与"档位"来自两个互不相关的混合值 */
     private const val TONE_SALT = 0x9E3779B9L.toInt()
 
     private const val TONE_COUNT = 3
 
-    /**
-     * 色相步进 4（与 9 互质）：按 k·4 mod 9 走，前 9 门课正好把 9 个色相全用一遍，
-     * 且**相邻两门课的色相相距 4 档**（≈100°）—— 同一天里挨着的课绝不会撞色。
-     */
     private const val HUE_STRIDE = 4
 
-    /** Assign normalized course names slots in row-ID order. Appending preserves earlier
-     * slots, but removing/reordering an earlier identity can shift later colors.
-     */
     fun slotsFor(courses: List<CourseEntity>): Map<String, Int> {
         val map = LinkedHashMap<String, Int>()
         courses.sortedBy { it.id }.forEach { c ->
@@ -139,17 +97,8 @@ object CourseColorUtil {
 
     private fun hueIdxOf(slot: Int): Int = floorMod(slot * HUE_STRIDE, HUE_RING.size)
 
-    /**
-     * 档位：**在色相铺开的同时轮转**，而不是"前 9 门都同一档、第 10 门才换档"。
-     *
-     * 为什么：9 个色相铺满 9 门课时，**必然**有一对课的色相是相邻档（鸽巢），
-     * 比如"245° 蓝"和"220° 天蓝"—— 只差 25°，光看色相分不开。
-     * 让档位跟着轮转后，这一对的深浅也不同（46% vs 52% 的明度），肉眼立刻能分。
-     * 第 10 门起（k≥9）档位整体再错开一位，保证与第一轮的同一色相不同档。
-     */
     private fun toneOf(slot: Int): Int = floorMod(slot % TONE_COUNT + slot / HUE_RING.size, TONE_COUNT)
 
-    /** 种子 → (色相索引, 档位)。同一种子恒定；色相与档位互不相关。 */
     private fun slotFor(seed: String): Pair<Int, Int> {
         val h = seed.hashCode()
         return floorMod(mix32(h), HUE_RING.size) to floorMod(mix32(h xor TONE_SALT), TONE_COUNT)
@@ -157,46 +106,28 @@ object CourseColorUtil {
 
     private fun floorMod(a: Int, n: Int): Int = ((a % n) + n) % n
 
-    /**
-     * 种子（课程名，见 [colorSeed]）+ 深浅 → (hue, saturation, lightness)。同一种子恒定不变。
-     * 不用 course.id：数据库自增主键随导入顺序漂移（会破坏"同门课同色"）。
-     */
     internal fun paletteFor(seed: String, isDark: Boolean, slot: Int? = null): Triple<Float, Float, Float> {
         val (hueIdx, tone) = if (slot != null) hueIdxOf(slot) to toneOf(slot) else slotFor(seed)
         val hue = HUE_RING[hueIdx]
         val ds = if (isDark) TONE_S_DARK[tone] else TONE_S_LIGHT[tone]
         val dl = if (isDark) TONE_L_DARK[tone] else TONE_L_LIGHT[tone]
-        // 下限保护：暗色不得低于 0.42 饱和 / 0.26 亮度（低于此开始发浊、像禁用）
         val s = ((if (isDark) S_DARK else S_LIGHT) + ds).coerceIn(if (isDark) 0.42f else 0.45f, 0.88f)
         val l = ((if (isDark) L_DARK else L_LIGHT) + dl).coerceIn(0.24f, 0.90f)
         return Triple(hue, s, l)
     }
 
-    /** Normalized name is the fallback color identity, with groupId for blank names.
-     * Explicit table slots override the hash, so colors need not match across tables.
-     */
     fun colorSeed(row: CourseEntity): String {
         val key = row.courseName.trim().replace(Regex("\\s+"), " ").lowercase()
         return if (key.isNotEmpty()) key else row.groupId
     }
 
-    // ---- 强调档（色条 / 强调文字）—— 2026-09-28 新增 ----
-    //
-    // 用户报「课程色块对比度太高、刺眼，尤其浅色模式」，对照今日页（只有 4dp 色条 + 时间文字用课色）
-    // 判断：**大面积填充要压彩度，小面积强调要够彩度** —— 同一条课色两种用法各取所需，于是分两档。
-    // 亮色档 L=0.46（深而不黑，白底上清晰）；深色档 L=0.62（亮而不荧光，深底上清晰）。
     private const val ACCENT_S_LIGHT = 0.62f
     private const val ACCENT_L_LIGHT = 0.46f
     private const val ACCENT_S_DARK = 0.58f
     private const val ACCENT_L_DARK = 0.62f
 
-    /** 强调档随三档位一起走（同色相撞车时，色条的明度也不同，仍能分辨） */
     private val ACCENT_TONE_L = floatArrayOf(-0.05f, 0f, 0.06f)
 
-    /**
-     * 强调色 (hue, s, l)：与 [paletteFor] 同色相、同档位，只是彩度更高、明度更适合小面积。
-     * 用于色条与强调文字（今日页 → 网格/周视图 2026-09-28 统一）。
-     */
     internal fun accentFor(seed: String, isDark: Boolean, slot: Int? = null): Triple<Float, Float, Float> {
         val (hueIdx, tone) = if (slot != null) hueIdxOf(slot) to toneOf(slot) else slotFor(seed)
         val hue = HUE_RING[hueIdx]
@@ -214,25 +145,15 @@ object CourseColorUtil {
     fun hasCustomColor(course: CourseEntity): Boolean =
         course.color.isNotBlank() && !course.color.equals(SENTINEL_COLOR, ignoreCase = true)
 
-    /**
-     * hex-only 版哨兵判定 — 无实体上下文的调用方(改组色 UI 显示组色源)取用,
-     * 判定口径与 [hasCustomColor] 完全一致,哨兵值仍收敛到 SENTINEL_COLOR 单点。
-     */
     fun hasCustomColorHex(hex: String): Boolean =
         hex.isNotBlank() && !hex.equals(SENTINEL_COLOR, ignoreCase = true)
 
-    /**
-     * 明暗探针 — 读 CoursePalette.primary 亮度（原四副本中 isPaletteDark 的唯一收敛点）。
-     * 注意: 只能用 CoursePalette（亮=0xFFEADDFF / 暗=0xFF4F378B），不能用 WakeUpColorScheme.primary
-     * （亮色=0xFF6750A4 加权亮度 0.38 会被误判为暗色）。
-     */
     fun isPaletteDark(p: CoursePalette): Boolean {
         val c = p.primary
         val lum = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
         return lum < 0.5f
     }
 
-    // ============================ 第二层 · 文字色亮度自适应（决策 D5-13） ============================
 
     /**
      * BT.601 加权亮度（0f~1f）— 纯函数，权重与人眼感光曲线一致（绿最敏感）。
@@ -245,26 +166,18 @@ object CourseColorUtil {
         return 0.299f * r + 0.587f * g + 0.114f * b
     }
 
-    /** Compose Color 版本 — 同 BT.601 权重 */
     fun luminance(color: Color): Float =
         0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
 
-    /** Prefer the theme foreground when its WCAG contrast reaches 4.5:1; otherwise choose
-     * the stronger black/white foreground. isDark remains for source compatibility.
-     * Call with the final opaque fill; disabled/grey compositing is a separate state policy.
-     */
     fun textColorOn(bg: Color, isDark: Boolean, onSurface: Color): Color {
         if (contrastRatio(bg, onSurface) >= 4.5f) return onSurface.copy(alpha = 1f)
         return if (contrastRatio(bg, Color.Black) >= contrastRatio(bg, Color.White)) Color.Black else Color.White
     }
 
-    /** Canvas and Compose must choose the same readable foreground. */
     fun textColorOn(bg: Int, isDark: Boolean, onSurface: Int): Int =
         textColorOn(Color(bg), isDark, Color(onSurface)).toArgb()
 
-    // ============================ 第二层 · HSL 转换 ============================
 
-    /** HSL → Compose Color（供 TodayScreen / CourseTableView 的 Compose 路径） */
     fun hslToColor(h: Float, s: Float, l: Float): Color {
         val c = (1f - kotlin.math.abs(2f * l - 1f)) * s
         val x = c * (1f - kotlin.math.abs((h / 60f) % 2f - 1f))
@@ -280,7 +193,6 @@ object CourseColorUtil {
         return Color(r + m, g + m, b + m)
     }
 
-    /** HSL → ARGB Int（供 WeekGridWidgetProvider / WidgetBitmapRenderers 的 Canvas 路径） */
     fun hslToColorInt(h: Float, s: Float, l: Float): Int {
         val c = (1f - kotlin.math.abs(2f * l - 1f)) * s
         val x = c * (1f - kotlin.math.abs((h / 60f) % 2f - 1f))
@@ -299,12 +211,7 @@ object CourseColorUtil {
             (b + m).coerceIn(0f, 1f).times(255f).toInt()
     }
 
-    // ============================ 第三层 · 平台适配入口 ============================
 
-    /**
-     * Compose 路径取色入口（TodayScreen / CourseTableView）。
-     * @param neutralColor colorless 灰底，即 WakeUpColorScheme.surfaceVariant（勿从 CoursePalette 取，它无此字段）
-     */
     fun pickCourseColorCompose(
         course: CourseEntity,
         isDark: Boolean,
@@ -319,10 +226,6 @@ object CourseColorUtil {
         return hslToColor(hue, s, l)
     }
 
-    /**
-     * Canvas 路径取色入口（WeekGridWidgetProvider / WidgetBitmapRenderers）。
-     * @param neutralColorInt colorless 灰底，即 scheme.surfaceVariant 的 Int 值
-     */
     fun pickCourseColorInt(
         course: CourseEntity,
         isDark: Boolean,
@@ -337,20 +240,8 @@ object CourseColorUtil {
         return hslToColorInt(hue, s, l)
     }
 
-    // ============================ 第三层 · issue#22 3 态取色入口 ============================
-    //
-    // 旧 [pickCourseColorCompose]/[pickCourseColorInt] 不动 — 它们的语义是
-    // "整门课一个色",被 WidgetContent 之类纯 group-level 渲染路径使用。
     // issue#22 同名课程多地点修复后,WeekGrid/WeekList/Widget/Todo 等渲染
-    // 每个 block 独立色的入口走下方 *WithGroupRows 版本。
 
-    /**
-     * Compose 路径 · issue#22 3 态取色入口。
-     *
-     * @param row 目标行
-     * @param groupRows 同 groupId 所有行(含 row 自身) — 用于 AUTO 模式按行号顺序算 hue
-     * @param neutralColor colorless 灰底
-     */
     fun pickCourseColorComposeWithGroupRows(
         row: CourseEntity,
         groupRows: List<CourseEntity>,
@@ -359,6 +250,8 @@ object CourseColorUtil {
         colorless: Boolean = false,
         slot: Int? = null
     ): Color {
+        if (row.colorRenderVersion == "same-tone-v1" && isDark)
+            return pickCourseColorComposeWithGroupRows(row,groupRows,false,neutralColor,colorless,slot)
         return when (row.colorMode) {
             CourseColorMode.CUSTOM -> runCatching {
                 Color(android.graphics.Color.parseColor(row.color))
@@ -369,7 +262,7 @@ object CourseColorUtil {
                 val (s, l) = GoldenAngleColor.hsl(hue, isDark)
                 hslToColor(hue, s, l)
             }
-            else -> {  // GROUP(0) 或未知
+            else -> {
                 if (hasCustomColor(row)) {
                     runCatching { return Color(android.graphics.Color.parseColor(row.color)) }
                 }
@@ -380,11 +273,6 @@ object CourseColorUtil {
         }
     }
 
-    /**
-     * 强调色 Compose 入口 —— 决策树与 [pickCourseColorComposeWithGroupRows] 完全一致
-     * （CUSTOM 用户色原样、colorless 中性、AUTO/GROUP 走强调档），只是 AUTO/GROUP 取"更浓"那一档。
-     * 色条先从这里取得稳定色源，再经 softenedIndicator 适配卡面；色条模式文字使用主题前景色。
-     */
     fun pickAccentComposeWithGroupRows(
         row: CourseEntity,
         groupRows: List<CourseEntity>,
@@ -393,6 +281,8 @@ object CourseColorUtil {
         colorless: Boolean = false,
         slot: Int? = null
     ): Color {
+        if (row.colorRenderVersion == "same-tone-v1" && isDark)
+            return pickAccentComposeWithGroupRows(row,groupRows,false,neutralColor,colorless,slot)
         return when (row.colorMode) {
             CourseColorMode.CUSTOM -> runCatching {
                 Color(android.graphics.Color.parseColor(row.color))
@@ -414,7 +304,6 @@ object CourseColorUtil {
         }
     }
 
-    /** Canvas 路径 · issue#22 3 态取色入口 */
     fun pickCourseColorIntWithGroupRows(
         row: CourseEntity,
         groupRows: List<CourseEntity>,
@@ -443,7 +332,6 @@ object CourseColorUtil {
         }
     }
 
-    /** 组色源 — 同 groupId 内 colorMode=GROUP 中 id 最小的行的 color */
     fun groupSourceColorHex(groupRows: List<CourseEntity>): String {
         val source = groupRows
             .filter { it.colorMode == CourseColorMode.GROUP }
@@ -453,11 +341,6 @@ object CourseColorUtil {
     }
 }
 
-/**
- * 自动色算法 — golden angle 137.508° 在 HSV 色环上按 row 序号推进。
- * 不落库: 仅用 row 自身 id + 同组行 id 顺序 + 组色源色相 算色相,确定性重算。
- * (issue#22 同名课程多地点修复的 AUTO 模式取色)
- */
 object GoldenAngleColor {
 
     private const val GOLDEN_ANGLE_DEG = 137.508f
@@ -466,11 +349,6 @@ object GoldenAngleColor {
     private const val LIGHTNESS_LIGHT = 0.82f
     private const val LIGHTNESS_DARK = 0.28f
 
-    /**
-     * @param row 目标行(只读,用于取 id)
-     * @param groupRows 同 groupId 的所有行(含 row 自身)
-     * @param groupSourceColorHex 组色源行(通常是 colorMode=GROUP 中 id 最小)的 color 字段值
-     */
     fun forRow(row: CourseEntity, groupRows: List<CourseEntity>, groupSourceColorHex: String?): Float {
         val baseHue = parseHexHue(groupSourceColorHex)
         val sorted = groupRows.sortedBy { it.id }
@@ -479,7 +357,6 @@ object GoldenAngleColor {
         return (((baseHue + safeIdx * GOLDEN_ANGLE_DEG) % 360f) + 360f) % 360f
     }
 
-    /** 给定 hue 返回 (saturation, lightness) — 由 isDark 决定亮/暗主题 */
     fun hsl(hue: Float, isDark: Boolean): Pair<Float, Float> =
         (if (isDark) SATURATION_DARK else SATURATION_LIGHT) to
             (if (isDark) LIGHTNESS_DARK else LIGHTNESS_LIGHT)
@@ -495,11 +372,4 @@ object GoldenAngleColor {
     }
 }
 
-/**
- * 当前课表的「颜色槽位表」（courseSeed → 槽位号，见 [CourseColorUtil.slotsFor]）。
- *
- * 由页面根部按**整张表**的课程列表提供一次（MainActivity），叶子（网格格 / 周视图行 /
- * 今日卡）读它取色 —— 这样同一门课在三个视图里同色，且"同一张表内互不撞色"。
- * 没有提供时退回空表：取色退回按课程名哈希（编辑页预览等没有表上下文的场景）。
- */
 val LocalCourseColorSlots = androidx.compose.runtime.compositionLocalOf<Map<String, Int>> { emptyMap() }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="semester_start_missing">Term start date is not set</string>
+    <string name="semester_set_start">Set start date</string>
+    <string name="semester_summary_start">Week 1 starts %1$s · %2$d weeks</string>
+    <string name="semester_summary_finished">Term finished · %1$d classes completed</string>
+    <string name="semester_no_courses">No classes yet</string>
+    <string name="semester_import_courses">Import timetable</string>
+    <string name="semester_search_no_results">No results for “%1$s”</string>
+</resources>

@@ -1,4 +1,7 @@
+// Modified by Classy from Nevodev/Cresto (Apache-2.0). See glasense-ui/NOTICE.
 package com.nevoit.glasense.component
+
+import com.kyant.shapes.RoundedCornerStyle
 
 import android.graphics.Paint
 import androidx.compose.animation.core.spring
@@ -104,7 +107,7 @@ internal fun Switch(
         )
     }
 
-    val capsule = remember { Capsule() }
+    val capsule = remember { Capsule(RoundedCornerStyle.Continuous) }
 
     Box(
         modifier = Modifier

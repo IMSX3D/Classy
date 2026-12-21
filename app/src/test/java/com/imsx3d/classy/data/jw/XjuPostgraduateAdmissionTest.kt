@@ -5,15 +5,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 新疆大学（研究生）yjspy.xju.edu.cn 收录闸 — 2026-09-16 SOP 增量。
- *
- * 协议族 xju_post（WakeUp 兼容层）已在 main；本轮 = 学校收录 + 抓取通路锚点 + URL 判型。
- *   - 实测探针: frameset(TopMenuFrame/MenuFrame/PageFrame) + App_Themes/Gwork + ReLogin 表单
- *   - 同族三仓: hrbust Pg (eduData-GoBack) / UPC+CUG (shiguang) / SCAU-Grad 旁证
- *
- * 四处联动闸（v1.4-④）: 校数 / 双副本 1:1 / knownTypes(无新 type 不触发) / fixture
- */
 class XjuPostgraduateAdmissionTest {
 
     // ---------- ① schools.json 收录 ----------
@@ -34,14 +25,12 @@ class XjuPostgraduateAdmissionTest {
     }
 
     @Test
-    fun `main assets schools json count gate 349`() {
-        val main = String(javaClass.classLoader!!.getResource("jw/schools.json")!!.readBytes())
-        // 计数闸双副本同值（主副本由 JwJouAdaptationTest 锁 1:1, 这里锁总数）
-        val count = JwImportViewModel.parseSchoolsJson(main).size
-        assertEquals("2026-09-19 四校适配（NWUPL/LIXIN/KMUST/NUIT）→ 349", 349, count)
+    fun `school registry retains supported GXCME entry`() {
+        val data = javaClass.classLoader!!.getResource("jw/schools.json")!!.readText()
+        val school = JwImportViewModel.parseSchoolsJson(data).single { it.name == "广西机电职业技术学院" }
+        assertEquals("zf_new", school.type)
+        assertTrue(school.isSupported)
     }
-
-    // ---------- ② URL 判型 ----------
 
     @Test
     fun `detectProtocolFromUrl routes yjspy xju host to xju_post`() {

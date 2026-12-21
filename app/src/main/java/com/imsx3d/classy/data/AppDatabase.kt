@@ -15,7 +15,7 @@ import com.imsx3d.classy.data.entity.TimeTableEntity
 
 @Database(
     entities = [CourseEntity::class, TimeTableEntity::class, PeriodTableEntity::class, ImportDraftEntity::class],
-    version = 10,                            // 9 → 10: school refresh provenance; existing routines remain unchanged
+    version = 11,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -39,8 +39,6 @@ abstract class AppDatabase : RoomDatabase() {
                     DB_NAME
                 )
                     .addMigrations(*ALL_MIGRATIONS)
-                    // 严禁 fallbackToDestructiveMigration — 任意版本升会清空用户课表
-                    // 任何 schema 改动必须先在 Migrations.kt 登记, 再升 version
                     .build()
                     .also { instance = it }
             }

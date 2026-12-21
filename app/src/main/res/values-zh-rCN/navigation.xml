@@ -1,0 +1,7 @@
+<resources>
+    <string name="mine_schedule_data">课表资料</string>
+    <string name="nav_import_new">导入新课表</string>
+    <string name="schedule_manage_this">管理这张课表</string>
+    <string name="nav_add">添加</string>
+    <string name="guide_navigation">今日看当天安排，课表看整周，我的管理资料与设置。点课表空格或「··· → 加一门课」添加课程；导入课表、作息表和导入草稿在「我的 → 课表资料」。</string>
+</resources>

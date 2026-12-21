@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jw_refresh_review_source">教务来源 · %1$s</string>
+    <string name="jw_refresh_review_confirm_term">确认教务课程与「%1$s」属于同一学期（开学日 %2$s）</string>
+    <string name="jw_refresh_review_periods">第 %1$d–%2$d 节</string>
+    <string name="jw_refresh_review_week">第 %1$d 周</string>
+    <string name="jw_refresh_review_location">地点 %1$s</string>
+    <string name="jw_refresh_review_teacher">教师 %1$s</string>
+</resources>

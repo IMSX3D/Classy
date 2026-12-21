@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_preview_contents">检查待分享内容</string>
+    <string name="diag_preview_close">关闭预览</string>
+    <string name="diag_preview_back">返回文件列表</string>
+    <string name="diag_preview_truncated">当前显示前 100,000 字符；复制可获取全文。</string>
+    <string name="diag_private_report">私密安全报告</string>
+    <string name="diag_private_report_detail">涉及漏洞、凭证或个人资料时，请使用私密安全报告。打开网页后由你填写并提交。</string>
+</resources>

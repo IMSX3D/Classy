@@ -8,10 +8,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 
-/** One successful check per session, including a successful "no update" result.
- * Failed/cancelled checks can retry. The caller owns the job's lifetime; reset invalidates
- * even a blocking request that returns after cancellation. Callbacks must be short/nonblocking.
- */
 internal class StartupCheck {
     private val lock = Any()
     private var job: Job? = null
@@ -35,7 +31,6 @@ internal class StartupCheck {
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    // Automatic check is silent. A subsequent entry may retry a failed request.
                 }
             }
             job?.start()

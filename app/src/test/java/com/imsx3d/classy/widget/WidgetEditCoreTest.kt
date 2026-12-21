@@ -6,12 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Pure-JVM tests for [WidgetEditCore]. Mirrors the [WidgetBindingCoreTest]
- * pattern: shape and behavior are pinned without Android or Robolectric.
- * The Android [WidgetEditViewModel] facade is a thin wrapper that delegates
- * all non-trivial logic to this core.
- */
 class WidgetEditCoreTest {
 
     private fun table(
@@ -25,7 +19,6 @@ class WidgetEditCoreTest {
         isDefault = isDefault
     )
 
-    // ---- filterAvailableTables ----
 
     @Test
     fun `filterAvailableTables returns empty when input is empty`() {
@@ -59,7 +52,6 @@ class WidgetEditCoreTest {
         val a = table(1)
         val b = table(2)
         val c = table(3)
-        // counts equal so the result must reflect input order, not count order
         val counts = mapOf(1L to 5, 2L to 5, 3L to 5)
         val result =
             WidgetEditCore.filterAvailableTables(listOf(c, a, b)) { counts[it] ?: 0 }
@@ -78,7 +70,6 @@ class WidgetEditCoreTest {
         assertEquals(2, calls)
     }
 
-    // ---- initialBinding ----
 
     @Test
     fun `initialBinding returns null when key absent`() {
@@ -95,11 +86,9 @@ class WidgetEditCoreTest {
     @Test
     fun `initialBinding ignores foreign keys`() {
         val raw = mutableMapOf<String, Long>("other" to 1L, "app_widget_1" to 9L)
-        // widget id 42 absent; must not pick up unrelated entries
         assertNull(WidgetEditCore.initialBinding(raw, 42))
     }
 
-    // ---- applyBindingChange ----
 
     @Test
     fun `applyBindingChange with non-null writes key`() {
@@ -137,7 +126,6 @@ class WidgetEditCoreTest {
         assertNull(WidgetEditCore.initialBinding(raw, 42))
     }
 
-    // ---- displayBinding (sentinel 0L / absent -> null = follow default) ----
 
     @Test
     fun `displayBinding returns null for absent entry`() {
@@ -161,8 +149,6 @@ class WidgetEditCoreTest {
 
     @Test
     fun `displayBinding round-trips with applyBindingChange`() {
-        // Rebind by id: write, read back through the display translation,
-        // clear, read back as default (R2 rebind + unbind).
         val raw = mutableMapOf<String, Long>()
         WidgetEditCore.applyBindingChange(raw, 11, 5L)
         assertEquals(5L, WidgetEditCore.displayBinding(WidgetEditCore.initialBinding(raw, 11)))

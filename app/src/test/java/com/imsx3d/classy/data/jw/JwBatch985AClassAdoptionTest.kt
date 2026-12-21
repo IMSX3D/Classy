@@ -7,22 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * T-Aclass — 合工大985计划 A 档 4 校收录闸
- *
- * 4 校零代码、type 已在 JwProtocol 声明、走已有 parser 路由:
- *   - 北京理工大学      (BIT)  →  wisedu (2026-09-05 实测改判: jxzxehallapp.bit.edu.cn/jwapp, 原 qz_with_node 为旧域误判)
- *   - 中南大学          (CSU)  →  qz
- *   - 华南理工大学      (SCUT) →  zf_new
- *   - 山东大学（威海）  (SDUWH) →  qz
- *
- * 验收点:
- *   1) schools.json 包含 4 校,字段齐全
- *   2) type 都在 JwProtocol 已声明常量集
- *   3) type 都能路由到 parser
- *   4) URL 非空 (校外 DNS 偶尔被防火墙挡不计入测试 — 学生在校内/WebVPN 仍可用)
- *   5) sortKeyFull 用拼音全拼,与其他条目一致 (不可拼音以外的字符)
- */
 class JwBatch985AClassAdoptionTest {
 
     private val arr: JSONArray by lazy {
@@ -95,7 +79,6 @@ class JwBatch985AClassAdoptionTest {
 
     @Test
     fun `bit csu scut sduwh hfut sortKeyFull is pinyin full spelling`() {
-        // pinyin 全拼规则: a-z 字符
         val expected = mapOf(
             "北京理工大学" to "beijingligongdaxue",
             "中南大学" to "zhongnandaxue",

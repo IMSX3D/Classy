@@ -1,5 +1,6 @@
 package com.imsx3d.classy.ui.component
 
+import com.imsx3d.classy.ui.classy.ClassyShapes
 import androidx.core.graphics.toColorInt
 import androidx.compose.foundation.Canvas
 
@@ -15,11 +16,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,34 +33,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.imsx3d.classy.R
 import androidx.compose.ui.unit.dp
 import com.imsx3d.classy.ui.theme.SleepyTheme
+import kotlin.math.roundToInt
 
-/**
- * HSV 取色器公共组件 — 课程色与自定义主题编辑器共用。
- *
- * 2026-09-11 从 AddCourseScreen(原 private ColorPickerDialog/SVPanel/HueSlider)
- * 抽出:自定义主题编辑器需要同一取色交互,公共化避免复制粘贴算法(签名保持
- * initialHex/onConfirm/onDismiss 不变,AddCourseScreen 行为零改动)。
- */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ColorPickerDialog(
     initialHex: String,
     onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    coursePreview: Boolean = false,
+    title: String? = null
 ) {
     val colors = MaterialTheme.colorScheme
 
-    // 解析初始 HSV
     val initialHSV = remember {
         val hsv = FloatArray(3)
         val rgb = runCatching { initialHex.toColorInt() }
-            .getOrDefault(0xFF6750A4.toInt())
+            .getOrDefault(colors.primary.toArgb())
         android.graphics.Color.colorToHSV(rgb, hsv)
         hsv
     }
@@ -70,25 +70,29 @@ fun ColorPickerDialog(
 
     val currentColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, value)))
     val currentHex = String.format("#%08X", android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, value)))
+    var hexInput by rememberSaveable { mutableStateOf(currentHex) }
+    val parsed = com.imsx3d.classy.util.CourseColorInput.parse(hexInput)
+    fun select(h: Float, s: Float, v: Float) {
+        hue = h; saturation = s; value = v
+        hexInput = com.imsx3d.classy.util.CourseColorInput.format(android.graphics.Color.HSVToColor(floatArrayOf(h,s,v)))
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(stringResource(R.string.course_color), color = colors.onSurface)
+            Text(title ?: stringResource(R.string.course_color), color = colors.onSurface)
         },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // SV 面板 — 大方块，横向拖=饱和度，纵向拖=明度
                 SVPanel(
                     hue = hue,
                     saturation = saturation,
                     value = value,
                     onSVChange = { s, v ->
-                        saturation = s
-                        value = v
+                        select(hue,s,v)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -96,17 +100,11 @@ fun ColorPickerDialog(
                         .clip(SleepyTheme.shapes.large)
                 )
 
-                // 色相滑条
                 HueSlider(
                     hue = hue,
-                    onHueChange = { hue = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp)
-                        .clip(SleepyTheme.shapes.large)
+                    onHueChange = { select(it,saturation,value) },
                 )
 
-                // 预览 + Hex
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -115,7 +113,7 @@ fun ColorPickerDialog(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(CircleShape)
+                            .clip(ClassyShapes.capsule)
                             .background(currentColor)
                     )
                     Text(
@@ -125,12 +123,47 @@ fun ColorPickerDialog(
                     )
                 }
 
+                TextField(value=hexInput, onValueChange={ input ->
+                    hexInput = input
+                    com.imsx3d.classy.util.CourseColorInput.parse(input)?.let { argb ->
+                        val hsv = FloatArray(3)
+                        android.graphics.Color.colorToHSV(argb,hsv)
+                        hue=hsv[0]; saturation=hsv[1]; value=hsv[2]
+                    }
+                }, label={ Text(stringResource(R.string.course_color_hex)) }, singleLine=true,
+                    isError=parsed==null, modifier=Modifier.fillMaxWidth(),
+                    shape=SleepyTheme.fieldShape, colors=SleepyTheme.fieldColors())
+
+                if (coursePreview) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val appearance = com.imsx3d.classy.util.AppPrefs.getCourseAppearance(context)
+                    val params = com.imsx3d.classy.util.AppPrefs.getCourseColorParams(context)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        for (dark in listOf(false,true)) Column(Modifier.weight(1f)) {
+                            Text(stringResource(if(dark) R.string.theme_mode_dark else R.string.theme_mode_light))
+                            CourseSkinPreview(appearance,params,dark,source=parsed?.let { Color(it) } ?: currentColor)
+                        }
+                    }
+                    val whiteInk = com.imsx3d.classy.util.CourseColorMath.whiteInk(params.preset,
+                        com.nevoit.glasense.theme.GlasenseTheme.darkTheme)
+                    if (parsed != null && com.imsx3d.classy.util.CourseColorInput.contrast(parsed,whiteInk)<4.5f) {
+                        SupportingText(stringResource(R.string.course_color_source_warning))
+                        TextButton(onClick={
+                            val fixed = com.imsx3d.classy.util.CourseColorInput.repair(parsed,whiteInk)
+                            val hsv = FloatArray(3)
+                            android.graphics.Color.colorToHSV(fixed,hsv)
+                            select(hsv[0],hsv[1],hsv[2])
+                        }) { Text(stringResource(R.string.course_color_repair)) }
+                    }
+                }
+
             }
         },
         confirmButton = {
             DialogActionButtons(
                 confirmText = stringResource(R.string.ok),
-                onConfirm = { onConfirm(currentHex) },
+                onConfirm = { parsed?.let { onConfirm(com.imsx3d.classy.util.CourseColorInput.format(it)) } },
+                confirmEnabled = parsed != null,
                 dismissText = stringResource(R.string.cancel),
                 onDismiss = onDismiss
             )
@@ -139,7 +172,6 @@ fun ColorPickerDialog(
     )
 }
 
-/** 饱和度-明度面板：横=饱和度(0→1)，纵=明度(1→0)，背景色=当前色相 */
 @Composable
 fun SVPanel(
     hue: Float,
@@ -174,21 +206,17 @@ fun SVPanel(
             }
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // 底层：纯色相
             drawRect(pureHue)
-            // 白色横向渐变（左→右 = 白→透明）
             drawRect(
                 brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
                     colors = listOf(Color.White, Color.Transparent)
                 )
             )
-            // 黑色纵向渐变（上→下 = 透明→黑）
             drawRect(
                 brush = androidx.compose.ui.graphics.Brush.verticalGradient(
                     colors = listOf(Color.Transparent, Color.Black)
                 )
             )
-            // 指示器
             val cx = saturation * size.width
             val cy = (1f - value) * size.height
             drawCircle(Color.White, radius = 10f, center = androidx.compose.ui.geometry.Offset(cx, cy))
@@ -202,54 +230,18 @@ fun SVPanel(
     }
 }
 
-/** 色相滑条：360°彩虹水平条 */
 @Composable
-fun HueSlider(
+private fun HueSlider(
     hue: Float,
     onHueChange: (Float) -> Unit,
-    modifier: Modifier = Modifier
 ) {
-    val currentOnHueChange by rememberUpdatedState(onHueChange)
-    Box(
-        modifier = modifier
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDrag = { change, _ ->
-                        change.consume()
-                        val x = (change.position.x / size.width).coerceIn(0f, 1f)
-                        currentOnHueChange(x * 360f)
-                    }
-                )
-            }
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { offset ->
-                        val x = (offset.x / size.width).coerceIn(0f, 1f)
-                        currentOnHueChange(x * 360f)
-                    }
-                )
-            }
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val hueColors = listOf(
-                Color(android.graphics.Color.HSVToColor(floatArrayOf(0f, 1f, 1f))),
-                Color(android.graphics.Color.HSVToColor(floatArrayOf(60f, 1f, 1f))),
-                Color(android.graphics.Color.HSVToColor(floatArrayOf(120f, 1f, 1f))),
-                Color(android.graphics.Color.HSVToColor(floatArrayOf(180f, 1f, 1f))),
-                Color(android.graphics.Color.HSVToColor(floatArrayOf(240f, 1f, 1f))),
-                Color(android.graphics.Color.HSVToColor(floatArrayOf(300f, 1f, 1f))),
-                Color(android.graphics.Color.HSVToColor(floatArrayOf(360f, 1f, 1f)))
-            )
-            drawRect(brush = androidx.compose.ui.graphics.Brush.horizontalGradient(colors = hueColors))
-            // 指示器
-            val cx = (hue / 360f) * size.width
-            val cy = size.height / 2f
-            drawCircle(Color.White, radius = 10f, center = androidx.compose.ui.geometry.Offset(cx, cy))
-            drawCircle(
-                Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f))),
-                radius = 8f,
-                center = androidx.compose.ui.geometry.Offset(cx, cy)
-            )
-        }
-    }
+    val label = stringResource(R.string.bg_hue)
+    com.imsx3d.classy.ui.classy.ClassySlider(
+        value = hue, onValueChange = onHueChange, valueRange = 0f..360f,
+        spectrum = remember { (0..6).map { Color.hsv(it * 60f % 360f, 1f, 1f) } },
+        modifier = Modifier.semantics {
+            contentDescription = label
+            stateDescription = "${hue.roundToInt()}°"
+        },
+    )
 }

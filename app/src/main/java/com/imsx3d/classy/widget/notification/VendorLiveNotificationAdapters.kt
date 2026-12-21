@@ -11,7 +11,6 @@ import com.imsx3d.classy.R
 const val ACTION_APP_NOTIFICATION_SETTINGS = Settings.ACTION_APP_NOTIFICATION_SETTINGS
 const val ACTION_CHANNEL_NOTIFICATION_SETTINGS = Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
 
-/** Stable order for all vendor families: vendor candidate, channel, application. */
 fun vendorSettingsSpecs(vendor: LiveCardVendor): List<IntentSpec> = buildList {
     vendorSettingsAction(vendor)?.let { add(IntentSpec(it)) }
     add(IntentSpec(ACTION_CHANNEL_NOTIFICATION_SETTINGS))
@@ -19,7 +18,6 @@ fun vendorSettingsSpecs(vendor: LiveCardVendor): List<IntentSpec> = buildList {
 }
 
 private fun vendorSettingsAction(vendor: LiveCardVendor): String? = when (vendor) {
-    // These are candidates only. Availability is checked by resolveActivity at launch time.
     LiveCardVendor.OPPO, LiveCardVendor.ONEPLUS, LiveCardVendor.REALME ->
         "com.coloros.notificationmanager.action.NOTIFICATION_SETTINGS"
     LiveCardVendor.VIVO, LiveCardVendor.IQOO ->

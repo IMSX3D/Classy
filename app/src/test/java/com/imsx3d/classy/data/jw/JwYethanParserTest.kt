@@ -5,31 +5,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * JwYethanParser 单元测试 — 西南交通大学 yhxt.swjtu.edu.cn (YETHAN/以专) 课表 JSON。
- *
- * 数据：src/test/resources/jw_fixtures/yethan-schedule.json
- * （按 /yethan/common/course-schedule/student-course-schedule 真实响应形状构造的脱敏样张）。
- * 不依赖 Android Context / 数据库 / 模拟器，纯 JVM 跑。
- *
- * 字段契约（data[] 行，2026-09-15 采集包实锤）：
- *   courseName → name
- *   staffName  → teacher（整名保留，不再截断）
- *   classPlace{N} → room（括号区分:
- *     "X30547(犀浦)(教师甲)" → room=X30547(犀浦)（首个 ')' 处截掉教师括号）
- *     "X5218 (教师乙)"      → room=X5218（无校区变体）
- *     "北区田径场(犀浦)"     → 原样保留（单括号=校区，不是教师）
- *     "Online(教师丁)"      → room=Online）
- *   classTime{N} → 顿号枚举正解文法（关键）：
- *     「7、10-12、14-15周 星期三 5节」— 、枚举只作用于周次列表，整串共享
- *     一个「星期X 节」后缀（首版按 、切分各段独立解析 → 11/85 FAIL）。
- *     文法: ^([0-9、\-]+)周\s*星期(.)\s*([0-9\-]+)节$
- *
- * 预期（已用 Python 对同份数据交叉验证 85/85）：
- *   - 测试课程A: 顿号周次 7、10-12、14-15 → 3 个段 (7,7)/(10,12)/(14,15)，同为周三5节
- *   - 测试课程B: 1-17周连续 → 1 个段 (1,17)
- *   - 测试课程C: 3周单周单节 → 1 个段 (3,3)
- */
 class JwYethanParserTest {
 
     private fun loadJson(): String {
@@ -42,13 +17,11 @@ class JwYethanParserTest {
 
     @Test
     fun `parses YETHAN schedule - total count`() {
-        // 测试课程A 3 段 + 第二时间槽 1 段 + B 1 段 + C 1 段 = 6 个 JwCourse
         assertEquals("每个有效 classTime 段应为 1 个 JwCourse", 6, parse().size)
     }
 
     @Test
     fun `dunhao week enumeration - 7、10-12、14-15周 周三5节`() {
-        // 顿号枚举正解锁契约: 枚举只作用于周次列表, 整串共享一个「星期X 节」后缀
         val a = parse().filter { it.name == "测试课程A" && it.startNode == 5 }
         assertEquals("顿号枚举应拆出 3 个周次段", 3, a.size)
         val weeks = a.map { it.startWeek to it.endWeek }.sortedBy { it.first }
@@ -156,8 +129,7 @@ class JwYethanParserTest {
     }
 
     @Test
-    fun `ALL_TYPES contains yethan right after bjtu - count gate 36`() {
-        assertEquals("新增赛恩斯后 ALL_TYPES 应为 36 项", 36, JwProtocol.ALL_TYPES.size)
+    fun `ALL_TYPES contains yethan right after bjtu`() {
         assertTrue("ALL_TYPES 必须含 TYPE_YETHAN", JwProtocol.ALL_TYPES.contains(JwProtocol.TYPE_YETHAN))
         val idxBjtu = JwProtocol.ALL_TYPES.indexOf(JwProtocol.TYPE_BJTU)
         val idxYethan = JwProtocol.ALL_TYPES.indexOf(JwProtocol.TYPE_YETHAN)

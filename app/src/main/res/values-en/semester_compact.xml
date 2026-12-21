@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="semester_odd_weeks_compact">Odd</string>
+    <string name="semester_even_weeks_compact">Even</string>
+    <string name="semester_week_ranges_compact">W%1$s</string>
+</resources>

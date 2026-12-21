@@ -1,0 +1,3 @@
+<resources>
+    <string name="jw_failed_week">Week %1$d could not be loaded. Your timetable is unchanged. Please retry.</string>
+</resources>

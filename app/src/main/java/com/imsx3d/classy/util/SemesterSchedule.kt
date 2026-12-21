@@ -4,7 +4,6 @@ import com.imsx3d.classy.data.entity.CourseEntity
 import com.imsx3d.classy.data.entity.TimeTableEntity
 import java.time.LocalDate
 
-/** A dated occurrence retains its source row; equal names never imply equal course identity. */
 data class SemesterOccurrence(val date: LocalDate, val course: CourseEntity, val time: String?)
 data class SemesterCourse(val rows: List<CourseEntity>, val occurrences: List<SemesterOccurrence>) {
     val id: Long get() = rows.first().id
@@ -12,12 +11,14 @@ data class SemesterCourse(val rows: List<CourseEntity>, val occurrences: List<Se
     val teacher: String get() = rows.first().teacher
 }
 
-/** Read-only projection. Pass the hydrated table, never its stale legacy period snapshot.
- * The regular semester plus explicit transfer destinations covers classes moved outside its
- * boundary. Grey/completed styling is not cancellation and never removes an occurrence.
- * Call off the UI thread; no database writes or changes to stored course colors/times.
- */
 object SemesterSchedule {
+    fun activeWeeks(group: SemesterCourse, startDate: String, maxWeek: Int): Set<Int> {
+        val first = DateUtils.dateOfWeek(startDate, 1, 1)
+        return group.occurrences.map {
+            Math.floorDiv(java.time.temporal.ChronoUnit.DAYS.between(first, it.date).toInt(), 7) + 1
+        }.filter { it in 1..maxWeek }.toSet()
+    }
+
     fun build(table: TimeTableEntity, courses: List<CourseEntity>, transfers: List<HolidayTransferEntry>): List<SemesterCourse> {
         require(table.maxWeek in 1..104) { "Invalid semester length" }
         val first = DateUtils.dateOfWeek(table.startDate, 1, 1)

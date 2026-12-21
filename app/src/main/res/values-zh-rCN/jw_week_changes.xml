@@ -1,0 +1,7 @@
+<resources>
+    <string name="jw_weeks_added">新增第 %1$s 周</string>
+    <string name="jw_weeks_removed">减少第 %1$s 周</string>
+    <string name="jw_weeks_same">实际周次不变，仅分段变化</string>
+    <string name="jw_week_summary">%1$s · %2$s第 %3$d 节起 · %4$s</string>
+    <string name="jw_partial_replacement">同一时段的新旧安排有重叠周次，请同时勾选或同时取消，避免重复或漏课。</string>
+</resources>

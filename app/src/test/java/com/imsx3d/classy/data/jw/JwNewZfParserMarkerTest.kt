@@ -5,9 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * T8 — JwNewZfParser 的 marker 互斥白名单。
- */
 class JwNewZfParserMarkerTest {
 
     private fun loadFixture(path: String): String =

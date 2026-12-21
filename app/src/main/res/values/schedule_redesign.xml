@@ -1,0 +1,20 @@
+<resources>
+<string name="course_skin_glass">色玻璃</string>
+<string name="course_skin_vivid">鲜明</string>
+<string name="schedule_now_current">%1$s · %2$s · 还剩 %3$d 分钟</string>
+<string name="schedule_now_next">下一节 %1$s %2$s · %3$s</string>
+<string name="schedule_now_tomorrow">明天第一节 %1$s %2$s · %3$s</string>
+<string name="schedule_now_free">今天没有课</string>
+<string name="schedule_timeline">当天时间线</string>
+<string name="schedule_occurrence">本学期第 %1$d/%2$d 次 · 还剩 %3$d 次</string>
+<string name="schedule_occurrence_position">本学期第 %1$d/%2$d 次</string>
+<string name="schedule_occurrence_completed">已上完 · 共 %1$d 次</string>
+<string name="schedule_period_info">第 %1$s 节 · %2$s\n课间 %3$d 分钟</string>
+<string name="schedule_manage_current">管理这张课表</string>
+<string name="schedule_now_tomorrow_free">明天没有课</string>
+<string name="schedule_now_done">今天的课程已结束</string>
+<string name="schedule_day_free">当天没有课</string>
+<string name="schedule_now_description">此刻：%1$s</string>
+<string name="schedule_now_upcoming">下一节 %1$s %2$s %3$s</string>
+</resources>
+

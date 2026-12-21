@@ -4,7 +4,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 
-/** Material date pickers represent calendar days at UTC midnight. */
 internal object PickerInitialValues {
     val dateYears = 1900..2100
     fun dateMillis(value: String): Long? = runCatching {

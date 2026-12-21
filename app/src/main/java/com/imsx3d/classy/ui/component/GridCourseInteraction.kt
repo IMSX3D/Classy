@@ -1,5 +1,6 @@
 package com.imsx3d.classy.ui.component
 
+import com.imsx3d.classy.ui.classy.ClassyShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -10,24 +11,20 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -90,17 +87,25 @@ internal class GridCourseInteraction {
     }
 }
 
+internal fun Modifier.courseYield(course: CourseEntity, interaction: GridCourseInteraction): Modifier = composed {
+    val target = interaction.selection
+    val reduced = com.imsx3d.classy.ui.classy.glass.LocalClassyGlass.current?.reducedMotion ?: false
+    val yields = interaction.dragging && interaction.moving?.id != course.id && target != null &&
+        target.day == course.day && target.startNode < course.startNode + course.step && target.endNode >= course.startNode
+    val distance by androidx.compose.animation.core.animateFloatAsState(
+        if (yields && !reduced) 5f else 0f,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = .85f, stiffness = 450f), label = "course yields")
+    this.then(Modifier.graphicsLayer {
+        translationX = distance.dp.toPx()
+        alpha = if (yields && reduced) .96f else 1f
+    })
+}
+
 internal fun Modifier.courseDrag(course: CourseEntity, interaction: GridCourseInteraction): Modifier = composed {
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val latestCourse by rememberUpdatedState(course)
-    val haptics = LocalHapticFeedback.current
-    onGloballyPositioned { coordinates = it }.semantics {
-        customActions = listOf(CustomAccessibilityAction("调整课程时间") {
-            interaction.onMove(latestCourse, GridSelection(latestCourse.day, latestCourse.startNode,
-                latestCourse.startNode + latestCourse.step - 1))
-            true
-        })
-    }.pointerInput(interaction, course.id) {
+    val haptics = com.imsx3d.classy.ui.classy.rememberClassyHaptics()
+    onPlaced { coordinates = it }.pointerInput(interaction, course.id) {
         detectDragGesturesAfterLongPress(
             onDragStart = { local ->
                 val grid = interaction.grid
@@ -115,7 +120,7 @@ internal fun Modifier.courseDrag(course: CourseEntity, interaction: GridCourseIn
                         latestCourse.startNode + latestCourse.step - 1)
                     interaction.dragging = true
                     interaction.pointerRoot = card.localToRoot(local)
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptics.emit(com.imsx3d.classy.ui.classy.ClassyHaptic.PickUp)
                 }
             },
             onDrag = { change, _ ->
@@ -127,6 +132,9 @@ internal fun Modifier.courseDrag(course: CourseEntity, interaction: GridCourseIn
                 val source = interaction.moving
                 val target = interaction.selection
                 interaction.clear()
+                if (source != null && target != null) {
+                    haptics.emit(com.imsx3d.classy.ui.classy.ClassyHaptic.PutDown)
+                }
                 if (source != null && target != null &&
                     (source.day != target.day || source.startNode != target.startNode)) {
                     interaction.onMove(source, target)
@@ -144,7 +152,7 @@ internal fun BoxScope.GridSelectionOverlay(interaction: GridCourseInteraction) {
     val density = LocalDensity.current
     val left = interaction.left + interaction.days.indexOf(selection.day) * (interaction.width + interaction.gap)
     val moving = interaction.moving != null
-    val shape = RoundedCornerShape(10.dp)
+    val shape = ClassyShapes.rounded(10.dp)
     val scheme = MaterialTheme.colorScheme
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var modifier = Modifier.offset(with(density) { left.toDp() }, with(density) { first.top.toDp() })
@@ -152,14 +160,13 @@ internal fun BoxScope.GridSelectionOverlay(interaction: GridCourseInteraction) {
         .height(with(density) { (last.bottom - first.top).toDp() })
         .background(scheme.primaryContainer.copy(alpha = .88f), shape)
         .border(2.dp, scheme.primary, shape)
-        .onGloballyPositioned { coordinates = it }
+        .onPlaced { coordinates = it }
     if (!moving) {
         modifier = modifier
             .semantics {
                 contentDescription = "新增课程，第 ${selection.startNode}–${selection.endNode} 节"
                 onClick("填写课程") { interaction.onAdd(selection); interaction.clear(); true }
             }
-            // Stable key: updating the selection during a drag must not restart the detector.
             .pointerInput(interaction) {
                 detectTapGestures(onTap = {
                     interaction.selection?.let(interaction.onAdd)

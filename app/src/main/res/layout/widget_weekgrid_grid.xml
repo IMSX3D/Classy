@@ -18,7 +18,7 @@
     <!-- 左侧时间列：每节次一个格子，由工厂 addView 填充 -->
     <LinearLayout
         android:id="@+id/wg_timecol"
-        android:layout_width="34dp"
+        android:layout_width="@dimen/widget_grid_time_width"
         android:layout_height="wrap_content"
         android:orientation="vertical" />
 
@@ -27,8 +27,8 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_marginStart="1dp"
-        android:layout_marginEnd="1dp"
+        android:layout_marginStart="@dimen/widget_grid_day_margin"
+        android:layout_marginEnd="@dimen/widget_grid_day_margin"
         android:orientation="vertical" />
 
     <LinearLayout
@@ -36,8 +36,8 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_marginStart="1dp"
-        android:layout_marginEnd="1dp"
+        android:layout_marginStart="@dimen/widget_grid_day_margin"
+        android:layout_marginEnd="@dimen/widget_grid_day_margin"
         android:orientation="vertical" />
 
     <LinearLayout
@@ -45,8 +45,8 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_marginStart="1dp"
-        android:layout_marginEnd="1dp"
+        android:layout_marginStart="@dimen/widget_grid_day_margin"
+        android:layout_marginEnd="@dimen/widget_grid_day_margin"
         android:orientation="vertical" />
 
     <LinearLayout
@@ -54,8 +54,8 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_marginStart="1dp"
-        android:layout_marginEnd="1dp"
+        android:layout_marginStart="@dimen/widget_grid_day_margin"
+        android:layout_marginEnd="@dimen/widget_grid_day_margin"
         android:orientation="vertical" />
 
     <LinearLayout
@@ -63,8 +63,8 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_marginStart="1dp"
-        android:layout_marginEnd="1dp"
+        android:layout_marginStart="@dimen/widget_grid_day_margin"
+        android:layout_marginEnd="@dimen/widget_grid_day_margin"
         android:orientation="vertical" />
 
     <LinearLayout
@@ -72,8 +72,8 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_marginStart="1dp"
-        android:layout_marginEnd="1dp"
+        android:layout_marginStart="@dimen/widget_grid_day_margin"
+        android:layout_marginEnd="@dimen/widget_grid_day_margin"
         android:orientation="vertical" />
 
     <LinearLayout
@@ -81,7 +81,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_marginStart="1dp"
-        android:layout_marginEnd="1dp"
+        android:layout_marginStart="@dimen/widget_grid_day_margin"
+        android:layout_marginEnd="@dimen/widget_grid_day_margin"
         android:orientation="vertical" />
 </LinearLayout>

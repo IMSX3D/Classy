@@ -11,7 +11,6 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** 主界面/小组件共用"最近有课日"契约的纯 JVM 覆盖。 */
 class WeekDisplayWidgetContractTest {
     private fun course(day: Int, name: String, startWeek: Int = 1) = CourseEntity(
         id = day.toLong(), groupId = "g$day", tableId = 1, courseName = name,

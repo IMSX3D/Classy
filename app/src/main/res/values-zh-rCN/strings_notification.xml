@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_starts_in">还有 %1$d 分钟</string>
+    <string name="notification_minutes_short">%1$d 分钟</string>
+    <string name="notification_live_title">实时卡片</string>
+    <string name="notification_live_summary">Android 16 及以上系统允许时显示课程进度；关闭或不可用时，使用横幅提醒。</string>
+    <string name="notification_promotion_blocked">系统已关闭 Classy 的实时更新，目前使用横幅提醒。</string>
+    <string name="notification_promotion_settings">允许实时更新</string>
+    <string name="notification_before_class_preview">示例：\n高等数学\n%1$s</string>
+</resources>

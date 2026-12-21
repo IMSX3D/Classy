@@ -22,14 +22,15 @@ class WidgetPresetColumnsTest {
         }
         assertEquals(setOf("@+id/twoday_left_list", "@+id/twoday_right_list"), ids)
     }
-    @Test fun `compact and regular rows retain all required binding targets`() {
-        val required = setOf("@+id/widget_row_root", "@+id/widget_row_bar", "@+id/widget_row_name", "@+id/widget_row_meta", "@+id/widget_row_time")
-        for (name in listOf("widget_course_row", "widget_course_row_compact")) {
+    @Test fun `all course rows retain all required binding targets`() {
+        val required = setOf("@+id/widget_row_root", "@+id/widget_row_name", "@+id/widget_row_meta", "@+id/widget_row_time")
+        for (name in listOf("widget_course_row", "widget_course_row_compact", "widget_course_row_short")) {
             val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(main, "res/layout/$name.xml")).documentElement
             val nodes = root.getElementsByTagName("*")
             val ids = mutableSetOf(root.getAttribute("android:id"))
             for (i in 0 until nodes.length) ids.add((nodes.item(i) as Element).getAttribute("android:id"))
             assertTrue(name, ids.containsAll(required))
+            if (name != "widget_course_row_compact") assertTrue(name, "@+id/widget_row_bar" in ids)
         }
     }
 }

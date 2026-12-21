@@ -26,14 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.imsx3d.classy.R
 
-/**
- * issue#26 课程别名 — widget 编辑页「课程名显示」节。
- *
- * 全局一档: 所有小组件共享同一开关(渲染器无 widgetId, 渲染时读 AppPrefs —
- * 与 colorless/separator/vertPunct 同先例)。选中态遵循项目铁律:
- * primaryContainer 色块 + Check 图标, 无描边/无 OutlinedButton
- * (memory ui-blocks-no-border-rule)。
- */
 object WidgetEditAliasSection : WidgetEditSection {
     override val titleRes: Int = R.string.widget_edit_section_alias
 
@@ -47,8 +39,6 @@ object WidgetEditAliasSection : WidgetEditSection {
             )
             Spacer(modifier = Modifier.padding(top = 8.dp))
             SettingsGroupCard {
-                // The shared shell clips edge-to-edge row backgrounds to its rounded shape.
-                // Spacing belongs inside each row, never between the shell and its selection.
                 Column(modifier = Modifier.selectableGroup()) {
                     OptionRow(
                         label = stringResource(R.string.settings_name_original),
@@ -65,7 +55,6 @@ object WidgetEditAliasSection : WidgetEditSection {
         }
     }
 
-    /** 选中态 = primaryContainer 色块 + Check(与 WidgetEditScheduleSection.TableRow 同模式) */
     @Composable
     private fun OptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
         Row(

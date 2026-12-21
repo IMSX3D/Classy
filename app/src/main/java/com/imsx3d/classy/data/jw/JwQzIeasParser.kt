@@ -2,25 +2,6 @@ package com.imsx3d.classy.data.jw
 
 import org.jsoup.Jsoup
 
-/**
- * 强智 iEAS 网络版 (`/ieas2.1/...`) 解析器。
- *
- * 学校样本: 北京航空航天大学 (jwxt.buaa.edu.cn:7001/ieas2.1),
- *           同形态可能包含其他 iEAS 部署高校 (BUAA SOP cross-validated 2026-09-06)。
- *
- * 数据来源: `GET /ieas2.1/kbcx/queryGrkb` 返回 **HTML 表格** (不是 JSON),
- *           5 仓 cross-verified (APassbyDreg/BUAA_JW_Utils + SE2020-TopUnderstanding/
- *           BUAA-Campus-Tools-Backend + fondoger/buaa-teacher-evaluation +
- *           Cauchy1412/BUAAGetCourse + KKRainbow/JWOneShotEval)。
- *
- * 解析约定：优先读取 iEAS 课表行的 data-* 字段；无字段时回退到五列文本
- * (课程名、教师、教室、周次、时间)。公开上游确认了 queryGrkb HTML endpoint，
- * 但没有提交可再分发的真实课表页面，因此测试 fixture 使用同一字段契约的合成页面。
- *
- * 上游参考 (代码自写, 不复用):
- *   - SE2020-TopUnderstanding/BUAA-Campus-Tools-Backend web.py (Python, BeautifulSoup)
- *   - APassbyDreg/BUAA_JW_Utils (Python, requests + cookie)
- */
 class JwQzIeasParser(source: String) : JwParser(source) {
 
     override fun generateCourseList(): List<JwCourse> {

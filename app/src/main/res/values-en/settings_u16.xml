@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="u16_hidden_days_keep_courses">Hiding days does not delete classes</string>
+    <string name="u16_schedule_next_lesson">Next class</string>
+    <string name="u16_example_partial">Partial example: %1$d of %2$d enabled days</string>
+    <string name="u16_example_periods">First two periods only</string>
+    <string name="u16_example_course">%1$s class example</string>
+    <string name="u16_restore_group_scope">Restore defaults for %1$s</string>
+</resources>

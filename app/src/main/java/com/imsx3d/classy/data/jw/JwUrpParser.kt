@@ -1,23 +1,13 @@
+// Classy adaptation of WakeUp / dIT8Zv/WakeupSchedule_BUPT (Apache-2.0), Copyright YZune(杨增). See PARSERS_NOTICE.json.
 package com.imsx3d.classy.data.jw
 
 import org.jsoup.Jsoup
 
-/**
- * 老版 URP 教务系统解析器（HTML 表格版本）
- *
- * 数据来源：URP 综合教务（部分校）课表页用 HTML 表格展示，class 为
- *   "displayTag" 或 "table table-striped table-bordered"。
- * 表头：课程名/教师/星期/节次/周次/教学楼/教室/节数
- *
- * 基于 dIT8Zv/WakeupSchedule_BUPT (Apache-2.0) UrpParser.kt 简化而来
- * https://github.com/dIT8Zv/WakeupSchedule_BUPT/blob/master/app/src/main/java/com/suda/yzune/wakeupschedule/schedule_import/parser/UrpParser.kt
- */
 class JwUrpParser(source: String) : JwParser(source) {
 
     override fun generateCourseList(): List<JwCourse> {
         val result = arrayListOf<JwCourse>()
         val doc = Jsoup.parse(source)
-        // T10: URP 网格变体 (td[id='day_node'] + div.class_div) — 真实结构来自 urp_01.js
         val grid = parseUrpGrid(doc)
         if (grid.isNotEmpty()) return grid
 
@@ -28,7 +18,6 @@ class JwUrpParser(source: String) : JwParser(source) {
         if (tables.isEmpty()) return result
 
         for (table in tables) {
-            // 跳过非课表（第一行含"星期一"的是顶部信息行）
             if (table.text().contains("星期一")) continue
 
             val thead = table.getElementsByTag("thead").firstOrNull() ?: continue
@@ -56,7 +45,6 @@ class JwUrpParser(source: String) : JwParser(source) {
                     "教室" -> roomIdx = i
                 }
             }
-            // 周/节数列索引缺失时无法安全对齐列，跳过此表（避免 IndexOutOfBounds 崩溃）
             if (weekIdx == -1 || nodeIdx == -1 || nameIdx == -1) continue
 
             val tbody = table.getElementsByTag("tbody").firstOrNull() ?: continue
@@ -133,7 +121,6 @@ class JwUrpParser(source: String) : JwParser(source) {
             result += Triple(1, 20, 0)
             return result
         }
-        // 支持 "1-16周", "1-16周(单)", "2,4,6,8,10周"(逗号列表按上游 weekIntList2WeekBeanList 归并)
         val type = when {
             weekStr.contains('单') -> 1
             weekStr.contains('双') -> 2
@@ -147,7 +134,6 @@ class JwUrpParser(source: String) : JwParser(source) {
             val e = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: s
             result += Triple(s, e, type)
         } else if (cleaned.contains(',')) {
-            // 逗号列表: 归并成连续/单双周段 (T10 契约: "2,4,6,8,10周" → (2,10,type=2))
             val weeks = cleaned.split(',').mapNotNull { it.trim().toIntOrNull() }
             result += JwChengFangParser.weekIntList2WeekBeanList(weeks)
         } else {
@@ -157,10 +143,6 @@ class JwUrpParser(source: String) : JwParser(source) {
         return result
     }
 
-    /**
-     * T10: URP 网格变体解析 — td[id='<day>_<node>'] 定位, div.class_div 含 >=5 个 <p>:
-     * p[0]=课名, p[1]=星号占位, p[2]=教师, p[3]=周次串, p[4]=节次串, p[5]=教室(可选)
-     */
     private fun parseUrpGrid(doc: org.jsoup.nodes.Document): List<JwCourse> {
         val result = mutableListOf<JwCourse>()
         val gridTds = doc.select("td[id]") ?: return result
@@ -182,7 +164,6 @@ class JwUrpParser(source: String) : JwParser(source) {
                 val nodeStr = ps[4].text().trim()
                 val ranges = gridWeekRanges(weekStr)
                 if (ranges.isEmpty()) continue
-                // 节次串 "N-M节" → start/end
                 val nParts = nodeStr.replace("节", "").split("-")
                 val startNode = nParts.getOrNull(0)?.trim()?.toIntOrNull() ?: node
                 val endNode = nParts.getOrNull(1)?.trim()?.toIntOrNull() ?: startNode
@@ -199,7 +180,6 @@ class JwUrpParser(source: String) : JwParser(source) {
         return result
     }
 
-    /** 网格变体周次串: "1-16周" / "2-14周单周" / "1-8,10-17周" / "3-12周双周" → 归并段 */
     private fun gridWeekRanges(weekStr: String): List<Triple<Int, Int, Int>> {
         if (weekStr.isBlank()) return emptyList()
         val result = mutableListOf<Triple<Int, Int, Int>>()
@@ -220,7 +200,6 @@ class JwUrpParser(source: String) : JwParser(source) {
                 if (type == 0) {
                     result += Triple(s, e, 0)
                 } else {
-                    // 单/双周: 展开成奇/偶周序列再归并 ("2-14周单周" → (3,13,1))
                     val weeks = (s..e).filter { if (type == 1) it % 2 == 1 else it % 2 == 0 }
                     result += JwChengFangParser.weekIntList2WeekBeanList(weeks)
                 }
@@ -232,7 +211,6 @@ class JwUrpParser(source: String) : JwParser(source) {
         return result
     }
 
-    /** T8: displayTag = 100; table-striped = 90; urp grid td[id] = 100 */
     override fun confidence(): Int = when {
         Regex("""td[^>]+id="\d+_\d+"""").containsMatchIn(source) && source.contains("class_div") -> 100
         source.contains("displayTag") -> 100

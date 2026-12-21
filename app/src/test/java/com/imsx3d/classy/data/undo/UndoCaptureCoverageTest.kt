@@ -4,9 +4,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Architecture guard only: real rollback/undo behaviour is covered by RepositoryQualityTest.
- * Public writes must join atomicEdit, which captures once before any DAO change.
- */
 class UndoCaptureCoverageTest {
 
     private val source: String by lazy {
@@ -16,7 +13,6 @@ class UndoCaptureCoverageTest {
         ).first { it.isFile }.readText()
     }
 
-    /** 会写课表数据的公开方法 — 漏一个 capture, 对应动作的撤回按钮就消失一次。 */
     private val mustCapture = listOf(
         "insertTable", "updateTable", "updateTableRemappingCourses", "deleteTable",
         "insertCourse", "insertCourses", "insertCoursesKeepingGroups",
@@ -24,7 +20,6 @@ class UndoCaptureCoverageTest {
         "applyDiff", "deleteCourse", "deleteCourseGroup", "replaceCourses"
     )
 
-    /** 方法签名起点 → 下一个方法声明之间的源码段。 */
     private fun segmentOf(method: String): String {
         val start = Regex("""fun\s+$method\s*\(""").find(source)?.range?.first
             ?: error("ScheduleRepository 缺少方法 $method — 契约清单需同步")

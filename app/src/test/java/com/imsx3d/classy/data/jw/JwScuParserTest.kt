@@ -13,24 +13,16 @@ class JwScuParserTest {
     @Test
     fun `parses SCU courses - total count is correct`() {
         val courses = JwScuParser(loadJson()).generateCourseList()
-        // 4 timeAndPlace entries:
-        //   1-16周 (连续)     → 1 entry
-        //   2-15周 (连续)     → 1 entry
-        //   2,4,6,8,10,12,14,16 (离散8周) → 8 entries
-        //   1-16周 (连续)     → 1 entry
-        // 总计 1+1+8+1 = 11
         assertEquals(11, courses.size)
     }
 
     @Test
     fun `parses SCU courses - 高等数学 maps to correct fields`() {
         val math = JwScuParser(loadJson()).generateCourseList().first { it.name == "高等数学" }
-        // raw classDay=0 → day=1 (Monday)
         assertEquals(1, math.day)
         assertEquals(1, math.startNode)
-        assertEquals(2, math.endNode)  // start=1, continuing=2, endNode = 1+2-1 = 2
+        assertEquals(2, math.endNode)
         assertEquals("王教授", math.teacher)
-        // room: teachingBuildingName + classroomName = 江安校区一教A楼301
         assertEquals("江安校区一教A楼301", math.room)
         assertEquals(1, math.startWeek)
         assertEquals(16, math.endWeek)
@@ -50,20 +42,18 @@ class JwScuParserTest {
     @Test
     fun `parses SCU courses - 离散周 2,4,6,8,10,12,14,16 expands to eight entries`() {
         val lab = JwScuParser(loadJson()).generateCourseList().filter { it.name == "数据结构实验" }
-        // 离散周 (按 Sleepy 约定) 每周 1 entry
         assertEquals(8, lab.size)
         assertEquals(5, lab.first().day)
         assertEquals(7, lab.first().startNode)
         val weeks = lab.map { it.startWeek }.sorted()
         assertEquals(listOf(2, 4, 6, 8, 10, 12, 14, 16), weeks)
-        // 每个 entry 是单周范围 (startWeek=endWeek=week)
         assertTrue(lab.all { it.startWeek == it.endWeek })
     }
 
     @Test
     fun `parses SCU courses - 英语口语 weekday 2 nodes 9-10`() {
         val eng = JwScuParser(loadJson()).generateCourseList().first { it.name == "英语口语" }
-        assertEquals(2, eng.day)  // raw 1 → 2
+        assertEquals(2, eng.day)
         assertEquals(9, eng.startNode)
         assertEquals(10, eng.endNode)
         assertEquals("望江校区外语楼501", eng.room)
@@ -71,8 +61,6 @@ class JwScuParserTest {
 
     @Test
     fun `parses SCU courses - weekDescription single week marker kept as type 1`() {
-        // weekDescription 真实含 "3-9周单" 形态 (上游 timetable.json 资产实证);
-        // 单/双信息在线协议并未丢失 — 保留 type 并做端点修正
         val json = """
         {
           "dateList": [{"selectCourseList": [{
@@ -102,7 +90,6 @@ class JwScuParserTest {
         """.trimIndent()
         val courses = JwScuParser(json).generateCourseList()
         assertEquals(1, courses.size)
-        // 单周=奇数, 起点 2 偶 → 校正 3
         assertEquals(3, courses.first().startWeek)
         assertEquals(15, courses.first().endWeek)
         assertEquals(1, courses.first().type)
@@ -139,7 +126,6 @@ class JwScuParserTest {
         """.trimIndent()
         val courses = JwScuParser(json).generateCourseList()
         assertEquals(1, courses.size)
-        // 双周=偶数, 起点 1 奇 → 校正 2
         assertEquals(2, courses.first().startWeek)
         assertEquals(16, courses.first().endWeek)
         assertEquals(2, courses.first().type)

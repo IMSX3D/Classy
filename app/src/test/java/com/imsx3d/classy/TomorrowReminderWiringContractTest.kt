@@ -5,11 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * 前一晚预告和当天提醒只有目标日期、触发时间不同；无课时两者都必须发送摘要。
- *
- * 这是纯 JVM 契约测试，避免通知接收器的 Android 依赖掩盖调度语义回归。
- */
 class TomorrowReminderWiringContractTest {
 
     private fun schedulerSource(): String =

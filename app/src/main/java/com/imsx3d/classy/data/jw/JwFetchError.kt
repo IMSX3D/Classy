@@ -4,21 +4,10 @@ import android.content.Context
 import com.imsx3d.classy.R
 import org.json.JSONObject
 
-/**
- * T11: WebView 内 fetch 模式的错误分类与桥协议。
- *
- * ZF_NEW_FETCH_JS 与 QZ_FETCH_JS 把错误分成四类
- * (会话过期 / 解析失败 / 网络异常 / 学期无课)，而不是笼统 ok:false。
- * when over sealed class 强制穷尽，switch 漏分支编译期就会报错。
- */
 sealed class FetchErrorKind {
-    /** 后端返回 HTML 登录页 / 302 CAS / JSON.parse 抛异常 —— 文案:重新登录 */
     object SessionExpired : FetchErrorKind()
-    /** 拿到数据但 Jw*Parser 报 0 课 + 后端不是登录页 —— 文案:可能未到课表页 */
     object ParseFailed : FetchErrorKind()
-    /** fetch reject / HTTP 4xx/5xx / TypeError —— 文案:网络异常 */
     object Network : FetchErrorKind()
-    /** 拿到数据且 parser 出 0 门但响应里明确说"本学期无课" —— 文案:切换学期 */
     object Empty : FetchErrorKind()
 }
 

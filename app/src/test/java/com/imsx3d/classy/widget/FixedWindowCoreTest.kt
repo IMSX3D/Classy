@@ -7,18 +7,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 纯 JVM 契约测试: [FixedWindowCore] — FIXED 窗口(默认不滚动)核心算法。
- *
- * 设计文稿 widget-redesign-2026-09 §3 不变量逐条锁死:
- * 空天 / ALL_DONE 公共闸(含 fits 少课) / 进行中锚点 / 边界分钟 / 锚行超高保留 /
- * 行原子 / HEAD 过去日 / 页脚 best-effort(0 行回退) / 节次 vs 分钟口径。
- */
 class FixedWindowCoreTest {
 
-    // ---- fixtures ----
 
-    /** ownTime 课: effectiveCourseTime 直读 startTime/endTime, 分钟完全受控。 */
     private fun course(
         id: Long,
         day: Int = 1,
@@ -46,7 +37,6 @@ class FixedWindowCoreTest {
         return p[0].toInt() * 60 + p[1].toInt()
     }
 
-    // ---- 不变量 1: 空天 ----
 
     @Test
     fun `empty rows yields empty result and no status`() {
@@ -56,11 +46,9 @@ class FixedWindowCoreTest {
         assertFalse(r.footer)
     }
 
-    // ---- 不变量 2: ALL_DONE 公共闸 (评审 #4: fits 少课场景也必须触发) ----
 
     @Test
     fun `all done fires even when everything fits`() {
-        // 2 节课全下课, availH 富余(fits 分支) — 状态行仍必须出现
         val e = entriesOf(
             listOf(course(1, start = "08:00", end = "09:40")),
             listOf(course(2, startNode = 3, start = "10:00", end = "11:40"))
@@ -72,7 +60,6 @@ class FixedWindowCoreTest {
 
     @Test
     fun `unparseable end time blocks all done and falls back to head`() {
-        // ownTime 但起止时间为空串 → 分钟不可解析 → 不得谎报已结束
         val broken = course(9, start = "", end = "")
         val rows = ConflictLayoutEngine.weekLaneRows(listOf(broken))
         val e = FixedWindowCore.entriesOf(rows, null) { 38f }
@@ -81,7 +68,6 @@ class FixedWindowCoreTest {
         assertEquals("不可解析 → HEAD 兜底, 首行可见", 1, r.visible.size)
     }
 
-    // ---- 不变量 3: 进行中锚点 + 边界分钟 ----
 
     @Test
     fun `anchor is first row still running at now`() {
@@ -112,7 +98,6 @@ class FixedWindowCoreTest {
             listOf(course(2, startNode = 3, start = "10:00", end = "11:40")),
             listOf(course(3, startNode = 5, start = "14:00", end = "15:40"))
         )
-        // availH 只够 1 行, 进行中在第 2 行 — 可视段必须是第 2 行本身
         val r = FixedWindowCore.window(e, 38f, FixedWindowCore.Mode.TIME_WINDOW, h("10:30"))
         assertEquals(1, r.visible.size)
         assertEquals(2L, r.visible.single().row.courses.single().id)
@@ -131,11 +116,9 @@ class FixedWindowCoreTest {
         assertEquals(2L, r.visible.single().row.courses.single().id)
     }
 
-    // ---- 不变量 5: 行原子 (冲突行整行进整行出) ----
 
     @Test
     fun `conflict row is atomic unit`() {
-        // 冲突行(两课并排)高=38, 其后一行 38; availH=38 → 冲突行整行保留, 第 2 行整行出局
         val conflict = listOf(
             course(1, startNode = 1, step = 2, start = "10:00", end = "11:40"),
             course(2, startNode = 2, step = 2, start = "10:00", end = "11:40")
@@ -150,7 +133,6 @@ class FixedWindowCoreTest {
         assertEquals("hiddenAhead 按课程数计", 1, r.hiddenAheadCourses)
     }
 
-    // ---- 不变量 4: HEAD 过去/未来日 ----
 
     @Test
     fun `head mode starts from first row`() {
@@ -162,7 +144,6 @@ class FixedWindowCoreTest {
         assertEquals(1L, r.visible.single().row.courses.single().id)
     }
 
-    // ---- 不变量 8: 页脚 best-effort ----
 
     @Test
     fun `footer appears when rows are hidden`() {
@@ -171,7 +152,6 @@ class FixedWindowCoreTest {
             listOf(course(2, startNode = 3, start = "10:00", end = "11:40")),
             listOf(course(3, startNode = 5, start = "14:00", end = "15:40"))
         )
-        // availH = 2 行 + 1 gap + 页脚 20 → 2 行 + 页脚, 1 课隐藏
         val r = FixedWindowCore.window(e, 38f + 10f + 38f + 20f, FixedWindowCore.Mode.HEAD, null, gapDp = 10f)
         assertEquals(2, r.visible.size)
         assertTrue(r.footer)
@@ -184,7 +164,6 @@ class FixedWindowCoreTest {
             listOf(course(1, start = "08:00", end = "09:40")),
             listOf(course(2, startNode = 3, start = "10:00", end = "11:40"))
         )
-        // availH 恰好 1 行: 预留 20dp 页脚后 0 行 → 必须丢页脚保 1 行 (S 档真实场景)
         val r = FixedWindowCore.window(e, 38f, FixedWindowCore.Mode.HEAD, null)
         assertEquals("永不出现纯页脚 0 行", 1, r.visible.size)
         assertFalse(r.footer)
@@ -208,17 +187,13 @@ class FixedWindowCoreTest {
             listOf(course(1, start = "08:00", end = "09:40")),
             listOf(course(2, startNode = 3, start = "10:00", end = "11:40"))
         )
-        // 72dp: 38+38=76 > 72 → 只 1 行; 76dp → 2 行
         assertEquals(1, FixedWindowCore.window(e, 72f, FixedWindowCore.Mode.HEAD, null).visible.size)
         assertEquals(2, FixedWindowCore.window(e, 76f, FixedWindowCore.Mode.HEAD, null).visible.size)
     }
 
-    // ---- 评审 #5: 节次 vs 分钟口径 (调休 ownTime 与节次序倒挂) ----
 
     @Test
     fun `anchor uses real minutes not node order`() {
-        // 调休: 节次 1 的课挪到 14:00(ownTime), 节次 3 的课照常 08:00 —
-        // 行序(节次) = [14:00 课, 08:00 课]; now=08:30 进行中=08:00 课 → 锚点必须是它, 不是行首
         val moved = course(1, startNode = 1, start = "14:00", end = "15:40")
         val normal = course(2, startNode = 3, start = "08:00", end = "09:40")
         val spans = ConflictLayoutEngine.weekLaneRows(listOf(moved, normal))
@@ -238,7 +213,6 @@ class FixedWindowCoreTest {
         assertEquals("无进行中 → 最近将来(09:00)而非行首(14:00)", 2L, r.visible.first().row.courses.single().id)
     }
 
-    // ---- 行时间派生 ----
 
     @Test
     fun `row minutes are min start and max end over courses`() {

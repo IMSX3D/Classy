@@ -13,14 +13,12 @@ import com.imsx3d.classy.R
 import com.imsx3d.classy.ui.component.DialogActionButtons
 import com.imsx3d.classy.ui.theme.SleepyTheme
 
-/** The user's choice when leaving an import that may contain recoverable work. */
 enum class ExitDraftChoice {
     Continue,
     KeepDraft,
     DeleteDraft,
 }
 
-/** Minimal state needed by the exit confirmation flow; persistence is deliberately outside it. */
 data class ExitDraftState(
     val activeImport: Boolean = false,
     val confirmationVisible: Boolean = false,
@@ -43,9 +41,6 @@ data class ExitDraftReduction(
     val outcome: ExitDraftOutcome,
 )
 
-/**
- * Pure exit reducer. It does not save or delete anything; callers own those side effects.
- */
 fun reduceExitDraftState(
     state: ExitDraftState,
     event: ExitDraftEvent,
@@ -66,38 +61,22 @@ fun reduceExitDraftState(
     }
 }
 
-/**
- * UI-only confirmation surface. Draft persistence is supplied by the caller for later integration.
- * 2026-09-16 用户: 三个裸 TextButton 既不同排又无色块背景 — 换 DialogActionButtons
- * 三键等宽色块一行排 (继续/留草稿=secondaryContainer, 退出并删除草稿=errorContainer)。
- */
 @Composable
 fun ExitDraftConfirmationDialog(
     onContinue: () -> Unit,
-    onKeepDraft: () -> Unit,
-    onDeleteDraft: () -> Unit,
+    onKeepDraft: suspend () -> Unit,
+    onDeleteDraft: suspend () -> Unit,
+    onFinished: () -> Unit = {},
 ) {
-    AlertDialog(
-        onDismissRequest = onContinue,
-        title = { Text(stringResource(R.string.jw_import_exit_title)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.jw_import_exit_message))
-                Spacer(Modifier.height(20.dp))
-                // 继续(第三位 secondary) / 留草稿(dismiss 位 secondary) / 退出并删除(confirm 位 destructive)
-                DialogActionButtons(
-                    confirmText = stringResource(R.string.jw_import_exit_delete_draft),
-                    onConfirm = onDeleteDraft,
-                    dismissText = stringResource(R.string.jw_import_exit_continue),
-                    onDismiss = onContinue,
-                    thirdText = stringResource(R.string.jw_import_exit_keep_draft),
-                    onThird = onKeepDraft,
-                    thirdDestructive = false,
-                    destructive = true
-                )
-            }
-        },
-        confirmButton = {},
-        dismissButton = {}
-    )
+    val state = com.imsx3d.classy.ui.classy.rememberClassyOverlayState(initiallyOpen = true)
+    com.imsx3d.classy.ui.classy.ClassyDialog(state,
+        title = stringResource(R.string.jw_import_exit_title),
+        body = stringResource(R.string.jw_import_exit_message),
+        confirmLabel = stringResource(R.string.jw_import_exit_keep_draft),
+        cancelLabel = stringResource(R.string.jw_import_exit_delete_draft),
+        onConfirm = { onKeepDraft() }, onSecondary = { onDeleteDraft() }, secondaryDestructive = true,
+        onClosedWithReason = { reason ->
+            if (reason == com.imsx3d.classy.ui.classy.ClassyDialogCloseReason.Dismiss) onContinue()
+            else onFinished()
+        })
 }

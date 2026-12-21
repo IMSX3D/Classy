@@ -9,9 +9,9 @@ import java.io.ByteArrayInputStream
 import java.time.LocalDate
 
 class QualityRegressionTest {
-    private val start = "2025-12-29" // Monday; Jan 1 belongs to odd week 1
+    private val start = "2025-12-29"
     private val source = LocalDate.parse("2026-01-01")
-    private val target = LocalDate.parse("2026-01-11") // Sunday of even week 2
+    private val target = LocalDate.parse("2026-01-11")
     private val transfer = listOf(HolidayTransferEntry(source, target, "holiday"))
     private fun course(id: Long, day: Int, type: Int = 0) = CourseEntity(
         id = id, tableId = 1, groupId = "g$id", courseName = "Course $id", day = day,
@@ -92,15 +92,15 @@ class QualityRegressionTest {
     }
 
     @Test fun missingAbiOrEmptyAssetCannotBeDownloaded() {
-        val missing = parseReleaseJson("""{"tag_name":"v0.0.9","assets":[]}""", "0.0.8", "arm64-v8a")
+        val missing = selectRelease(sequenceOf(org.json.JSONObject("""{"tag_name":"v0.0.9","assets":[]}""")), "0.0.8", "arm64-v8a", UpdateChannel.Stable)
         assertTrue(missing.isUpdateAvailable)
         assertFalse(missing.canDownload)
-        val wrongAbi = parseReleaseJson("""{"tag_name":"v0.0.9","assets":[{"name":"app-x86_64-release.apk","browser_download_url":"https://example.com/app.apk"}]}""", "0.0.8", "arm64-v8a")
+        val wrongAbi = selectRelease(sequenceOf(org.json.JSONObject("""{"tag_name":"v0.0.9","assets":[{"name":"app-x86_64-release.apk","browser_download_url":"https://example.com/app.apk"}]}""")), "0.0.8", "arm64-v8a", UpdateChannel.Stable)
         assertFalse(wrongAbi.canDownload)
     }
 
     @Test fun validAssetEnablesDownloadAndInvalidUrlsAreRejected() {
-        val available = parseReleaseJson("""{"tag_name":"v0.0.9","assets":[{"name":"app-arm64-v8a-release.apk","browser_download_url":"https://example.com/app.apk"}]}""", "0.0.8", "arm64-v8a")
+        val available = selectRelease(sequenceOf(org.json.JSONObject("""{"tag_name":"v0.0.9","assets":[{"name":"app-arm64-v8a-release.apk","browser_download_url":"https://example.com/app.apk"}]}""")), "0.0.8", "arm64-v8a", UpdateChannel.Stable)
         assertTrue(available.canDownload)
         listOf("", "file:///tmp/app.apk", "javascript:alert(1)", "https://", "http://example.com/app.apk").forEach {
             assertFalse(it, isValidDownloadUrl(it))

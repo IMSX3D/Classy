@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** C2 issue#40: 绑定不覆盖用户作息, 解绑恢复首次绑定前快照。 */
 class TimeTableBindingSnapshotTest {
 
     private fun table(

@@ -10,7 +10,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** Serializes explicit editor actions. Callers navigate only inside the successful action. */
 internal class EditorActionState(private val failureMessage: String) {
     var busy by mutableStateOf(false)
         private set

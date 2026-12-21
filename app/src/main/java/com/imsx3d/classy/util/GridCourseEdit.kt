@@ -13,7 +13,6 @@ data class GridSelection(val day: Int, val startNode: Int, val endNode: Int) {
     val step: Int get() = endNode - startNode + 1
 }
 
-/** All coordinates use the grid body's coordinate system, including weighted gap rows. */
 data class GridHitRow(val node: Int?, val top: Float, val bottom: Float, val edge: Boolean = false)
 
 object GridCourseGeometry {
@@ -31,7 +30,6 @@ object GridCourseGeometry {
         val first = minOf(anchor, end)
         val last = maxOf(anchor, end)
         if (last - first > nodes.size || (first..last).any { it !in nodes }) return null
-        // Edge slots are independent meetings, never a bridge into standard periods.
         if (first <= 0 && first != last) return null
         return GridSelection(day, first, last)
     }
@@ -39,7 +37,6 @@ object GridCourseGeometry {
 
 enum class CourseMoveScope { THIS_WEEK, THIS_AND_FUTURE }
 
-/** A single row is the selected meeting; other meetings in its group are untouched. */
 object CourseMovePlanner {
     data class Plan(val retained: List<CourseEntity>, val moved: List<CourseEntity>, val rows: List<CourseEntity>)
     fun plan(

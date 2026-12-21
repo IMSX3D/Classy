@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_preview_contents">Review sharing contents</string>
+    <string name="diag_preview_close">Close preview</string>
+    <string name="diag_preview_back">Back to files</string>
+    <string name="diag_preview_truncated">Showing the first 100,000 characters. Copy to get the full text.</string>
+    <string name="diag_private_report">Private security report</string>
+    <string name="diag_private_report_detail">Use private security reporting for vulnerabilities, credentials or personal information. You fill out and submit the report on the website.</string>
+</resources>

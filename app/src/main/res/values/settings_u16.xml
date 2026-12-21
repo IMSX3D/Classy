@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="u16_hidden_days_keep_courses">隐藏日期不会删除课程</string>
+    <string name="u16_schedule_next_lesson">下一节</string>
+    <string name="u16_example_partial">局部示例：显示 %2$d 个启用日中的 %1$d 个</string>
+    <string name="u16_example_periods">仅示例前两节</string>
+    <string name="u16_example_course">%1$s的课程示例</string>
+    <string name="u16_restore_group_scope">恢复「%1$s」的默认设置</string>
+</resources>

@@ -3,23 +3,6 @@ package com.imsx3d.classy.ui.screen.imports
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * SWJTU YETHAN 微信扫码登录卡壳 (2026-09-16 用户复测报告) 契约锁。
- *
- * 用户动线: 选西南交通大学 → WebView 打开 yhxt.swjtu.edu.cn → 教学平台登录页
- * 提供「账号密码」与「微信扫码」双通道。用户走微信扫码, 停在二维码页点导入
- * → 旧实现只报「未取到登录凭据，请先登录逐专平台后再点导入」, 用户不知要
- * 切回密码通道还是等扫码完成 → 体感「卡在微信界面, 只抓了登录页面」。
- *
- * 契约 (YETHAN_FETCH_JS 必须):
- *  - ytoken 缺失时按页面标记区分三种状态给出精确指引:
- *      ① 微信扫码页 (「使用微信扫一扫登录」/「微信登录」) → 指引扫码完成或切换账号密码
- *      ② 账号密码页 (type="password" 表单) → 指引输入学号密码完成登录
- *      ③ 其余 → 保留通用「请先登录逐专平台」文案
- *  - 登录成功后 localStorage ytoken + T (login-cas.js LOGIN_EXPIRED 双键) 都在
- *    同一 yhxt.swjtu.edu.cn 源上, hostname 闸不变。
- *  - config 抓取沿用 /yethan/common-config (2026-09-15 采集包 yethan_common-config.json 实锤)。
- */
 class JwYethanWebViewContractTest {
 
     private val source: String = sequenceOf(
@@ -92,8 +75,6 @@ class JwYethanWebViewContractTest {
 
     @Test
     fun yethanConfig_is_consumed_into_periods_and_termStartDate() {
-        // 死载荷治理: YETHAN fetch 抓的 common-config 必须被 handleWiseduResult 消费 —
-        // termLessonStr 拆 HH:MM-HH:MM 槽填 periods, termStartDate 填 startDate。
         val handleStart = source.indexOf("val handleWiseduResult")
         assertTrue("handleWiseduResult missing", handleStart >= 0)
         val handler = source.substring(handleStart, source.indexOf("private fun", handleStart).let { if (it < 0) source.length else it })

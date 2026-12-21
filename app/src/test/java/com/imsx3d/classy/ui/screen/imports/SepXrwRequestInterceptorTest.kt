@@ -5,17 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * SepXrwRequestInterceptor 纯函数单测 — UCAS #18 SEP SSO 域 XRW 剥离代理。
- * sep.ucas.ac.cn filter 对带 X-Requested-With 的请求返 401 JSON, WebView 每请求
- * 强制带 <包名> 作该头 → App 内 SEP 登录链断。代理仅拦 SEP 域 GET。
- *
- * 平迁自原 `SepXrwStripInterceptorTest` — 业务逻辑零变更, 仅 class 名随实现重命名
- * (object → class implements JwRequestInterceptor, 静态成员进 companion object)。
- */
 class SepXrwRequestInterceptorTest {
 
-    // ---------- shouldProxy: 拦截门 ----------
 
     @Test
     fun shouldProxy_sepGet_true() {
@@ -29,13 +20,11 @@ class SepXrwRequestInterceptorTest {
 
     @Test
     fun shouldProxy_postPassthrough_false() {
-        // POST /slogin 登录端点实测与 XRW 无关 (空凭据带/不带该头同为 403) → 放行原生
         assertFalse(SepXrwRequestInterceptor.shouldProxy("sep.ucas.ac.cn", "POST"))
     }
 
     @Test
     fun shouldProxy_otherHosts_false() {
-        // xkgo.ucas.ac.cn:3000 实测不检查 XRW (带该头仍 200 HTML) → 不代理
         assertFalse(SepXrwRequestInterceptor.shouldProxy("xkgo.ucas.ac.cn", "GET"))
         assertFalse(SepXrwRequestInterceptor.shouldProxy("jwxt.example.edu", "GET"))
     }
@@ -46,7 +35,6 @@ class SepXrwRequestInterceptorTest {
         assertFalse(SepXrwRequestInterceptor.shouldProxy("sep.ucas.ac.cn", null))
     }
 
-    // ---------- contentTypeParts ----------
 
     @Test
     fun contentType_html_withCharset() {
@@ -89,7 +77,6 @@ class SepXrwRequestInterceptorTest {
         assertEquals("utf-8", enc)
     }
 
-    // ---------- resolveRedirect ----------
 
     @Test
     fun resolveRedirect_absoluteLocation() {

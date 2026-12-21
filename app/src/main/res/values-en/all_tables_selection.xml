@@ -1,0 +1,4 @@
+<resources>
+    <string name="all_tables_current">Current</string>
+    <string name="all_tables_current_start_date">Current · Start: %1$s</string>
+</resources>

@@ -6,12 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Pure-JVM tests for [WidgetBindingCore] — the Android-free binding logic.
- * Behavioral coverage of the [WidgetBindingStore] Android facade (load/save
- * to SharedPreferences) is implicitly covered by Android SDK contract;
- * the Android wrapper is a one-liner per core operation.
- */
 class WidgetBindingCoreTest {
 
     @Test
@@ -61,7 +55,7 @@ class WidgetBindingCoreTest {
                 "app_widget_1" to 100L,
                 "app_widget_2" to 200L,
                 "other_key" to 999L,
-                "app_widget_abc" to 1L // non-int id — ignored
+                "app_widget_abc" to 1L
             )
         )
         assertEquals(setOf(1, 2), parsed.keys)
@@ -76,8 +70,6 @@ class WidgetBindingCoreTest {
 
     @Test
     fun `key with negative id still round-trips`() {
-        // AppWidget ids are non-negative in practice, but the store must not
-        // crash on a malformed input; ensure round-trip stability.
         val data = mutableMapOf<String, Long>()
         WidgetBindingCore.write(data, -1, 5L)
         assertEquals("app_widget_-1", WidgetBindingCore.key(-1))
@@ -86,7 +78,6 @@ class WidgetBindingCoreTest {
 
     @Test
     fun `WidgetBindingStore exposes the expected public API`() {
-        // Compile-time API contract; reflection just gives us a sanity check.
         val methods = WidgetBindingStore::class.java.declaredMethods.map { it.name }.toSet()
         assertNotNull(methods)
         assertTrue("get missing", "get" in methods)
@@ -95,7 +86,6 @@ class WidgetBindingCoreTest {
         assertTrue("getAll missing", "getAll" in methods)
     }
 
-    // ---- resolveBoundTableId (lazy invalidation helper) ----
 
     @Test
     fun `resolveBoundTableId returns null when binding is null`() {
@@ -105,8 +95,6 @@ class WidgetBindingCoreTest {
 
     @Test
     fun `resolveBoundTableId returns null when loader returns null (deleted table)`() {
-        // Simulating a table that was deleted after the binding was created.
-        // The lookup closure returning null is the signal.
         val result = WidgetBindingCore.resolveBoundTableId(42L) { _ -> null }
         assertNull(result)
     }
@@ -130,16 +118,11 @@ class WidgetBindingCoreTest {
 
     @Test
     fun `WidgetTableResolver exposes resolveBoundTable`() {
-        // The body of resolveBoundTable is a thin wrapper around
-        // WidgetBindingCore.resolveBoundTableId which is covered by the unit
-        // tests above. This pin just guards against accidental removal of the
-        // Android facade method that loadDataSync will call from each receiver.
         val method = com.imsx3d.classy.widget.WidgetTableResolver::class.java
             .declaredMethods.firstOrNull { it.name == "resolveBoundTable" }
         assertNotNull("resolveBoundTable must exist on WidgetTableResolver", method)
     }
 
-    // ---- sentinel 0L round-trip (issue #24 F1 R2: binding persists by widget id) ----
 
     @Test
     fun `first-add sentinel 0L round-trips as 0L by widget id`() {
@@ -150,14 +133,8 @@ class WidgetBindingCoreTest {
 
     @Test
     fun `sentinel survives the load-parse cycle (restart persistence)`() {
-        // Simulates an app restart: the written map is persisted to prefs,
-        // reloaded raw, and re-parsed. The sentinel must survive as 0L so the
-        // configure activity counts the widget as already-added (R5) and the
-        // edit screen shows follow-default instead of table id 0.
         val persisted = mutableMapOf<String, Long>()
         WidgetBindingCore.write(persisted, 42, 0L)
-        // SharedPreferences returns the raw string-keyed map verbatim; parseAll
-        // is the only transformation between prefs and the by-id view.
         val parsedById = WidgetBindingCore.parseAll(persisted)
         assertEquals(0L, parsedById[42])
     }
@@ -165,8 +142,8 @@ class WidgetBindingCoreTest {
     @Test
     fun `explicit binding and sentinel coexist keyed by different ids`() {
         val data = mutableMapOf<String, Long>()
-        WidgetBindingCore.write(data, 42, 0L) // follow default
-        WidgetBindingCore.write(data, 43, 7L) // explicit table 7
+        WidgetBindingCore.write(data, 42, 0L)
+        WidgetBindingCore.write(data, 43, 7L)
         assertEquals(0L, WidgetBindingCore.read(data, 42))
         assertEquals(7L, WidgetBindingCore.read(data, 43))
     }

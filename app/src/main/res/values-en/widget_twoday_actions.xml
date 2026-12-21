@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_twoday_show_completed">Show %1$d</string>
+    <string name="widget_twoday_hide_completed">Hide %1$d</string>
+</resources>

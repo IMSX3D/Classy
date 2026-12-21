@@ -1,0 +1,12 @@
+<resources>
+    <string name="settings_period_axis">Period labels</string>
+    <string name="settings_course_time">Time on class cards</string>
+    <string name="settings_grid_divider">Grid dividers</string>
+    <string name="course_time_until">Until %1$s</string>
+    <string name="course_time_starts">Starts %1$s</string>
+    <string name="course_time_range">%1$s–%2$s</string>
+    <string name="course_period_detail">Periods %1$s</string>
+    <string-array name="period_axis_styles"><item>Periods only</item><item>Periods first</item><item>Times first</item><item>Times only</item></string-array>
+    <string-array name="course_time_modes"><item>Off</item><item>Current and next</item><item>All</item></string-array>
+    <string-array name="grid_divider_modes"><item>None</item><item>Sections</item><item>Each period</item></string-array>
+</resources>

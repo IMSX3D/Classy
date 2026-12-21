@@ -1,0 +1,8 @@
+<resources>
+    <string name="grid_pinch_save_hint">Pinch vertically on the timetable. Row height saves when you lift your fingers.</string>
+    <string name="grid_info_hint">Show both when space allows. If the preferred field is empty, show the other one.</string>
+    <string name="grid_room_first">Room first</string>
+    <string name="grid_teacher_first">Teacher first</string>
+    <string name="grid_room_only">Room only</string>
+    <string name="grid_teacher_only">Teacher only</string>
+</resources>

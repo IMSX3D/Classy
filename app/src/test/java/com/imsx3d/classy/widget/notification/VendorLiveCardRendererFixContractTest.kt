@@ -5,13 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * Cross-checked protocol contract test. Locks the post-review fixes:
- * vivo operation flips 0→1 on update, clickResp is sent, baseInfos.progress
- * is gone (use infos.progress), shortInfos has image/icon, capsule has icon,
- * Meizu capsule has icon + colors. Xiaomi uses the standard progress path;
- * private focus payloads are covered by VendorLiveCardRendererExtrasTest.
- */
 class VendorLiveCardRendererFixContractTest {
 
     private val source: String

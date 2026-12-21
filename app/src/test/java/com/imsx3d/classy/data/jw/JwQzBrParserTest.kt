@@ -15,10 +15,8 @@ class JwQzBrParserTest {
     fun `parses qz_br normal fixture - 8 courses with multi segment and multi section`() {
         val html = loadFixture("timetable_qzbr_normal.html")
         val courses = JwQzBrParser(html).generateCourseList()
-        // expected.json: courseCount=8, 含同格双课与逗号多段
         assertEquals(8, courses.size)
 
-        // 高等数学 / 周一第1-2节 / 1-16周
         val highMath = courses[0]
         assertEquals("高等数学", highMath.name)
         assertEquals("张老师", highMath.teacher)
@@ -30,7 +28,6 @@ class JwQzBrParserTest {
         assertEquals(16, highMath.endWeek)
         assertEquals(0, highMath.type)
 
-        // 计算机网络 5-15,17 逗号多段应拆两条
         val networking = courses.filter { it.name == "计算机网络" }
         assertEquals(2, networking.size)
         assertEquals(5, networking[0].startWeek)
@@ -48,7 +45,6 @@ class JwQzBrParserTest {
 
     @Test
     fun `parses qz_br login page throws JwParseException`() {
-        // T8 契约: QzBr 继承 JwQzParser, 缺 #kbtable 抛 JwParseException
         val html = loadFixture("login_page.html")
         try {
             JwQzBrParser(html).generateCourseList()
@@ -60,8 +56,6 @@ class JwQzBrParserTest {
 
     @Test
     fun `qz_br course name is clean when span structure is used`() {
-        // 区别于基础 QzParser.parseCourseName 用 substringBefore('<font')
-        // 在 span 结构上得整段污染，qz_br 改用 substringBefore('<br>') 得干净课名
         val html = """
 <html><body>
 <table id="kbtable">
@@ -80,7 +74,7 @@ class JwQzBrParserTest {
         """.trimIndent()
         val courses = JwQzBrParser(html).generateCourseList()
         assertEquals(1, courses.size)
-        assertEquals("测试课程", courses[0].name)  // 不是 "测试课程 王老师 C301 1-16(周)"
+        assertEquals("测试课程", courses[0].name)
         assertEquals("王老师", courses[0].teacher)
         assertEquals("C301", courses[0].room)
     }

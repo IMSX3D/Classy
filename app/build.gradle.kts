@@ -1,5 +1,7 @@
 import org.gradle.api.tasks.testing.Test
 import java.util.Properties
+import java.security.KeyStore
+import java.security.MessageDigest
 import groovy.json.JsonSlurper
 
 plugins {
@@ -11,24 +13,17 @@ plugins {
 
 android {
     namespace = "com.imsx3d.classy"
-    compileSdk = 37
+    // SDK 仓库现以 platforms;android-37.0 发布（api-level 37.0），旧写法 compileSdk = 37 找的是 android-37
+    compileSdk { version = release(37) { minorApiLevel = 0 } }
     sourceSets.getByName("androidTest").assets.srcDir("schemas")
 
     defaultConfig {
-        applicationId = "com.imsx3d.classy"
+        applicationId = "com.imsx3d.classy.app"
         minSdk = 26
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // 0.0.1 = 仓库初版（换包名后归零，debug 签名）；
-        // 0.0.2 = 第一版**自有签名**的包（2026-09-28，用户定"发包给同学之前切"）；
-        // 0.0.3 = 关于页加「联系开发者（QQ）」；
-        // 0.0.4 = 契约测试全绿（37 → 0）＋修回许可页贡献者外链；
-        // 0.0.5 = 组件编辑页去掉已失效的「滚动方式」节（整条 per-widget 开关链）+ 清三块死代码；
-        // 0.0.6 = 「来自开发者的心声」语气软化（用户令）+ 更新说明同步；
-        // 0.0.7 = 整块清掉休眠的「位图组件管线」（用户拍板 A）；
-        // 0.0.8 = 分发前的收口：自动检查更新恢复默认开（原始顾虑已消失）+ 注释与实现对齐
-        versionCode = 11
-        versionName = "0.1.1"
+        versionCode = 14
+        versionName = "0.2.0-preview.3"
         vectorDrawables { useSupportLibrary = true }
         androidResources {
             localeFilters += listOf("zh-rCN", "en")
@@ -41,8 +36,8 @@ android {
         rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
     }
     fun signingValue(name: String): String? = providers.gradleProperty(name).orNull ?: localProps.getProperty(name)
-    val classyKeystoreFile = rootProject.file(signingValue("classy.storeFile") ?: "../../classy-release.keystore")
-    val classySigning = if (classyKeystoreFile.exists() &&
+    val classyKeystoreFile = signingValue("classy.storeFile")?.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
+    val classySigning = if (classyKeystoreFile?.isFile == true &&
         !signingValue("classy.storePassword").isNullOrBlank() &&
         !signingValue("classy.keyPassword").isNullOrBlank()) {
         signingConfigs.create("classy") {
@@ -85,8 +80,8 @@ android {
             // User acceptance uses release optimization while retaining the existing
             // test app's data, signing identity and launcher widget bindings.
             // Debug remains available for instrumentation; production stays separate.
-            applicationIdSuffix = ".debug"
-            versionNameSuffix = "-preview"
+            applicationIdSuffix = buildTypes.getByName("debug").applicationIdSuffix
+            versionNameSuffix = "-local"
             isDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
         }
@@ -145,10 +140,19 @@ android {
     }
 }
 
+val releaseIdentity = android.signingConfigs.findByName("classy")
 val verifyReleaseSigning by tasks.registering {
     doLast {
-        check(android.signingConfigs.findByName("classy")?.storeFile?.isFile == true) {
+        val identity = releaseIdentity
+        check(identity != null && identity.storeFile?.isFile == true) {
             "Release signing is missing. Configure classy.storeFile, classy.storePassword, classy.keyAlias and classy.keyPassword; use assembleDebug for local testing."
+        }
+        val store = KeyStore.getInstance(identity.storeFile!!, identity.storePassword!!.toCharArray())
+        val certificate = checkNotNull(store.getCertificate(identity.keyAlias)) { "Missing Classy signing certificate" }
+        val fingerprint = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+            .joinToString("") { "%02x".format(it) }
+        check(fingerprint == "33a9e6315d779d9d2e6ccd86b903ffa534ef128690bfaa28ea0b2b3f2d44eb8f") {
+            "Unexpected Classy release signing certificate"
         }
     }
 }
@@ -202,8 +206,9 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
-    // P4 isolated material sample; use the same pinned version as glasense-ui.
-    debugImplementation("io.github.kyant0:backdrop:2.0.0")
+    // 悬浮 Dock 可选液态玻璃(外观设置); 与 glasense-ui 同一锁定版本, 不引入第二套渲染依赖。
+    implementation("io.github.kyant0:backdrop:2.0.0")
+    implementation("io.github.kyant0:shapes:1.2.0")
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
@@ -281,3 +286,40 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+val verifyRuntimeNotices by tasks.registering {
+    val assets = layout.projectDirectory.dir("src/main/assets")
+    val modules = configurations.named("releaseRuntimeClasspath").flatMap { configuration ->
+        configuration.incoming.artifactView {
+            componentFilter { it is org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+        }.artifacts.resolvedArtifacts.map { artifacts ->
+            artifacts.map { it.id.componentIdentifier.displayName }.distinct().sorted()
+        }
+    }
+    inputs.property("runtimeModules", modules)
+    val notices = assets.dir("notices")
+    val gpl = rootProject.layout.projectDirectory.file("LICENSE")
+    inputs.dir(notices)
+    inputs.file(gpl)
+    inputs.file(assets.file("PARSERS_NOTICE.json"))
+    doLast {
+        val listed = assets.file("notices/runtime.txt").asFile.readLines().map { it.substringBefore("  ·  ") }
+        check(listed.sorted() == modules.get()) {
+            "Update runtime notices. Missing ${modules.get() - listed.toSet()}, obsolete ${listed - modules.get().toSet()}"
+        }
+        check(gpl.asFile.readBytes().contentEquals(notices.file("GPL-3.0.txt").asFile.readBytes()))
+        val rows = notices.file("index.tsv").asFile.readLines()
+        val paths = rows.map { it.substringBefore('\t') }
+        val files = notices.asFile.listFiles().orEmpty().filter { it.isFile && it.name != "index.tsv" }
+        check(paths.sorted() == (files.map { "notices/${it.name}" } + "PARSERS_NOTICE.json").sorted()) {
+            "Offline notice index does not match packaged documents"
+        }
+        rows.forEach { row ->
+            val fields = row.split('\t')
+            check(fields.size == 3 && fields.none { it.isBlank() } && assets.file(fields.first()).asFile.length() > 0) {
+                "Missing or invalid offline notice: $row"
+            }
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyRuntimeNotices) }

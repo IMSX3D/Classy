@@ -9,7 +9,6 @@ import com.imsx3d.classy.R
 import com.imsx3d.classy.SleepyApp
 import com.imsx3d.classy.ui.component.EditorActionState
 
-/** Retains writes and results, never Activity/navigation callbacks, across configuration changes. */
 class CourseEditorOperations : ViewModel() {
     internal val save = EditorActionState(SleepyApp.get().getString(R.string.editor_action_failed))
     internal val deletion = EditorActionState(SleepyApp.get().getString(R.string.course_delete_failed))
@@ -20,7 +19,6 @@ class CourseEditorOperations : ViewModel() {
     internal var finished by mutableStateOf(false)
         private set
 
-    // Empty details mean committed; nonempty details require explicit conflict confirmation.
     internal fun save(write: suspend () -> List<String>) {
         if (deletion.busy || result != null || finished) return
         submitted = true

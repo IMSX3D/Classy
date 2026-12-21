@@ -1,0 +1,29 @@
+<resources>
+    <string name="course_holiday">放假</string>
+    <string name="moment_break">课间休息 · %1$s 继续</string>
+    <string name="settings_show_current_course">显示当前课程提示</string>
+    <string name="moment_current_room">{course} · {room} · 还剩 %1$d 分钟</string>
+    <string name="moment_current">{course} · 还剩 %1$d 分钟</string>
+    <string name="moment_soon_room">{course} %1$d 分钟后开始 · {room}</string>
+    <string name="moment_soon">{course} %1$d 分钟后开始</string>
+    <string name="moment_next_room">下一节 %1$s {course} · {room}</string>
+    <string name="moment_next">下一节 %1$s {course}</string>
+    <string name="moment_tomorrow_room">明天 %1$s {course} · {room}</string>
+    <string name="moment_tomorrow">明天 %1$s {course}</string>
+    <string name="moment_upcoming">下一节 %1$s %2$s {course}</string>
+    <string name="moment_holiday">假期中</string>
+    <string-array name="moment_done_warmth">
+        <item>今天的课都上完了，辛苦啦</item><item>今天收工</item><item>课都上完了，歇会儿吧</item>
+    </string-array>
+    <string-array name="moment_free_warmth">
+        <item>今天没有课，好好休息</item><item>今天是自由的一天</item><item>今天不用上课</item>
+    </string-array>
+    <string-array name="moment_night_warmth">
+        <item>早点睡</item><item>晚安</item><item>明天见</item>
+    </string-array>
+    <string-array name="moment_holiday_warmth">
+        <item>假期中，好好放松</item><item>放假啦</item><item>假期愉快</item>
+    </string-array>
+    <string name="moment_before_term">学期还没开始</string>
+    <string name="moment_after_term">学期已结束</string>
+</resources>

@@ -1,9 +1,10 @@
 package com.imsx3d.classy.ui.screen.mine
 
+import com.imsx3d.classy.ui.classy.ClassyShapes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -11,12 +12,14 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.imsx3d.classy.ui.theme.noRippleClickable
+import com.imsx3d.classy.ui.theme.ClassyLayout
+import com.imsx3d.classy.ui.theme.LocalDefaultUiPalette
+import com.imsx3d.classy.ui.theme.rememberDefaultUiPalette
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.DayOfWeek
-import java.time.temporal.ChronoUnit
 import java.time.format.TextStyle
-import androidx.compose.foundation.lazy.items
+import com.imsx3d.classy.ui.classy.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
@@ -35,123 +38,112 @@ import kotlinx.coroutines.withContext
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** Overview and calendar are distinct navigation entries, so forward/back motion and saved
- * scroll state use the same navigation owner as other pages. SettingsScaffold supplies safe
- * insets and a readable maximum width on tablets. Computation never blocks first layout.
- */
 @Composable
 fun SemesterScreen(onBack: () -> Unit, onSelect: (Long) -> Unit,
-    courseId: Long? = null, vm: ScheduleViewModel = viewModel()) {
+    courseId: Long? = null, vm: ScheduleViewModel = viewModel(), onSelectWeek: (Int) -> Unit = {},
+    onOpenTermSettings: ((Long) -> Unit)? = null, onImport: (() -> Unit)? = null) {
     val state by vm.state.collectAsState()
     val table = state.effectiveCurrentTable
     var query by rememberSaveable { mutableStateOf("") }
     var retry by remember { mutableIntStateOf(0) }
-    // A changed source must render loading immediately, never a new title over old dates.
     val result by key(table, state.courses, state.transfers, state.loading, retry) {
         produceState<Result<List<SemesterCourse>>?>(null) {
             if (!state.loading) value = withContext(Dispatchers.Default) {
-                runCatching { if (table == null) emptyList() else SemesterSchedule.build(table, state.courses, state.transfers) }
+                runCatching { if (table == null) emptyList() else SemesterTimetable.project(table, state.courses, state.transfers) }
             }
         }
     }
     val groups = result?.getOrNull().orEmpty()
     val selected = groups.firstOrNull { group -> group.rows.any { it.id == courseId } }
-    val filtered = remember(groups, query) { groups.filter {
-        it.name.contains(query, true) || it.teacher.contains(query, true)
-    } }
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-    SettingsScaffold(title = selected?.name ?: stringResource(R.string.semester_schedule_title),
-        onBack = onBack, subtitle = table?.name) {
-        when {
-            result == null -> item { SupportingText(stringResource(R.string.loading)) }
-            result?.isFailure == true -> item { SettingsGroupCard {
-                SettingsGroupRow(title = stringResource(R.string.semester_schedule_retry), onClick = { retry++ })
-            } }
-            courseId == null -> {
-                item { OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
-                    label = { Text(stringResource(R.string.semester_schedule_search)) }, modifier = Modifier.fillMaxWidth()) }
-                if (filtered.isEmpty()) item { SupportingText(stringResource(R.string.semester_schedule_empty)) }
-                item { SupportingText(stringResource(R.string.semester_distribution_legend)) }
-                items(filtered, key = { it.id }) { group ->
-                    SemesterOverview(group, table!!.startDate, table.maxWeek, locale) { onSelect(group.id) }
-                }
-            }
-            selected == null -> item { SupportingText(stringResource(R.string.semester_schedule_missing)) }
-            else -> {
-                item {
-                    key(table?.id, selected.id) {
-                        SemesterCalendar(selected, locale, state.transfers)
+    val palette = rememberDefaultUiPalette(forScheduleDisplay = true)
+    if (courseId == null && result?.isSuccess == true && table != null) {
+        val slots = remember(state.courses) { CourseColorUtil.slotsFor(state.courses) }
+        CompositionLocalProvider(LocalCourseColorSlots provides slots, LocalDefaultUiPalette provides palette) {
+            SemesterTimetablePage(table, groups, query, { query = it }, onBack, onSelect, onSelectWeek,
+                onOpenTermSettings = onOpenTermSettings?.let { action -> { action(table.id) } }, onImport = onImport)
+        }
+        return
+    }
+    val inherited = MaterialTheme.colorScheme
+    CompositionLocalProvider(LocalDefaultUiPalette provides palette) {
+        MaterialTheme(colorScheme = palette?.scheduleDisplayScheme(inherited) ?: inherited) {
+            if (selected != null && table != null) {
+                CompositionLocalProvider(LocalContentColor provides contentColorFor(MaterialTheme.colorScheme.background)) {
+                    key(table.id, selected.id) {
+                        SemesterCourseCalendarPage(selected, table.name, locale, state.transfers, onBack)
                     }
                 }
-                item { SupportingText(stringResource(R.string.semester_schedule_note)) }
+                return@MaterialTheme
             }
-        }
-    }
-}
-
-
-/** Week cells are a non-interactive distribution graphic, not undersized buttons. Each card
- * is one accessible action. Ten weeks per row keeps numbers readable without horizontal drag.
- * Actual dates drive occupancy; transferred classes outside the semester remain in the calendar.
- */
-@Composable
-private fun SemesterOverview(group: SemesterCourse, startDate: String, maxWeek: Int,
-    locale: java.util.Locale, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val first = remember(startDate) { DateUtils.dateOfWeek(startDate, 1, 1) }
-    val occupied = remember(group, first) { group.occurrences.map {
-        Math.floorDiv(ChronoUnit.DAYS.between(first, it.date).toInt(), 7) + 1
-    }.toSet() }
-    val current = Math.floorDiv(ChronoUnit.DAYS.between(first, LocalDate.now()).toInt(), 7) + 1
-    val regular = remember(group, locale) { group.rows.sortedWith(compareBy({ it.day }, { it.startNode }))
-        .map { row ->
-            val day = DayOfWeek.of(row.day.coerceIn(1, 7)).getDisplayName(TextStyle.SHORT, locale)
-            val time = group.occurrences.firstOrNull { it.course.id == row.id }?.time
-            listOfNotNull(day, time).joinToString(" · ")
-        }.distinct().joinToString(" / ") }
-    val accent = CourseColorUtil.softenedIndicator(
-        CourseColorUtil.pickCourseColorComposeWithGroupRows(group.rows.first(), group.rows,
-            CourseColorUtil.contrastRatio(colors.surface, androidx.compose.ui.graphics.Color.White) > 4.5f,
-            colors.primary), colors.surfaceContainer)
-    val distributionDescription = stringResource(R.string.semester_active_weeks,
-        occupied.filter { it in 1..maxWeek }.sorted().joinToString(", "))
-    Column(Modifier.fillMaxWidth().settingsCard(colors.surfaceContainer)
-        .noRippleClickable(onClick).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(3.dp).height(32.dp).background(accent, RoundedCornerShape(2.dp)))
-            Text(group.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Text("›", color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
-        }
-        Text(stringResource(R.string.semester_regular_pattern, regular), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-        Column(Modifier.clearAndSetSemantics { contentDescription = distributionDescription },
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            (1..maxWeek).chunked(10).forEach { weeks ->
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    weeks.forEach { week ->
-                        val shape = RoundedCornerShape(5.dp)
-                        Box(Modifier.weight(1f).heightIn(min = 26.dp)
-                            .background(if (week in occupied) accent.copy(alpha = .30f) else colors.surface, shape)
-                            .then(if (week == current) Modifier.border(1.dp, colors.primary, shape) else Modifier),
-                            contentAlignment = Alignment.Center) {
-                            Text(week.toString(), style = MaterialTheme.typography.labelSmall,
-                                color = if (week in occupied) colors.onSurface else colors.onSurfaceVariant)
+            ClassyScrollingPage(title = stringResource(R.string.semester_schedule_title),
+                onBack = onBack, subtitle = table?.name, containerColor = MaterialTheme.colorScheme.background) {
+                when {
+                    result == null -> item { SupportingText(stringResource(R.string.loading)) }
+                    result?.isFailure == true -> item { SettingsGroupCard {
+                        SettingsGroupRow(title = stringResource(R.string.semester_schedule_retry), onClick = { retry++ })
+                    } }
+                    courseId == null -> item {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SupportingText(stringResource(R.string.semester_schedule_empty))
+                            if (onImport != null) com.imsx3d.classy.ui.classy.ClassyButton(
+                                stringResource(R.string.semester_import_courses), onClick = onImport)
                         }
                     }
-                    repeat(10 - weeks.size) { Spacer(Modifier.weight(1f)) }
+                    else -> item { SupportingText(stringResource(R.string.semester_schedule_missing)) }
                 }
             }
         }
-        if (occupied.any { it !in 1..maxWeek }) Text(stringResource(R.string.semester_outside_term),
-            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        Text(stringResource(R.string.semester_schedule_count, group.occurrences.size),
-            style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
     }
 }
 
-/** Selection is stored as ISO strings, surviving recreation without a custom date Saver.
- * Choose the nearest upcoming occurrence on the first composition; never jump after entry.
- * Every date has a full-date accessibility label and a matching rounded press/selection shape.
- */
+@Composable
+private fun SemesterCourseCalendarPage(
+    course: SemesterCourse,
+    sourceName: String,
+    locale: java.util.Locale,
+    transfers: List<HolidayTransferEntry>,
+    onBack: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val palette = LocalDefaultUiPalette.current
+    Box(
+        Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(Modifier.widthIn(max = ClassyLayout.readingWidth).fillMaxSize()) {
+            Box(
+                Modifier.fillMaxWidth().height(ClassyU13Metrics.toolbar)
+                    .padding(horizontal = ClassyLayout.pagePadding),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                ClassyNavigationBack(onBack)
+            }
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(
+                    start = ClassyLayout.pagePadding, end = ClassyLayout.pagePadding,
+                    top = ClassySpace.groupGap, bottom = ClassyLayout.pagePadding,
+                ),
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(ClassySpace.titleToContent)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(ClassySpace.labelGap)) {
+                            ClassyText(course.name, Modifier.semantics { heading() },
+                                style = ClassyType.pageTitle, color = palette?.text ?: colors.onSurface)
+                            if (sourceName.isNotBlank()) {
+                                ClassyText(sourceName, style = ClassyType.callout, color = colors.onSurfaceVariant)
+                            }
+                        }
+                        SemesterCalendar(course, locale, transfers)
+                    }
+                }
+            }
+        }
+    }
+}
+
+
 @Composable
 private fun SemesterCalendar(group: SemesterCourse, locale: java.util.Locale,
     transfers: List<HolidayTransferEntry>) {
@@ -161,16 +153,32 @@ private fun SemesterCalendar(group: SemesterCourse, locale: java.util.Locale,
         return
     }
     val dates = remember(byDate) { byDate.keys.sorted() }
-    val initial = remember(group.id) { dates.firstOrNull { !it.isBefore(LocalDate.now()) } ?: dates.first() }
+    val today = rememberCourseClock().toLocalDate()
+    val initial = remember(group.id, dates) { dates.firstOrNull { !it.isBefore(today) } ?: dates.first() }
     var selectedIso by rememberSaveable { mutableStateOf(initial.toString()) }
     var monthIso by rememberSaveable { mutableStateOf(YearMonth.from(initial).toString()) }
-    val selectedDate = LocalDate.parse(selectedIso)
-    val month = YearMonth.parse(monthIso)
     val firstMonth = YearMonth.from(dates.first())
     val lastMonth = YearMonth.from(dates.last())
+    val restoredDate = remember(selectedIso) { runCatching { LocalDate.parse(selectedIso) }.getOrNull() }
+    val month = remember(monthIso, restoredDate, initial, firstMonth, lastMonth) {
+        runCatching { YearMonth.parse(monthIso) }.getOrNull()
+            ?.takeIf { it >= firstMonth && it <= lastMonth }
+            ?: restoredDate?.let(YearMonth::from)?.takeIf { it >= firstMonth && it <= lastMonth }
+            ?: YearMonth.from(initial)
+    }
+    val selectedDate = restoredDate?.takeIf { YearMonth.from(it) == month }
+        ?: dates.firstOrNull { YearMonth.from(it) == month }
+        ?: month.atDay(1)
+    LaunchedEffect(group.id, dates.first(), dates.last()) {
+        if (selectedIso != selectedDate.toString()) selectedIso = selectedDate.toString()
+        if (monthIso != month.toString()) monthIso = month.toString()
+    }
     val colors = MaterialTheme.colorScheme
+    val palette = LocalDefaultUiPalette.current
     val dateFormat = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale) }
-    val monthFormat = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
+    val monthFormat = remember(locale) {
+        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "yMMMM"), locale)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SettingsGroupCard {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -204,19 +212,24 @@ private fun SemesterCalendar(group: SemesterCourse, locale: java.util.Locale,
                             val date = month.atDay(day)
                             val hasClass = date in byDate
                             val chosen = date == selectedDate
-                            val shape = RoundedCornerShape(12.dp)
+                            val shape = ClassyShapes.rounded(12.dp)
                             val description = date.format(dateFormat) + ", " + stringResource(
                                 if (hasClass) R.string.semester_has_class else R.string.semester_no_class)
                             Column(Modifier.testTag("semester-date-$date").weight(1f).heightIn(min = 52.dp).padding(2.dp).clip(shape)
-                                .background(if (chosen) colors.secondaryContainer else colors.surfaceContainer)
+                                .background(if (chosen) colors.secondaryContainer else if (palette != null)
+                                    androidx.compose.ui.graphics.Color.Transparent else colors.surfaceContainer)
                                 .noRippleClickable(feedbackShape = shape) { selectedIso = date.toString() }
                                 .semantics { contentDescription = description; selected = chosen }
                                 .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(day.toString(), style = MaterialTheme.typography.bodyMedium,
                                     color = if (chosen) colors.onSecondaryContainer else colors.onSurface)
-                                Box(Modifier.size(4.dp).background(if (hasClass) colors.primary else
-                                    androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(2.dp)))
+                                if (date == today) {
+                                    DateUnderline(if (chosen) colors.onSecondaryContainer else colors.onSurface,
+                                        Modifier.testTag("semester-calendar-today"))
+                                } else Spacer(Modifier.height(2.dp))
+                                Box(Modifier.size(4.dp).background(if (hasClass) palette?.timeAccent ?: colors.primary else
+                                    androidx.compose.ui.graphics.Color.Transparent, ClassyShapes.rounded(2.dp)))
                             }
                         }
                     }
@@ -227,14 +240,18 @@ private fun SemesterCalendar(group: SemesterCourse, locale: java.util.Locale,
         Text(selectedDate.format(dateFormat), style = MaterialTheme.typography.titleSmall)
         val occurrences = byDate[selectedDate].orEmpty()
         if (occurrences.isEmpty()) SupportingText(stringResource(R.string.semester_no_class))
-        occurrences.forEach { occurrence -> SettingsGroupCard {
-            SettingsGroupRow(title = occurrence.time ?: stringResource(R.string.semester_schedule_time_missing),
-                subtitle = listOf(occurrence.course.room, occurrence.course.teacher)
-                    .filter { it.isNotBlank() }.joinToString(" · "))
-            transfers.firstOrNull { it.targetDate == selectedDate }?.let { transfer ->
-                SupportingText(stringResource(R.string.semester_transferred_from,
-                    transfer.sourceDate.format(dateFormat)), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        if (occurrences.isNotEmpty()) {
+            SettingsGroupCard {
+                occurrences.forEachIndexed { index, occurrence ->
+                    if (index > 0) SettingsRowDivider()
+                    SettingsGroupRow(title = occurrence.time ?: stringResource(R.string.semester_schedule_time_missing),
+                        subtitle = listOf(occurrence.course.room, occurrence.course.teacher)
+                            .filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { null })
+                }
             }
-        } }
+            transfers.firstOrNull { it.targetDate == selectedDate }?.let { transfer ->
+                SupportingText(stringResource(R.string.semester_transferred_from, transfer.sourceDate.format(dateFormat)))
+            }
+        }
     }
 }

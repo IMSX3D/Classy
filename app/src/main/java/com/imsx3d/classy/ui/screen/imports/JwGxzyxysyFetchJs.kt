@@ -3,7 +3,6 @@ package com.imsx3d.classy.ui.screen.imports
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Periods supplied by the tester on 2026-10-08; editable in the normal import preview. */
 internal fun gxzyxysyFetchJs(eveningStart: Int, eveningEnd: Int): String {
     require(eveningStart in 1..30 && eveningEnd in eveningStart..30)
     val times = listOf("08:30-09:10", "09:15-09:55", "10:00-10:40", "10:50-11:30", "11:35-12:15",

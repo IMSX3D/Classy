@@ -9,12 +9,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/**
- * 课表导出器 — 支持两种格式：
- *
- * 1. **WakeUp 兼容 JSON** — 可以被原版 WakeUp app 导入（兼容 schema: name/position/type/day/startNode/step/startWeek/endWeek/color）
- * 2. **ICS 日历** — 可以导入到系统日历 / Google Calendar / Apple Calendar
- */
 object ScheduleExporter {
 
     private val json = kotlinx.serialization.json.Json {
@@ -22,7 +16,6 @@ object ScheduleExporter {
         encodeDefaults = true
     }
 
-    /** 导出 WakeUp 兼容 JSON */
     fun exportWakeUpJson(table: TimeTableEntity, courses: List<CourseEntity>): String {
         val courseArr = buildJsonArray {
             courses.forEach { c ->
@@ -37,6 +30,8 @@ object ScheduleExporter {
                     put("endWeek", c.endWeek)
                     put("type", c.type)
                     put("color", c.color)
+                    put("colorMode", c.colorMode)
+                    put("colorRenderVersion", c.colorRenderVersion)
                 })
             }
         }
@@ -57,7 +52,6 @@ object ScheduleExporter {
         return json.encodeToString(JsonObject.serializer(), obj)
     }
 
-    /** 导出 WakeUp 分享文本格式 (URL 编码的 JSON 字符串) */
     fun exportWakeUpShareText(table: TimeTableEntity, courses: List<CourseEntity>): String {
         val courseArr = buildJsonArray {
             courses.forEach { c ->
@@ -72,6 +66,8 @@ object ScheduleExporter {
                     put("endWeek", c.endWeek)
                     put("type", c.type)
                     put("color", c.color)
+                    put("colorMode", c.colorMode)
+                    put("colorRenderVersion", c.colorRenderVersion)
                 })
             }
         }
@@ -88,7 +84,6 @@ object ScheduleExporter {
                 json.encodeToString(JsonObject.serializer(), root)
     }
 
-    /** 导出 ICS 日历 */
     fun exportIcs(
         table: TimeTableEntity,
         courses: List<CourseEntity>,
@@ -102,19 +97,16 @@ object ScheduleExporter {
         sb.appendLine("METHOD:PUBLISH")
         sb.appendLine("X-WR-CALNAME:${table.name}")
 
-        // 学期起始日规范化为周一(应用约定 day=1 对应周一;导入数据可能非周一,直接 plusDays(day-1) 会整体偏移)
         val start = java.time.LocalDate.parse(table.startDate)
             .with(java.time.DayOfWeek.MONDAY)
         val nodeStartTimes = parseNodeTimes(table.timeJson)
 
         for (c in courses) {
-            // 单双周(type=1 单周/2 双周)按起止周奇偶选第一个实际发生周
             val firstWeek = when (c.type) {
                 1 -> if (c.startWeek % 2 == 1) c.startWeek else c.startWeek + 1
                 2 -> if (c.startWeek % 2 == 0) c.startWeek else c.startWeek + 1
                 else -> c.startWeek
             }
-            // 起止周奇偶不符导致无实际发生周时跳过,避免生成错误事件
             if (firstWeek > c.endWeek) continue
 
             val startDate = start.plusWeeks((firstWeek - 1).toLong())
@@ -122,7 +114,6 @@ object ScheduleExporter {
             val endDate = start.plusWeeks((c.endWeek - 1).toLong())
                 .plusDays((c.day - 1).toLong())
 
-            // ownTime 课程用自身自定义时间,否则按节次反查
             val startTime: String
             val endTime: String
             if (c.ownTime && c.startTime.isNotBlank() && c.endTime.isNotBlank()) {
@@ -141,7 +132,6 @@ object ScheduleExporter {
                 5 -> "FR"; 6 -> "SA"; 7 -> "SU"; else -> null
             }
 
-            // 单双周加 INTERVAL=2 表示隔周重复
             val interval = if (c.type == 1 || c.type == 2) ";INTERVAL=2" else ""
             val until = ";UNTIL=${endDate.toString().replace("-", "")}T235959Z"
 
@@ -155,8 +145,6 @@ object ScheduleExporter {
             } else {
                 sb.appendLine("RRULE:FREQ=WEEKLY$interval$until")
             }
-            // Suppress original occurrences on both affected days, then add the resolved
-            // destination occurrence. RDATE preserves the source week's single/double parity.
             val affected = transfers.flatMap { listOf(it.sourceDate, it.targetDate) }.distinct()
             val excluded = affected.filter { date ->
                 com.imsx3d.classy.util.CourseDateResolver.coursesOn(
@@ -176,9 +164,6 @@ object ScheduleExporter {
             })
             sb.appendLine("SUMMARY:${escapeIcs(c.courseName)}")
             if (c.room.isNotBlank()) sb.appendLine("LOCATION:${escapeIcs(c.room)}")
-            // v7.10.16k 无损闭环: DESCRIPTION 写"第X-Y节"(字面 \n 转义换行, 与 WakeUp 格式一致:
-            // 第X - Y节\n教室\n教师)。旧版只写"老师：X", 导入端读不到节次,
-            // 只能按钟点估算 → 11-13节被估成第1节。
             val ownTimeLine = if (c.ownTime && c.startTime.isNotBlank() && c.endTime.isNotBlank())
                 "\\n${c.startTime}-${c.endTime}" else ""
             sb.appendLine("DESCRIPTION:第${c.startNode} - ${c.startNode + c.step - 1}节" +
@@ -193,7 +178,6 @@ object ScheduleExporter {
     private fun escapeIcs(s: String): String =
         s.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
 
-    /** 将 "HH:mm" 自定义时间压缩为 ICS 的 "HHmmss" 格式(补足秒) */
     private fun compactTime(hhmm: String): String {
         val t = hhmm.replace(":", "").trim()
         return when (t.length) {

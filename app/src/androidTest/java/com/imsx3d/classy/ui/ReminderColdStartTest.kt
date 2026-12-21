@@ -15,11 +15,6 @@ import org.junit.Test
 import java.time.LocalTime
 import java.time.LocalDate
 
-/** Fixture phases for tools/validation/cold-reminder.py, empty emulator only.
- * Android force-stops the app around instrumentation runs. Therefore the HOST must launch
- * it once after preparation, kill only the idle process, and inspect notifications BEFORE
- * starting cleanup instrumentation. Querying activeNotifications in a second test is invalid.
- */
 class ReminderColdStartTest {
     private fun context(): Context {
         assumeTrue(InstrumentationRegistry.getArguments().getString("coldDelivery") == "true")
@@ -59,7 +54,7 @@ class ReminderColdStartTest {
             startNode = 1, step = 1, startWeek = 1, endWeek = 20, ownTime = true,
             startTime = classDateTime.toLocalTime().toString(),
             endTime = classDateTime.plusMinutes(40).toLocalTime().toString(), color = "#123456"))
-        kotlinx.coroutines.delay(1500) // Let repository edit debounce finish before recording generation.
+        kotlinx.coroutines.delay(1500)
         app.notificationScheduler.reschedule()
         context.getSystemService(NotificationManager::class.java).cancelAll()
         backup.edit().putString("fixture_generation",

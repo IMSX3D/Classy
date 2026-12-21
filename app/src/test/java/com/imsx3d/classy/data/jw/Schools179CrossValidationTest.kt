@@ -7,15 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * 179 校交叉验证回归测试。
- *
- * 背景: WHUT "Welcome come to EMAP." 翻车后全量交叉验证, 修复 60 条/删 2 条/更名 3 条。
- * 本测试钉死最易回漂的几类事实:
- *   1) 已知死链入口永不再出现 (裸 IP / 已废弃域 / 已出售域);
- *   2) WHUT 同型翻车校的入口必须落到真实登录页;
- *   3) 协议 type 与实测系统指纹一致 (西亚斯/郑航=金智EAMS, 齐鲁=zf_new ...)。
- */
 class Schools179CrossValidationTest {
 
     private val schoolsJson: String by lazy {
@@ -33,27 +24,22 @@ class Schools179CrossValidationTest {
     private fun entryOf(name: String): org.json.JSONObject? =
         entries().firstOrNull { it.first == name }?.second
 
-    // ---- 1. 已出售/已废弃域永不再入清单 ----
 
     @Test
     fun `caie-org sold domain must never appear`() {
-        // 大连工业大学艺术与信息工程学院: caie.org 已过期待售 (域名交易页), 真域是 caie.edu.cn
         assertFalse(schoolsJson.contains("caie.org/"))
     }
 
     @Test
     fun `private RFC1918 urls must never appear`() {
-        // 南宁师范 172.16.130.25 / 广东环保工程 10.x — 校外物理不可达, WebView 永久转圈
         val re = Regex("""https?://(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)""")
         val hits = re.findAll(schoolsJson).map { it.value }.toList()
         assertTrue("schools.json 含 RFC1918 私网地址: $hits", hits.isEmpty())
     }
 
-    // ---- 2. WHUT 同型翻车校的入口钉死 ----
 
     @Test
     fun `dead-entry schools must point at verified new hosts`() {
-        // (校名, 入口必须包含的 host/路径片段) — 全部经 curl 实测 200 登录页
         val mustContain = mapOf(
             "郑州大学西亚斯国际学院" to "jwxt.sias.edu.cn",
             "徐州医科大学" to "jwpt.xzhmu.edu.cn",
@@ -102,23 +88,22 @@ class Schools179CrossValidationTest {
         assertEquals("入口未指向验证过的新 host: $bad", 0, bad.size)
     }
 
-    // ---- 3. 协议 type 与实测系统指纹一致 ----
 
     @Test
     fun `re-typed schools must carry verified protocol types`() {
         val expectType = mapOf(
-            "郑州大学西亚斯国际学院" to "classic_eams",   // eams/loginExt.action 金智, 非强智
-            "郑州航空工业管理学院" to "classic_eams",     // jwglxt.zua.edu.cn/eams 实测
-            "西安建筑科技大学" to "classic_eams",         // 树维 EAMS + authserver CAS
-            "齐鲁工业大学" to "zf_new",                  // JW-spider: jwglxt 接口链
-            "浙江万里学院" to "zf_new",                  // ehall SharePoint 门户
-            "湖南城市学院" to "qz",                      // 强智 lyuap 统一门户
-            "华南农业大学" to "qz",                      // greyovo 两仓互证 el-table 强智
-            "潍坊学院" to "qz",                          // jw.wfu.edu.cn 强智实测
-            "渭南师范学院" to "zf_new",                  // 218.195.46.49 jwglxt
-            "茂名职业技术学院" to "zf_new",              // zfsoft v5
-            "西安外事学院" to "zf_new",                  // V-9.0 + csrftoken
-            "辽宁工业大学" to "zf_new",                  // jwglxt 新域
+            "郑州大学西亚斯国际学院" to "classic_eams",
+            "郑州航空工业管理学院" to "classic_eams",
+            "西安建筑科技大学" to "classic_eams",
+            "齐鲁工业大学" to "zf_new",
+            "浙江万里学院" to "zf_new",
+            "湖南城市学院" to "qz",
+            "华南农业大学" to "qz",
+            "潍坊学院" to "qz",
+            "渭南师范学院" to "zf_new",
+            "茂名职业技术学院" to "zf_new",
+            "西安外事学院" to "zf_new",
+            "辽宁工业大学" to "zf_new",
         )
         val bad = expectType.mapNotNull { (name, type) ->
             val e = entryOf(name)
@@ -131,31 +116,22 @@ class Schools179CrossValidationTest {
         assertEquals("协议 type 与实测指纹不符: $bad", 0, bad.size)
     }
 
-    // ---- 4. 更名与转设 ----
 
     @Test
     fun `renamed schools must use new official names`() {
-        // 滨州医学院→山东第二医科大学(2023官网整体迁移); 嘉兴学院南湖学院→嘉兴南湖学院(2020转设);
-        // 信阳师范学院→信阳师范大学(2023更名)
         assertTrue(entryOf("山东第二医科大学") != null)
         assertTrue(entryOf("嘉兴南湖学院") != null)
         assertTrue(entryOf("信阳师范大学") != null)
-        // 旧名不得残留
         for (old in listOf("滨州医学院", "嘉兴学院南湖学院", "信阳师范学院")) {
             assertFalse("旧校名 '$old' 不应残留", entries().any { it.first == old })
         }
-        // 更名兼容靠 aliases
         val xinyang = entryOf("信阳师范大学")!!
         assertTrue(xinyang.getJSONArray("aliases").let { a -> (0 until a.length()).any { a.getString(it) == "信阳师院" } })
     }
 
-    // ---- 5. 已删除的僵尸条目不得复活 ----
 
     @Test
     fun `removed zombie entries must stay deleted`() {
-        // 广西大学行健文理学院: 已转设南宁理工学院, 原 IP 反查=广西大学宿舍网关
-        // 广东环境保护工程职业学院: 教务已内网化 (10.1.100.206), 无公网入口
-        // 广西师范学院: 与南宁师范大学同源复制条目, 共用死 IP 172.16.130.25 (上游粘贴错误)
         assertEquals(
             "僵尸条目不应存在",
             emptyList<String>(),
@@ -165,27 +141,14 @@ class Schools179CrossValidationTest {
         )
     }
 
-    // ---- 6. 总量闸 ----
 
     @Test
     fun `school count includes upstream and Sainz entries`() {
-        // 179 - 删3 (行健文理/广东环保/广西师范学院重复条目) = 176
-        // 2026-09-05 收录广东医科大学 → 177; 广州医科大学 → 178; 吉林工商学院(超星) → 179
-        // 2026-09-06 收录北京航空航天大学(强智 iEAS) → 180；2026-09-07 国科大 → 181
-        // 2026-09-09 收录河北资源环境职业技术学院(强智移动教务) → 182；北京交通大学(AA) → 183
-        // 2026-09-09 江苏海洋大学 JOU (老正方 CAS, 跨仓验证 SOP v1.1+) → 184
-        // 2026-09-10 收录燕山大学(博雅研究生平台, 首个 grad_supported, PR #30) → 185
-        // 2026-09-13 WakeUp 专属库全量调查 2253 条, 实锤 193 中可路由 172 落地 → 357; 不变量: 总量=337 起随实锤收录递增
-        // 2026-09-15 收录西南交通大学(YETHAN, 用户采集包) → 338; 广西农业职业技术大学(zf_new, 用户实测导入通过) → 339
-        // 2026-09-16 收录新疆大学(研究生 xju_post, Gwork 族, 用户报 URL) → 340
-        // 341 existing entries + four newly verified schools.
-        assertEquals(349, entries().size)
+        assertEquals(352, entries().size)
     }
 
     @Test
     fun `jlbtc entry pinned to chaoxing collector evidence`() {
-        // 采集包 sleepy-adapt-0905-215140: 页脚 Powered by ChaoXing,
-        // queryKbForGrdb 22行个人课表 (xjc=节号, zcstr 周次串) — 首个 chaoxing 协议校
         val e = entryOf("吉林工商学院")
         assertTrue("吉林工商学院 条目缺失", e != null)
         assertTrue("入口应为 jwxt.jlbtc.edu.cn", e!!.optString("url").contains("jwxt.jlbtc.edu.cn"))
@@ -194,10 +157,6 @@ class Schools179CrossValidationTest {
 
     @Test
     fun `ysu entry pinned to collector and replay evidence`() {
-        // 采集包 sleepy-adapt (2026-09-06) + token 重放实采: yjsxt.ysu.edu.cn/pp 研究生平台
-        // (博雅研究生 V6.0, fid=41571), 逐周 byStudent 390 行, termBeginTime=2026-08-31。
-        // 入口 = 燕大统一身份认证 CAS, service 回调 yjsxt /api/casLogin/ysu (实测 302 链路)。
-        // 研究生入口, status=grad_supported; 首个 boya_pp 协议校。
         val e = entryOf("燕山大学")
         assertTrue("燕山大学 条目缺失", e != null)
         val url = e!!.optString("url")
@@ -207,12 +166,9 @@ class Schools179CrossValidationTest {
         assertEquals("应为 grad_supported (研究生入口)", "grad_supported", e.optString("status"))
     }
 
-    // ---- 7. 实采包钉死 (sleepy-collector 2026-09-05 广东医科大学用户提供) ----
 
     @Test
     fun `gdmu entry pinned to collector evidence`() {
-        // 采集包 sleepy-adapt-0905-183138: zftal-ui-v5-1.0.2 + 菜单 /kbcx/xskbcx_cxXskbcxIndex.html
-        // 登录走 authserver.gdmu.edu.cn CAS (jziotlogin 回调) — 网关页, 不作判型指纹
         val e = entryOf("广东医科大学")
         assertTrue("广东医科大学 条目缺失", e != null)
         assertTrue("广东医科大学 入口应为 jw.gdmu.edu.cn", e!!.optString("url").contains("jw.gdmu.edu.cn"))
@@ -221,29 +177,19 @@ class Schools179CrossValidationTest {
 
     @Test
     fun `gzhmu entry pinned to official qz evidence`() {
-        // 教务处官网(2026仍挂)快速链接 → "教务管理系统" = 强智教务管理系统;
-        // 入口 https://jwgl.gzhmu.edu.cn/jsxsd (jsxsd 路径 = 强智铁证)。
-        // 注意: jwgl.gzhmu.edu.cn 公网 NXDOMAIN — 校内DNS/教育网限定, 校外走 webvpn.gzhmu.edu.cn (判型链已支持 hex webvpn + /jsxsd/ → qz)
         val e = entryOf("广州医科大学")
         assertTrue("广州医科大学 条目缺失", e != null)
         assertTrue("广州医科大学 入口应含 /jsxsd", e!!.optString("url").contains("/jsxsd"))
         assertEquals("广州医科大学 应为 qz (官方通知'强智教务管理系统'+jsxsd 路径)", "qz", e.optString("type"))
     }
 
-    // ---- 8. UCAS (#18) 入口钉死 ----
 
     @Test
     fun `UCAS entry URL must point at SEP auth gateway (not xkgo schedule)`() {
-        // 回归 issue #18 reporter 现象: 浏览器/App 第一次进入 xkgo personSchedule
-        // 不 302 到 SEP, 而是 200 HTML Error 页 (title=Error, "登录失败!" 红色横幅,
-        // "请重新登录" 链接). xkgo 任意路径在未登录时都返同一 Error 页 — 没有 xkgo URL
-        // 可作安全首屏. SEP 受保护路径 (/appStore 等) 又被 WebView XRW 头拦截返 401
-        // JSON. 唯一 XRW-safe 的入口是 SEP 根 (登录页, 200, 带/不带 XRW 同).
         val e = entryOf("中国科学院大学")
         assertTrue("中国科学院大学 条目缺失", e != null)
         val url = e!!.optString("url")
         assertTrue("UCAS 入口应指向 SEP 门户根: $url", url.startsWith("https://sep.ucas.ac.cn/"))
-        // 禁直贴 xkgo 课表 URL: 该 URL 未登录 = 登录失败页 (xkgo 不 302 到 SEP)
         assertFalse("UCAS 入口禁指向 xkgo 课表 URL: $url", url.contains("xkgo.ucas.ac.cn"))
     }
 }

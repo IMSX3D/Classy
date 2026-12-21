@@ -6,24 +6,15 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * T12 合约: 临沂大学条目 + schools.json status 字段接入 + 审计块过滤
- *
- * 纯 JVM 单测: 无 Android 依赖, 只依赖 org.json + JUnit4。
- * schools.json 通过 classpath 加载(app/src/test/resources/jw/schools.json)。
- */
 class JwNewSchoolsTest {
 
-    /** 加载与生产同源的 schools.json 副本 */
     private fun loadSchoolsJson(): String = requireNotNull(
         javaClass.classLoader?.getResourceAsStream("jw/schools.json")
     ) { "missing test fixture app/src/test/resources/jw/schools.json — run: cp app/src/main/assets/schools.json app/src/test/resources/jw/schools.json" }
         .bufferedReader(Charsets.UTF_8).use { it.readText() }
 
-    /** 走生产同源解析路径(companion static, T12 方案 A) */
     private fun parse(text: String): List<JwSchoolInfo> = JwImportViewModel.parseSchoolsJson(text)
 
-    // -------- 1. 临沂大学条目存在性 + 字段正确性 --------
 
     @Test
     fun `Linyi University is the single zf_new entry under sortKey L`() {
@@ -66,6 +57,19 @@ class JwNewSchoolsTest {
     }
 
     @Test
+    fun `Shandong Light Industry Vocational College has the public QZ entry and search alias`() {
+        val schools = parse(loadSchoolsJson())
+        val school = schools.single { it.name == "山东轻工职业学院" }
+        assertEquals("S", school.sortKey)
+        assertEquals("https://jiaowu.sdlivc.cn/jsxsd/", school.url)
+        assertEquals(JwProtocol.TYPE_QZ, school.type)
+        assertEquals("shandongqinggongzhiyexueyuan", school.sortKeyFull)
+        assertTrue(school.aliases.contains("山东强智学院"))
+        assertTrue(school.aliases.contains("sdlivc"))
+        assertTrue(school.isSupported)
+    }
+
+    @Test
     fun `Linyi entry is NOT legacy QZ fingerprint (jxd is retired)`() {
         val schools = parse(loadSchoolsJson())
         val lyu = schools.single { it.name == "临沂大学" }
@@ -74,7 +78,6 @@ class JwNewSchoolsTest {
         assertFalse("现行 url 禁止含 jsxsd", lyu.url.contains("jsxsd"))
     }
 
-    // -------- 2. parseSchoolsJson 读取 status 字段 --------
 
     @Test
     fun `parseSchoolsJson reads explicit status values`() {
@@ -128,7 +131,6 @@ class JwNewSchoolsTest {
         assertEquals(JwSchoolInfo.STATUS_SUPPORTED, parsed[0].status)
     }
 
-    // -------- 3. 审计块过滤 --------
 
     @Test
     fun `parseSchoolsJson skips audit block entries whose keys start with underscore`() {
@@ -149,11 +151,6 @@ class JwNewSchoolsTest {
     @Test
     fun `real schools json runtime size matches main assets exactly`() {
         val parsed = parse(loadSchoolsJson())
-        // 数量断言改为与主资产同步的上限约束: 本测试 fixture 必须 1:1 复制
-        // 主资产 (cp app/src/main/assets/schools.json app/src/test/resources/jw/schools.json),
-        // 硬编码具体数字会在每次收录新校时炸红 (149 断言曾落后 10 校)。
-        // 下限只锁已收录的里程碑, 防倒退。
-        // 2026-09-05 179 校全量交叉验证: 删 3 僵尸条目 → 176。
         assertTrue(
             "fixture 条目 ${parsed.size} 不得少于主资产里程碑 176 (检查是否 cp 主资产)",
             parsed.size >= 176
@@ -165,7 +162,6 @@ class JwNewSchoolsTest {
         val ucas = parsed.single { it.name == "中国科学院大学" }
         assertEquals(JwProtocol.TYPE_UCAS, ucas.type)
         assertTrue(ucas.aliases.contains("国科大"))
-        // 2026-09 211 批量收录 A 档 15 所
         for (n in listOf(
             "上海交通大学", "上海大学", "上海外国语大学", "东华大学", "华东政法大学",
             "厦门大学", "延边大学", "安徽大学", "石河子大学", "北京中医药大学",
@@ -173,14 +169,10 @@ class JwNewSchoolsTest {
         )) {
             assertEquals("211 批量收录条目 $n 必须恰好 1 条", 1, parsed.count { it.name == n })
         }
-        // 2026-09 211 批量收录 B1 档 4 所 (经典金智 EAMS)
         for (n in listOf("电子科技大学", "上海财经大学", "湖南师范大学", "南京航空航天大学")) {
             assertEquals("经典 EAMS 条目 $n 必须恰好 1 条", 1, parsed.count { it.name == n })
         }
 
-        // 2026-09-06 北航收录 (issue #18 type=qz_ieas, ieas2.1 协议族);
-        // 2026-09-19 协议升级 byxt.buaa.edu.cn = 金智 jwapp homeapp (用户实测旧 jwxt
-        // 已下线, 新系统 9 仓 cross-verified) → type=neu 复用 NEU homeapp 通路
         val buaa = parsed.single { it.name == "北京航空航天大学" }
         assertEquals("neu", buaa.type)
         assertEquals("https://byxt.buaa.edu.cn/jwapp/sys/homeapp/index.do", buaa.url)
@@ -188,7 +180,6 @@ class JwNewSchoolsTest {
         assertTrue("至少含 北航 别名", buaa.aliases.any { it == "北航" })
     }
 
-    // -------- 4. 排序约束 --------
 
     @Test
     fun `Linyi University is positioned between Liaoning Gongye and next L entry after sort`() {
@@ -201,12 +192,10 @@ class JwNewSchoolsTest {
         assertTrue("辽宁工业大学(liaoninggongyedaxue)应排在临沂大学(linyidaxue)之前", liaoningIdx < linyiIdx)
         assertEquals("L", linyi.sortKey)
         val lGroup = sorted.filter { it.sortKey == "L" }
-        // 不变量断言(随条目递增): L 组按 sortKeyFull 升序, 辽宁工业大学恒在临沂大学之前
         assertTrue("L 组应按 sortKeyFull 升序", lGroup.zipWithNext().all { (a, b) -> a.sortKeyFull <= b.sortKeyFull })
         assertTrue("辽宁工业大学应排在临沂大学之前", lGroup.indexOfFirst { it.name == "辽宁工业大学" } < lGroup.indexOfFirst { it.name == "临沂大学" })
     }
 
-    // -------- 5. 协议分发一致性 --------
 
     @Test
     fun `every non-audit entry type is routable (report unknown types when T3-T8 not ready)`() {

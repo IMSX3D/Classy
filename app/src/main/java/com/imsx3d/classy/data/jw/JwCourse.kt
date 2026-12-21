@@ -1,14 +1,6 @@
+// Classy adaptation of WakeUp / dIT8Zv/WakeupSchedule_BUPT (Apache-2.0), Copyright YZune(杨增). See PARSERS_NOTICE.json.
 package com.imsx3d.classy.data.jw
 
-/**
- * 解析中间结构：教务系统 HTML 解析后的一条课程记录
- *
- * 此结构是 wakeup (Apache-2.0) `Course` 数据类的精简复刻。
- * 字段名/语义与 wakeup 原版保持一致，方便直接喂给 [JwParser] 的子类
- * （如 [JwQzParser] / [JwQzCrazyParser]）。
- *
- * 后续通过 [JwImportViewModel.toCourseEntities] 转成 [com.imsx3d.classy.data.entity.CourseEntity]
- */
 data class JwCourse(
     val name: String,
     val room: String = "",
@@ -18,5 +10,5 @@ data class JwCourse(
     val endNode: Int,
     val startWeek: Int,
     val endWeek: Int,
-    val type: Int = 0  // 0=每周 1=单周 2=双周
+    val type: Int = 0
 )

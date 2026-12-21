@@ -2,11 +2,16 @@ package com.imsx3d.classy.util
 
 import com.imsx3d.classy.data.entity.CourseEntity
 import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
-/** The target replaces that day's regular timetable; the moved source day is empty.
- * Week parity and semester membership belong to the source date, not the target date.
- */
 object CourseDateResolver {
+    private fun hasStartDate(startDate: String): Boolean = try {
+        LocalDate.parse(startDate)
+        true
+    } catch (_: DateTimeParseException) {
+        false
+    }
+
     fun teachingDate(date: LocalDate, transfers: List<HolidayTransferEntry>): LocalDate? =
         HolidayRangeOps.HolidayTransferOps.sourceDateFor(date, transfers)
 
@@ -17,6 +22,7 @@ object CourseDateResolver {
         courses: List<CourseEntity>,
         transfers: List<HolidayTransferEntry> = emptyList()
     ): List<CourseEntity> {
+        if (!hasStartDate(startDate)) return emptyList()
         val source = teachingDate(date, transfers) ?: return emptyList()
         if (DateUtils.semesterStatus(startDate, maxWeek, source) != DateUtils.SemesterStatus.IN_RANGE) return emptyList()
         val week = DateUtils.currentWeek(startDate, source)
@@ -29,8 +35,11 @@ object CourseDateResolver {
         maxWeek: Int,
         courses: List<CourseEntity>,
         transfers: List<HolidayTransferEntry>
-    ): List<CourseEntity> = (1..7).flatMap { day ->
-        coursesOn(DateUtils.dateOfWeek(startDate, week, day), startDate, maxWeek, courses, transfers)
-            .map { it.copy(day = day) }
+    ): List<CourseEntity> {
+        if (!hasStartDate(startDate)) return emptyList()
+        return (1..7).flatMap { day ->
+            coursesOn(DateUtils.dateOfWeek(startDate, week, day), startDate, maxWeek, courses, transfers)
+                .map { it.copy(day = day) }
+        }
     }
 }

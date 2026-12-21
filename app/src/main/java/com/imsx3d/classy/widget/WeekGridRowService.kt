@@ -17,22 +17,6 @@ import com.imsx3d.classy.util.CourseDisplayUtil
 import com.imsx3d.classy.util.TimeTableUtils
 import androidx.compose.ui.graphics.toArgb
 
-/**
- * 网格组件（真实布局版）· 条目工厂 —— **整个星期 = 一个 ListView 条目**。
- *
- * ## 为什么是"一个条目"（UI-4t，2026-09-26 用户报障"课程块里有不明显的横线截断"）
- * 原结构是"一行 = 一个节次"，跨节次的课靠相邻行同色拼成一块。但桌面把组件按自身密度缩放，
- * 而 ListView 的**每一行是独立渲染层**（各自光栅化后按比例摆放）→ 相邻两行的色块在接缝处
- * 各自抗锯齿，漏出 1px 卡片底色 —— 用户看到的就是"淡横线"，跨节次的块会有多条。
- * 实测排除的画法：drawable 负 inset 外扩、`clipChildren=false`、真·视图外扩、纯矩形填充、
- * XML 与运行时的负 `dividerHeight` —— 接缝全在（被行边界裁掉或被桌面忽略）。
- * ⇒ 改成**单条目**：整个网格在一个条目里，纵向相邻的格子是同一次绘制中的兄弟视图，
- *   没有层间过滤 → 天然无缝。附带好处：每列严格按节次对齐（空节次也占位），
- *   时间轴不再因"跳过整周没课的节次"而跳动。
- *
- * 取值与 App 网格同源：`CourseColorUtil.pickCourseColorCompose` + `textColorOn`，
- * 主题色走 `resolveSchemePublic`（与其它组件同一份）。
- */
 class WeekGridRowService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
         WeekGridRowFactory(applicationContext, intent)
@@ -40,7 +24,11 @@ class WeekGridRowService : RemoteViewsService() {
 
 class WeekGridRowFactory(
     private val context: Context,
-    intent: Intent
+    intent: Intent,
+    private val dataLoader: (Context, Int) -> WeekData = { c, id -> WeekGridWidgetProvider.loadWeekData(c, id) },
+    private val optionsLoader: (Context, Int) -> android.os.Bundle = { c, id ->
+        android.appwidget.AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
+    }
 ) : RemoteViewsFactory {
 
     companion object {
@@ -49,16 +37,18 @@ class WeekGridRowFactory(
 
     private val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, -1)
 
-    /** 一次渲染的全部输入（onDataSetChanged 里算好，getViewAt 只读）。 */
     private class Snapshot(
-        val nodeCount: Int,                        // 渲染的节次总数（1..nodeCount 全出，空节次占位）
+        val nodeCount: Int,
         val days: List<DayData>,
         val now: LocalDateTime,
-        val starts: List<String>,                  // 每节的开始时间（下标 0 = 第 1 节）
+        val starts: List<String>,
         val scheme: WidgetScheme,
         val visibleDays: List<Int>,
         val barStyle: Boolean,
-        val colorless: Boolean
+        val colorless: Boolean,
+        val colors: WidgetCourseColors,
+        val periodHeight: Int,
+        val cardWidthPx: Int
     )
 
     @Volatile
@@ -70,14 +60,23 @@ class WeekGridRowFactory(
 
     override fun onDataSetChanged() {
         try {
-            val data = WeekGridWidgetProvider.loadWeekData(context, widgetId)
+            val appearanceToken = com.imsx3d.classy.data.StudioCommitGate.token()
+            val data = dataLoader(context, widgetId)
             val courses = data.days.flatMap { it.courses }
             val slots = WeekGridWidgetProvider.timeSlotStarts(
                 data.days.firstOrNull()?.timeJson ?: ""
             )
-            // 渲染到"有课的最大节次"为止；这一节下面的节次没人上课就不占高度（避免长空白）
             val maxNode = courses.maxOfOrNull { it.startNode + it.step - 1 } ?: 0
-            snap = Snapshot(
+            val (width, height) = RemoteViewsWidgetHelper.computeSizeDp(optionsLoader(context, widgetId))
+            val res = context.resources
+            val defaultRow = 2 * res.getDimensionPixelSize(R.dimen.widget_grid_half_row_h)
+            val available = (height - 2 * res.getDimension(R.dimen.widget_content_inset) /
+                res.displayMetrics.density - 40) * res.displayMetrics.density
+            val periodHeight = if (Build.VERSION.SDK_INT >= 31 && maxNode > 0)
+                (available / maxNode).toInt().coerceIn(defaultRow * 3 / 4, defaultRow * 3 / 2)
+            else defaultRow
+            val next = Snapshot(
+                periodHeight = periodHeight,
                 nodeCount = maxNode,
                 days = data.days,
                 now = LocalDateTime.now(),
@@ -85,16 +84,20 @@ class WeekGridRowFactory(
                 scheme = resolveSchemePublic(context, data.themeKey, data.isDark),
                 visibleDays = data.visibleDays.sorted(),
                 barStyle = AppPrefs.getCourseColorStyle(context) == AppPrefs.COURSE_STYLE_BAR,
-                colorless = AppPrefs.isWidgetColorless(context)
+                colorless = AppPrefs.isWidgetColorless(context),
+                colors = WidgetCourseColors(context,data.colorCourses,data.isDark,
+                    resolveSchemePublic(context,data.themeKey,data.isDark).primary),
+                cardWidthPx = WeekGridVisibleColumns.cardWidthPx(context,
+                    width,
+                    data.visibleDays.size)
             )
+            com.imsx3d.classy.data.StudioCommitGate.publishIfCurrent(appearanceToken) { snap = next }
             android.util.Log.d("WeekGridRow", "id=$widgetId nodes=$maxNode courses=${courses.size}")
         } catch (e: Throwable) {
             android.util.Log.e("WeekGridRow", "onDataSetChanged failed id=$widgetId", e)
-            snap = null
         }
     }
 
-    /** 整周没课时给 0 → 容器上的空态视图生效（见 provider 的 setEmptyView）。 */
     override fun getCount(): Int = if ((snap?.nodeCount ?: 0) > 0) 1 else 0
 
     private val colIds = intArrayOf(
@@ -106,14 +109,8 @@ class WeekGridRowFactory(
         val views = RemoteViews(context.packageName, R.layout.widget_weekgrid_grid)
         val s = snap ?: return views
         if (position != 0 || s.nodeCount <= 0) return views
+        WeekGridVisibleColumns.bindBody(views, s.visibleDays.size)
 
-        // UI-5d（2026-09-27 用户报障"同一周的课程多次出现，往下滑又看到早上的课"）：
-        // 桌面在**布局 id 不变**时会走 `reapply` —— 在**既有视图树**上重放动作。
-        // `addView` 的语义是"追加"，于是每刷新一次，各列就多长出一整份网格：
-        // 播到第 11 节之后再往下滑，又会看到第 1 节（实测复现）。
-        // 解法：每次下发前先 **removeAllViews** 清空这 8 个容器，让本条目的构造变成幂等的。
-        // （同一类坑见 UI-4g 的壳图 reapply —— RemoteViews 的通用规矩：reapply 会保留上一次的状态，
-        //   凡是 set 类动作必须"每次都给值"，凡是 add 类动作必须"先清再加"。）
         for (id in intArrayOf(R.id.wg_timecol, *colIds)) {
             views.removeAllViews(id)
         }
@@ -121,14 +118,19 @@ class WeekGridRowFactory(
         val useAlias = com.imsx3d.classy.util.AppPrefs.isWidgetUseAlias(context)
         val nameColor = s.scheme.onSurface.toArgb()
         val metaColor = s.scheme.onSurfaceVariant.toArgb()
+        val typography = GridBlockTypography(context)
 
         val holidayDates = s.days.associate { day -> day.date to
             com.imsx3d.classy.util.ScheduleHolidaySnapshot.load(context, day.date.toString(), 1) }
-        val groupRows = s.days.flatMap { it.courses }.groupBy { it.groupId }
 
-        // ① 左侧时间列：1..nodeCount 每节一格（空节次也占位 → 各列天然对齐）
+        fun spacer() = RemoteViews(context.packageName, R.layout.widget_weekgrid_spacer).apply {
+            if (Build.VERSION.SDK_INT >= 31) setViewLayoutHeight(R.id.wg_spacer,
+                s.periodHeight.toFloat(), android.util.TypedValue.COMPLEX_UNIT_PX)
+        }
         for (node in 1..s.nodeCount) {
             val cell = RemoteViews(context.packageName, R.layout.widget_weekgrid_timecell)
+            if (Build.VERSION.SDK_INT >= 31) cell.setViewLayoutHeight(R.id.wg_time_sizer,
+                s.periodHeight.toFloat(), android.util.TypedValue.COMPLEX_UNIT_PX)
             cell.setTextViewText(R.id.wg_t_node, node.toString())
             cell.setTextViewText(R.id.wg_t_start, s.starts.getOrNull(node - 1) ?: "")
             cell.setTextColor(R.id.wg_t_node, nameColor)
@@ -136,77 +138,79 @@ class WeekGridRowFactory(
             views.addView(R.id.wg_timecol, cell)
         }
 
-        // ② 每天的列：一门课 = 一个块（跨节次也是同一个块 → 块内无接缝），
-        //    无课的节次用 44dp 透明占位格补齐 → 各列与左侧时间轴严格对齐。
+        val copy = widgetCopyContext(context)
         for ((idx, dow) in s.visibleDays.withIndex()) {
             if (idx >= colIds.size) break
             val colId = colIds[idx]
-            // 该天按起始节次排序，逐个"块"铺下去
             val day = s.days.firstOrNull { it.dayOfWeek == dow }
             val dayCourses = day?.courses.orEmpty().sortedBy { it.startNode }
             var node = 1
-            for (course in dayCourses) {
+            for (slot in com.imsx3d.classy.util.ConflictLayoutEngine.mergeOverlapping(dayCourses)) {
+                val course = slot.first()
                 if (course.startNode > s.nodeCount) continue
-                // 先补上"这门课之前"的空白节次
                 while (node < course.startNode) {
-                    views.addView(colId, RemoteViews(context.packageName, R.layout.widget_weekgrid_spacer))
+                    views.addView(colId, spacer())
                     node++
                 }
-                val span = course.step.coerceAtLeast(1)
+                val span = (slot.maxOf { it.startNode + it.step } - course.startNode).coerceAtLeast(1)
                     .coerceAtMost(s.nodeCount - course.startNode + 1)
                 val block = RemoteViews(context.packageName, R.layout.widget_weekgrid_block)
-                // 高度来源：块内塞 span 个 44dp 占位格
                 repeat(span) {
-                    block.addView(R.id.wg_blk_sizer, RemoteViews(context.packageName, R.layout.widget_weekgrid_spacer))
+                    block.addView(R.id.wg_blk_sizer, spacer())
                 }
-                val rows = groupRows[course.groupId].orEmpty()
-                val bg = if (s.barStyle) s.scheme.bg else CourseColorUtil.displayFill(CourseColorUtil.pickCourseColorComposeWithGroupRows(
-                    course, rows, s.scheme.isDark, s.scheme.surfaceVariant, s.colorless
-                ), s.scheme.isDark)
-                val fg = if (s.barStyle) s.scheme.onSurface
-                    else CourseColorUtil.textColorOn(bg, s.scheme.isDark, s.scheme.onSurface)
-                val infoFg = if (s.barStyle) s.scheme.onSurfaceVariant else fg
-                val completed = day != null && CourseCompletion.isCompleted(course, day.date, day.timeJson, s.now)
+                val completed = day != null && CourseCompletion.isCompleted(course,day.date,day.timeJson,s.now)
                 val holidayGrey = day != null && holidayDates[day.date]?.grey(day.date,
-                    AppPrefs.getHolidayTransfers(context, course.tableId)) == true
-                fun tone(color: androidx.compose.ui.graphics.Color): Int =
-                    com.imsx3d.classy.util.CourseDimming.color(color, s.scheme.bg, completed, holidayGrey).toArgb()
-                val bgInt = tone(bg)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    // 圆角 shape + 动态 tint（不能用 setBackgroundColor，那会变成方形色块）
-                    block.setColorStateList(
-                        R.id.wg_blk_bg, "setBackgroundTintList", ColorStateList.valueOf(bgInt)
+                    AppPrefs.getHolidayTransfers(context,course.tableId)) == true
+                val mode = AppPrefs.getCompletedGridMode(context).forOccurrence(course,day!!.date,day.timeJson,s.now)
+                val original = s.colors.skin(course, completed, holidayGrey)
+                val skin = if (s.barStyle || s.colorless || original.gradient != null) original else {
+                    val base = s.scheme.bg
+                    original.copy(
+                        fill = androidx.compose.ui.graphics.lerp(base, original.fill, if (s.scheme.isDark) 0.43f else 0.52f),
+                        progressFill = androidx.compose.ui.graphics.lerp(base, original.progressFill, 0.6f),
+                        ink = s.scheme.onSurface
                     )
-                } else {
-                    block.setInt(R.id.wg_blk_bg, "setBackgroundColor", bgInt)
                 }
-                // Explicitly reset both modes: launchers can reuse the previous RemoteViews tree.
-                block.setViewVisibility(R.id.wg_blk_indicator, if (s.barStyle) View.VISIBLE else View.GONE)
-                val indicator = CourseColorUtil.softenedIndicator(
-                    CourseColorUtil.pickAccentComposeWithGroupRows(
-                        course, rows, s.scheme.isDark, s.scheme.onSurfaceVariant, s.colorless
-                    ), bg
-                )
-                block.setInt(R.id.wg_blk_indicator, "setColorFilter", tone(indicator))
-                val displayName = CourseDisplayUtil.displayName(course, useAlias)
-                val room = course.room.filter { it != '\n' }
-                applyGridBlockTypography(context, block, room, s.barStyle)
+                val density = context.resources.displayMetrics.density
+                val width = s.cardWidthPx
+                val height = span * s.periodHeight
+                val bitmap = android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888)
+                val progress = day?.let { com.imsx3d.classy.util.ScheduleMoment.progress(course,it.date,it.timeJson,s.now) }
+                drawWidgetCourseSurface(android.graphics.Canvas(bitmap),android.graphics.RectF(density, 2*density, width-density, height-2*density),
+                    skin,density,9f*density,progress,stripe=false)
+                block.setInt(R.id.wg_blk_bg,"setBackgroundColor",android.graphics.Color.TRANSPARENT)
+                block.setImageViewBitmap(R.id.wg_blk_bg,bitmap)
+                block.setViewVisibility(R.id.wg_blk_indicator,if(skin.stripe!=null) View.VISIBLE else View.GONE)
+                block.setInt(R.id.wg_blk_indicator,"setColorFilter",(skin.stripe ?: skin.fill).toArgb())
+                val displayName = if (slot.size == 1) CourseDisplayUtil.displayName(course, useAlias)
+                    else copy.getString(R.string.import_conflicts)
+                val room = if (slot.size > 1) widgetCourseCountText(copy, slot.size) else course.room.filter { it != '\n' }
+                typography.apply(block, height, room, s.barStyle)
                 block.setTextViewText(R.id.wg_blk_name, displayName)
-                block.setTextColor(R.id.wg_blk_name, tone(fg))
+                block.setTextColor(R.id.wg_blk_name, skin.ink.toArgb())
                 block.setTextViewText(R.id.wg_blk_room, room)
-                block.setTextColor(R.id.wg_blk_room, tone(infoFg))
+                block.setTextColor(R.id.wg_blk_room, skin.ink.toArgb())
+                val details = slot.joinToString(", ") {
+                    listOf(it.courseName, it.room, TimeTableUtils.courseTimeString(it.startNode, it.step,
+                        day.timeJson, it.ownTime, it.startTime, it.endTime)).filterNot { part ->
+                        part.isNullOrBlank()
+                    }.joinToString(", ")
+                }
+                block.setContentDescription(R.id.wg_blk_root, widgetWeekdayText(copy, day.date) + ", " + details)
+                if (slot.size == 1 && mode == com.imsx3d.classy.util.CompletedGridMode.Hide) {
+                    for (id in listOf(R.id.wg_blk_bg,R.id.wg_blk_indicator,R.id.wg_blk_name,R.id.wg_blk_room))
+                        block.setViewVisibility(id,View.INVISIBLE)
+                    block.setContentDescription(R.id.wg_blk_root,displayName)
+                }
                 views.addView(colId, block)
                 node = course.startNode + span
             }
-            // 收尾：这门课之后到 nodeCount 的空白节次
             while (node <= s.nodeCount) {
-                views.addView(colId, RemoteViews(context.packageName, R.layout.widget_weekgrid_spacer))
+                views.addView(colId, spacer())
                 node++
             }
         }
 
-        // 空 fill-in intent → 合并进 ListView 的 PendingIntentTemplate（点组件进应用）。
-        // 注意必须挂到**条目布局里真实存在**的视图上（此处是整个网格容器）。
         views.setOnClickFillInIntent(R.id.wg_grid, Intent())
         return views
     }

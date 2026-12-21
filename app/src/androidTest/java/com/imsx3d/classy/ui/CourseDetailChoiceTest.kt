@@ -14,6 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class CourseDetailChoiceTest {
+    companion object { @org.junit.ClassRule @JvmField val foreground = ClassyForegroundRule() }
     @get:Rule val compose = createComposeRule()
 
     @Test fun defaultTopUsesExplicitAutomaticChoiceAndSelectedClickIsIdempotent() {

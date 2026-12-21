@@ -22,25 +22,25 @@ data class JwRefreshPlan(
 )
 
 object JwRefresh {
-    // Matching includes the complete academic arrangement. Changed arrangements are shown
-    // as a removal plus addition instead of guessing identity from a non-unique course name.
     fun key(c: CourseEntity): String = JSONArray(listOf(c.courseName, c.teacher, c.room,
-        c.day, c.startNode, c.step, c.startWeek, c.endWeek, c.type)).toString()
+        c.day, c.startNode, c.step, c.startWeek, c.endWeek, c.type).let { fields ->
+            if (c.ownTime || c.isIrregularTime) fields + listOf(c.startTime, c.endTime) else fields
+        }).toString()
     fun fingerprint(c: CourseEntity): String = c.copy(id = 0, tableId = 0, groupId = "").toString()
 
     fun decode(raw: String): JwSource? = runCatching {
         if (raw.isBlank()) return null
         val root = JSONObject(raw)
         require(root.getInt("version") == 1)
-        val draft = requireNotNull(JwImportDraftCodec.fromJson(root.getString("school")))
+        val school = requireNotNull(JwImportDraftCodec.sourceSchoolFromJson(root.getString("school")))
         val rows = root.getJSONArray("rows")
-        JwSource(draft.school, (0 until rows.length()).map {
+        JwSource(school, (0 until rows.length()).map {
             val row = rows.getJSONObject(it)
             JwBaselineRow(row.getString("key"), row.getLong("id"), row.getString("fingerprint"))
         })
     }.getOrNull()
 
-    fun encode(school: JwSchoolInfo, incoming: List<CourseEntity>, links: Map<String, Long>, locals: List<CourseEntity>, previous: JwSource? = null): String {
+    fun encode(school: JwSchoolInfo, incoming: List<CourseEntity>, links: Map<String, Long>, locals: List<CourseEntity>, previous: JwSource? = null, inserted: Set<String>? = null): String {
         val byId = locals.associateBy { it.id }
         return JSONObject().apply {
             put("version", 1)
@@ -50,8 +50,11 @@ object JwRefresh {
                     val id = links[key(c)] ?: 0L
                     put(JSONObject().put("key", key(c)).put("id", id)
                         .put("fingerprint", previous?.rows?.firstOrNull { it.key == key(c) && it.localId == id }?.fingerprint
-                            ?: byId[id]?.let(::fingerprint).orEmpty()))
+                            ?: byId[id]?.takeIf { inserted == null || key(c) in inserted }?.let(::fingerprint).orEmpty()))
                 }
+                val current = incoming.map(::key).toSet()
+                previous?.rows?.filter { it.key !in current && it.localId in byId && it.localId !in links.values }
+                    ?.forEach { put(JSONObject().put("key", it.key).put("id", it.localId).put("fingerprint", it.fingerprint)) }
             })
         }.toString()
     }
@@ -65,7 +68,13 @@ object JwRefresh {
         val source = decode(table.jwSourceJson)
         require(table.jwSourceJson.isBlank() || source != null) { "source" }
         require(source == null || source.school.name == school.name && source.school.type == school.type) { "school" }
+        if (source?.school?.type == JwProtocol.TYPE_CHAOXING_KB) {
+            require(source.school.url == school.url) { "school" }
+        }
         val baseline = source?.rows.orEmpty().associateBy { it.key }
+        require(incoming.groupBy(::key).values.none { rows ->
+            rows.distinctBy { it.credit to it.level }.size > 1
+        }) { "ambiguous course metadata" }
         val remote = incoming.distinctBy(::key)
         val localById = locals.associateBy { it.id }
         val claimed = mutableSetOf<Long>()
@@ -74,7 +83,7 @@ object JwRefresh {
         remote.forEach { c ->
             val k = key(c)
             val previous = baseline[k]
-            val linked = previous?.localId?.let(localById::get)
+            val linked = previous?.localId?.takeUnless { it in claimed }?.let(localById::get)
             val exact = linked ?: locals.firstOrNull { it.id !in claimed && key(it) == k && !it.ownTime && !it.isIrregularTime }
             if (exact != null) {
                 claimed += exact.id
@@ -89,6 +98,45 @@ object JwRefresh {
                 JwRefreshRemoval(it, fingerprint(it) == old.fingerprint)
             }
         }.distinctBy { it.course.id }
-        return JwRefreshPlan(table, effective, locals, school, remote, additions, removals, retained, source == null)
+        val plan = JwRefreshPlan(table, effective, locals, school, remote, additions, removals, retained, source == null)
+        val selected = additions.filter { it.defaultSelected }.map { it.key }.toSet()
+        val removed = removals.filter { it.safe }.map { it.course.id }.toSet()
+        if (plan.coherentSelection(selected, removed)) return plan
+        val names = removals.map { it.course.courseName }.intersect(additions.map { it.course.courseName }.toSet())
+        return plan.copy(
+            additions = additions.map { if (it.course.courseName in names) it.copy(defaultSelected = false) else it },
+            removals = removals.map { if (it.course.courseName in names) it.copy(safe = false) else it },
+        )
+    }
+}
+
+internal fun CourseEntity.teachingWeeks() = (startWeek..endWeek).filter(::inWeek)
+
+internal data class JwWeekChange(
+    val course: CourseEntity, val added: List<Int>, val removed: List<Int>,
+)
+
+internal fun JwRefreshPlan.weekChanges(): List<JwWeekChange> {
+    fun slot(c: CourseEntity) = JwRefresh.key(c.copy(startWeek = 1, endWeek = 1, type = 0))
+    val old = removals.map { it.course }.groupBy(::slot)
+    return additions.map { it.course }.groupBy(::slot).mapNotNull { (key, rows) ->
+        val before = old[key] ?: return@mapNotNull null
+        val a = before.flatMap { it.teachingWeeks() }
+        val b = rows.flatMap { it.teachingWeeks() }
+        if (a.distinct().size != a.size || b.distinct().size != b.size) return@mapNotNull null
+        JwWeekChange(rows.first(), (b - a.toSet()).sorted(), (a - b.toSet()).sorted())
+    }
+}
+
+internal fun JwRefreshPlan.coherentSelection(addKeys: Set<String>, removeIds: Set<Long>): Boolean {
+    val byName = additions.groupBy { it.course.courseName }
+    return removals.all { old ->
+        val row = old.course
+        byName[row.courseName].orEmpty().all { add ->
+            val next = add.course
+            val paired = row.day == next.day && row.startNode == next.startNode && row.step == next.step &&
+                row.teachingWeeks().any(next::inWeek)
+            !paired || (row.id in removeIds) == (add.key in addKeys)
+        }
     }
 }

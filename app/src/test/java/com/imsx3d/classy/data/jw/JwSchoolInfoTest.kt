@@ -5,9 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * T13 — JwSchoolInfo status 字段语义测试（isSupported/isGrad/isPending/hasUrl）。
- */
 class JwSchoolInfoTest {
 
     private fun school(status: String, url: String = "https://jw.example.edu.cn") = JwSchoolInfo(
@@ -60,12 +57,11 @@ class JwSchoolInfoTest {
     fun `blank url means not clickable`() {
         val s = school(JwSchoolInfo.STATUS_SUPPORTED, url = "")
         assertFalse("URL 为空的学校不可点", s.hasUrl)
-        assertTrue(s.isSupported) // 但 status 仍是 supported
+        assertTrue(s.isSupported)
     }
 
     @Test
     fun `status constants match lifecycle vocabulary`() {
-        // 前瞻闸: 5 个生命周期常量与 strings.xml/T9 词表一致
         assertEquals(
             setOf("supported", "pending", "grad_supported", "grad_pending", "legacy"),
             setOf(

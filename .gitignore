@@ -48,8 +48,6 @@ keystore.properties
 __pycache__/
 .venv/
 *.local.md
-/AGENTS.md
-/START_HERE.md
 /docs/
 /validation/
 /outputs/
@@ -58,4 +56,3 @@ __pycache__/
 /tools/
 /scripts/
 /assets/
-/readme/

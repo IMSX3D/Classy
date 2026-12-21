@@ -1,28 +1,13 @@
+// Classy adaptation of WakeUp / dIT8Zv/WakeupSchedule_BUPT (Apache-2.0), Copyright YZune(杨增). See PARSERS_NOTICE.json.
 package com.imsx3d.classy.data.jw
 
 import org.jsoup.Jsoup
 
-/**
- * 强智教务系统解析器（基础版）。
- *
- * 基于 dIT8Zv/WakeupSchedule_BUPT (Apache-2.0) QzParser.kt
- * 简化而来（去掉了 CourseBaseBean/CourseDetailBean 转换层）。
- *
- * 源仓库：https://github.com/dIT8Zv/WakeupSchedule_BUPT/blob/master/app/src/main/java/com/suda/yzune/wakeupschedule/schedule_import/parser/qz/QzParser.kt
- *
- * 抓取对象：教务系统课表页的 `id="kbtable"` 节点，
- * 遍历 tr/td/div[class="tableName"]，用 `title="老师"` / `title="教室"` /
- * `title="周次(节次)"` 三个属性提数据。同格内多门课用 "-----" 分隔。
- *
- * 子类（如 [JwQzCrazyParser]）可重写 [tableName] 适配不同变体。
- */
 open class JwQzParser(source: String) : JwParser(source) {
 
-    /** 课表单元格内 class 名（多数强智学校为 "kbcontent"，部分 crazy 变体为 "kbcontent1"） */
     open val tableName: String = "kbcontent"
 
     open fun parseCourseName(infoStr: String): String {
-        // 兜底：Jsoup 解析在某些裸 HTML 上可能失败，直接取子串
         return try {
             Jsoup.parse(infoStr.substringBefore("<font").trim()).text()
         } catch (e: Exception) {
@@ -34,9 +19,6 @@ open class JwQzParser(source: String) : JwParser(source) {
         val node = nodeCount * 2 - 1
         val courseHtml = Jsoup.parse(infoStr)
         val courseName = parseCourseName(infoStr)
-        // T2 修复：上游 wakeup QzParser.kt 只认 "老师"，但 JSNU/UPC/CSUFT 等学校
-        // 使用 "教师" 属性名（fixture: edge_teacher_attr.html 已锁现状）。fallback
-        // 顺序：老师 → 教师。仅当两者都空才返回空串，不修改 Jsoup 大小写行为。
         val teacher = courseHtml.getElementsByAttributeValue("title", "老师").text().trim()
             .ifEmpty {
                 courseHtml.getElementsByAttributeValue("title", "教师").text().trim()
@@ -61,7 +43,6 @@ open class JwQzParser(source: String) : JwParser(source) {
                         weeks[1].contains('双') -> 2
                         else -> 0
                     }
-                    // 兼容 "1-16周"、"1-16周(单)"、"1-16(单)"、"1-16" 等格式
                     endWeek = weeks[1]
                         .replace("周", "")
                         .replace("(", "")
@@ -102,8 +83,6 @@ open class JwQzParser(source: String) : JwParser(source) {
     override fun generateCourseList(): List<JwCourse> {
         val courseList = arrayListOf<JwCourse>()
         val doc = Jsoup.parse(source)
-        // T8: 找不到 #kbtable 抛 JwParseException(NO_TABLE_CONTAINER_MARKER)
-        //   而不是静默 return courseList. 让 T9 区分"协议选错"和"课表页为空".
         val kbTable = doc.getElementById("kbtable")
             ?: throw JwParseException(
                 "页面缺少 #kbtable，可能未到达课表页/选错教务类型",
@@ -155,11 +134,6 @@ open class JwQzParser(source: String) : JwParser(source) {
         return courseList
     }
 
-    /**
-     * T8 新增：confidence 评分。
-     * 命中 #kbtable 与 font[title=老师/教室/周次(节次)] 三件套 = 100；
-     * 仅命中 kbtable+kbcontent = 70；仅命中 kbtable = 30。
-     */
     override fun confidence(): Int {
         return try {
             val doc = Jsoup.parse(source)

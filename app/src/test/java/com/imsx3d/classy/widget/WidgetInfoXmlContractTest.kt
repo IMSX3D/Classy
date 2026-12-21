@@ -7,17 +7,6 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/**
- * Widget 信息 XML / Manifest 声明契约 — issue #24 Feature 1(R1/R4/R5)。
- *
- * 纯 JVM 读源头文件断言(先例: [com.imsx3d.classy.ManifestExternalOpenFilterTest],
- * 仓库无 Robolectric, 声明式数据读源头文件等价于读打包产物)。
- *
- * 锁三层接线闭环:
- * 1. Manifest 里注册的每个 appwidget receiver 都带 meta-data 指向一个 *_widget_info.xml;
- * 2. 每个 info XML 都不声明 android:configure，添加到桌面时不弹白页;
- * 3. 每个 info XML 的 android:widgetFeatures 都含 reconfigurable，保留桌面长按编辑能力。
- */
 class WidgetInfoXmlContractTest {
 
     private val resXmlDir: File by lazy {
@@ -35,13 +24,11 @@ class WidgetInfoXmlContractTest {
         DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(f).documentElement
     }
 
-    /** 解析 manifest 的 android:name(可能是 ".widget.X" 或 "com.imsx3d.classy.widget.X")为 FQCN。 */
     private fun toFqcn(androidName: String): String {
         val pkg = "com.imsx3d.classy"
         return if (androidName.startsWith(".")) "$pkg$androidName" else androidName
     }
 
-    /** Manifest 声明的 (receiver 全限定类名 → widget info xml 资源键, 无 @xml/ 前缀也无 .xml 后缀) */
     private val manifestReceivers: Map<String, String> by lazy {
         val out = mutableMapOf<String, String>()
         val receivers = manifest.getElementsByTagName("receiver")
@@ -63,7 +50,6 @@ class WidgetInfoXmlContractTest {
         out
     }
 
-    /** info XML 资源键 (去 .xml 后缀) → 根元素(appwidget-provider) */
     private val infoXmls: Map<String, Element> by lazy {
         resXmlDir.listFiles { f -> f.name.endsWith("_widget_info.xml") }
             ?.associate { f -> f.name.removeSuffix(".xml") to
@@ -71,7 +57,6 @@ class WidgetInfoXmlContractTest {
             ?: emptyMap()
     }
 
-    /** 全部 receiver 短类名 ↔ ALL_WIDGET_VARIANTS 元数据一一对应(R1 列表的数据源) */
     @Test
     fun `manifest registers exactly the variants in ALL_WIDGET_VARIANTS`() {
         val expected = ALL_WIDGET_VARIANTS
@@ -88,23 +73,12 @@ class WidgetInfoXmlContractTest {
         }
     }
 
-    /** Provider descriptions must use the long localized text, not the short picker label. */
     @Test
     fun `every provider uses its localized widget description resource`() {
         val expected = mapOf(
             "today_widget_info" to "widget_today_description",
             "today_small_widget_info" to "widget_today_small_description",
-            "today_wide_widget_info" to "widget_today_wide_description",
             "twoday_widget_info" to "widget_twoday_description",
-            "twoday_small_widget_info" to "widget_twoday_small_description",
-            "twoday_wide_widget_info" to "widget_twoday_wide_description",
-            "week_list_widget_info" to "widget_week_list_description",
-            "week_list_small_widget_info" to "widget_week_list_small_description",
-            "weeklist_wide_widget_info" to "widget_week_list_wide_description",
-            "week_view_widget_info" to "widget_week_view_description",
-            "week_view_small_widget_info" to "widget_week_view_small_description",
-            "week_grid_widget_info" to "widget_week_grid_description",
-            "week_grid_small_widget_info" to "widget_week_grid_small_description"
         )
         expected.forEach { (xmlName, stringName) ->
             val description = infoXmls.getValue(xmlName).getAttribute("android:description")
@@ -112,36 +86,15 @@ class WidgetInfoXmlContractTest {
         }
     }
 
-    /** Widget picker / OEM text must be localized with every shipped locale. */
     @Test
     fun `all shipped locales define every widget label and description string`() {
         val required = listOf(
             "widget_today_label",
             "widget_today_small_label",
-            "widget_today_wide_label",
             "widget_twoday_label",
-            "widget_twoday_small_label",
-            "widget_twoday_wide_label",
-            "widget_week_list_label",
-            "widget_week_list_small_label",
-            "widget_week_list_wide_label",
-            "widget_week_view_label",
-            "widget_week_view_small_label",
-            "widget_week_grid_label",
-            "widget_week_grid_small_label",
             "widget_today_description",
             "widget_today_small_description",
-            "widget_today_wide_description",
             "widget_twoday_description",
-            "widget_twoday_small_description",
-            "widget_twoday_wide_description",
-            "widget_week_list_description",
-            "widget_week_list_small_description",
-            "widget_week_list_wide_description",
-            "widget_week_view_description",
-            "widget_week_view_small_description",
-            "widget_week_grid_description",
-            "widget_week_grid_small_description"
         )
         val resRoot = resXmlDir.parentFile
             ?: error("res/xml must have a parent resource directory")
@@ -158,14 +111,8 @@ class WidgetInfoXmlContractTest {
         }
     }
 
-    /** vivo 原子组件要求每个 receiver 都声明三件套，供智慧桌面识别和展示。 */
     @Test
     fun `no widget receiver declares vendor widget metadata`() {
-        // 2026-09-25 实测（三轮排查的结论，见 后续方案_课表App.md「M1 装包排查」）：
-        // OriginOS 会把「带 vivo 原子组件标记、却没有 vivo 侧注册资源」的应用按原子组件校验，
-        // 校验不过 → **整个应用的组件都不出现在桌面组件列表里**（用户手机上看不到任何组件）。
-        // 官方包与 Cresto 都零厂商元数据、都正常。2026-09-28 又因为"把它当误删补回来"复发一次，
-        // 所以这条契约反过来守：**必须一个都不许声明**。
         val banned = listOf(
             "vivo_widget", "vivoWidgetVersion", "vivo.widget.description",
             "miuiWidget", "miuiWidgetRefresh", "miuiWidgetRefreshMinInterval"
@@ -193,7 +140,6 @@ class WidgetInfoXmlContractTest {
         }
     }
 
-    /** 应用级也不许声明厂商组件元数据（同上：miuiWidgetVersion 会触发 vivo 的原子组件校验）。 */
     @Test
     fun `application declares no vendor widget metadata`() {
         val application = manifest.getElementsByTagName("application").item(0) as Element
@@ -219,12 +165,29 @@ class WidgetInfoXmlContractTest {
     }
 
     @Test
+    fun `week grid collection leaves trailing blank space to the card within a bounded viewport`() {
+        val layout = File(resXmlDir.parentFile, "layout/widget_weekgrid_card.xml")
+        val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(layout).documentElement
+        val lists = root.getElementsByTagName("ListView")
+        val rows = (0 until lists.length).map { lists.item(it) as Element }
+            .single { it.getAttribute("android:id") == "@+id/wg_rows" }
+        val viewport = rows.parentNode as Element
+        val card = viewport.parentNode as Element
+
+        assertEquals("match_parent", rows.getAttribute("android:layout_width"))
+        assertEquals("wrap_content", rows.getAttribute("android:layout_height"))
+        assertEquals("0dp", viewport.getAttribute("android:layout_height"))
+        assertEquals("1", viewport.getAttribute("android:layout_weight"))
+        assertEquals("@+id/wg_card", card.getAttribute("android:id"))
+        assertEquals("match_parent", card.getAttribute("android:layout_height"))
+    }
+
+    @Test
     fun `every registered widget has both static preview fallbacks`() {
         val layouts = mapOf(
             "today_widget_info" to "widget_preview_today",
             "today_small_widget_info" to "widget_preview_today_small",
             "twoday_widget_info" to "widget_preview_twoday",
-            "week_grid_widget_info" to "widget_preview_weekgrid"
         )
         assertEquals(manifestReceivers.values.toSet(), layouts.keys)
         layouts.forEach { (name, layout) ->
@@ -237,12 +200,6 @@ class WidgetInfoXmlContractTest {
         }
     }
 
-    /**
-     * 添加组件时不得弹出强制配置页(白屏闪烁)。
-     * 所有现有变体首屏已自动绑定默认课表,无内容可让用户在首次添加时填写;
-     * 长按 → 编辑入口仍走应用内 WidgetEditScreen。所以这里强制不允许
-     * 任何 info XML 声明 `android:configure`。
-     */
     @Test
     fun `no info xml declares android configure - add-to-home must be transparent`() {
         infoXmls.forEach { (name, root) ->
@@ -256,7 +213,6 @@ class WidgetInfoXmlContractTest {
         }
     }
 
-    /** R4: reconfigurable flag 是启动器显示长按"编辑"菜单的前提 */
     @Test
     fun `every info xml declares widgetFeatures reconfigurable`() {
         infoXmls.forEach { (name, root) ->
@@ -268,11 +224,6 @@ class WidgetInfoXmlContractTest {
         }
     }
 
-    /**
-     * 锁屏(负一屏/keyguard)类别: 全部变体声明 home_screen|keyguard。
-     * 用户 2026-09-19 明示指令: 锁屏小组件直接做, 课程信息是否上锁屏由用户自己选。
-     * Android 12+ 的锁屏承载由系统/Launcher 决定, keyguard 类别是可被识别的前提。
-     */
     @Test
     fun `every info xml declares home_screen and never keyguard`() {
         infoXmls.forEach { (name, root) ->
@@ -282,9 +233,6 @@ class WidgetInfoXmlContractTest {
                 "$name must declare android:widgetCategory containing home_screen, got \"$category\"",
                 parts.contains("home_screen")
             )
-            // M1b（2026-09-23）实测：源码 HEAD 给全部组件加了 keyguard（锁屏组件）类别，
-            // 而官方发布包没有 —— vivo 组件中心会因此把整个应用的组件当锁屏组件处理、不在桌面列出。
-            // 所以这里反过来要求：**只许 home_screen**。
             assertTrue(
                 "$name must NOT declare keyguard in android:widgetCategory（会让 vivo 不列出桌面组件），got \"$category\"",
                 !parts.contains("keyguard")
@@ -292,11 +240,6 @@ class WidgetInfoXmlContractTest {
         }
     }
 
-    /**
-     * 注册在案的 info XML 数量必须等于 [ALL_WIDGET_VARIANTS]；磁盘上多出来的那些
-     * （尺寸档 / WeekList / WeekView 的 XML）是**回滚资产**：文件保留、但绝不能
-     * 再被 manifest 引用 —— 一旦引用就等于把"已摘掉的变体"重新暴露给用户。
-     */
     @Test
     fun `registered info xml count matches ALL_WIDGET_VARIANTS`() {
         assertEquals(ALL_WIDGET_VARIANTS.size, manifestReceivers.size)
@@ -306,30 +249,18 @@ class WidgetInfoXmlContractTest {
             ALL_WIDGET_VARIANTS.map { it.receiverClass.simpleName }.size,
             registered.size
         )
-        val unused = infoXmls.keys - registered
-        assertTrue(
-            "磁盘上多出来的 info xml 只能是回滚资产（当前 ${unused.size} 个：${unused.sorted()}）",
-            unused.isNotEmpty()
-        )
+        assertEquals(registered, infoXmls.keys)
     }
 
-    // ---- 设计 §7/§13.3: 三档放置值精确 + minResize 全 40×40 + resizeMode ----
 
-    /** receiver 短类名 → info XML 资源键 (manifest 单一事实来源) */
     private val keyByReceiver: Map<String, String> by lazy {
         manifestReceivers.mapKeys { it.key.substringAfterLast('.') }
     }
 
-    /**
-     * 三档放置值表 —— UI-4c 收敛后只剩 3 个家族（尺寸档 S/M 整体退场：
-     * 真实行布局自适应任意尺寸，不再需要按尺寸各来一套）。历史档位值见 git 记录。
-     */
     private val tierByReceiver = mapOf(
-        // L 档 300×250 targetCell 4×4（三个家族的默认尺寸）
         "TodayWidgetReceiver" to Triple("300dp", "110dp", "4x2"),
         "TodaySmallWidgetReceiver" to Triple("110dp", "110dp", "2x2"),
         "TwoDayWidgetReceiver" to Triple("300dp", "110dp", "4x2"),
-        "WeekGridWidgetProvider" to Triple("300dp", "250dp", "4x4")
     )
 
     @Test
@@ -338,7 +269,7 @@ class WidgetInfoXmlContractTest {
     }
 
     @Test
-    fun `placement sizes match the three tiers exactly`() {
+    fun `placement sizes match registered widget tiers`() {
         tierByReceiver.forEach { (receiver, tier) ->
             val (minW, minH, cell) = tier
             val (cellW, cellH) = cell.split('x')
@@ -352,9 +283,6 @@ class WidgetInfoXmlContractTest {
 
     @Test
     fun `every registered variant unlocks resize both ends with minResize 40x40`() {
-        // 用户 2026-09-14 硬要求: 拖拽两端全开放 — minResize 统一 40×40, 不锁纵向。
-        // 只查**注册在案**的 info xml：未注册的那 12 个是历史回滚资产，值本来就旧
-        // （它们既不进桌面列表，也就没有"拖拽"这回事）。
         manifestReceivers.values.forEach { key ->
             val root = infoXmls.getValue(key)
             assertEquals("$key minResizeWidth", "40dp", root.getAttribute("android:minResizeWidth"))
@@ -364,15 +292,12 @@ class WidgetInfoXmlContractTest {
     }
 
     @Test
-    fun `M tier previews exist in both drawable dirs with wide aspect`() {
-        // 评审 #20: 预览图 drawable 与 drawable-nodpi 两处都要有, M 档 2.7:1
-        val base = sequenceOf(
-            File("app/src/main/res"), File("src/main/res"), File("../app/src/main/res")
-        ).first { File(it, "drawable").isDirectory }
-        for (fam in listOf("today", "twoday", "weeklist")) {
-            for (d in listOf("drawable", "drawable-nodpi")) {
-                val f = File(base, "$d/widget_preview_${fam}_wide.png")
-                assertTrue("missing ${f.path}", f.isFile && f.length() > 0)
+    fun `launcher previews exist for every provider in both languages`() {
+        infoXmls.values.forEach { info ->
+            val image = info.getAttribute("android:previewImage").removePrefix("@drawable/")
+            for (dir in listOf("drawable-nodpi", "drawable-en-nodpi")) {
+                val file = File(resXmlDir.parentFile, "$dir/$image.png")
+                assertTrue("missing ${file.path}", file.isFile && file.length() > 0)
             }
         }
     }

@@ -4,24 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 经典金智/树维 EAMS (`courseTableForStd!courseTable.action`) 解析测试
- * (2026-09 211 批量收录: 电子科大/上财/湖南师大/南航 4 所解锁)。
- *
- * 协议形态: 课表数据在页面内嵌 JS 块 (`new TaskActivity(...)` + `index =D*unitCount+P;`),
- * HTML 表格是空壳。调研: .superpowers/sdd/2026-09-05-211-batch/research/classic-eams.md
- * 算法形态参考 shiguang_warehouse (MIT) hunnu.js/uestc.js + WakeupSchedule_Kotlin
- * (Apache-2.0) ImportViewModel.kt; 代码自写。fixture 同构自造 ( GPL 原件不入库)。
- *
- * 关键规则 (调研多源交叉验证):
- *   - 周次位图下标 0 占位, 下标 i=1 即第 i 周 (勿 +1)
- *   - index = D*unitCount+P → day=D+1, node=P+1; unitCount 禁写死
- *   - 教师 [1] 可能是 actTeacherName.join(',') 表达式 → 块前 2500 字符反查 var actTeachers
- *   - 参数切分必须带引号/括号深度状态机 (课名可含逗号)
- */
 class JwClassicEamsParserTest {
 
-    // -------- 天大同构 fixture: 表达式教师 + actTeachers 反查 + 连堂 + 稀疏位图 --------
 
     private val tjuLike = """
         <table id="manualArrangeCourseTable" class="gridtable"><tr><td id="TD0_0"></td></tr></table>
@@ -51,7 +35,6 @@ class JwClassicEamsParserTest {
     @Test
     fun `parses TaskActivity blocks with expression teacher resolved from actTeachers`() {
         val courses = JwClassicEamsParser(tjuLike).generateCourseList()
-        // 离散数学 1 周 + 程序设计原理 4 周 (稀疏) = 5 行
         assertEquals(5, courses.size)
         val discrete = courses.first { it.name == "离散数学" }
         assertEquals("张老师", discrete.teacher)
@@ -62,7 +45,6 @@ class JwClassicEamsParserTest {
     fun `index expr maps to day and node one-based`() {
         val courses = JwClassicEamsParser(tjuLike).generateCourseList()
         val discrete = courses.filter { it.name == "离散数学" }
-        // index =3*unitCount+0/1 → day=4 (周四), node 1..2 连堂
         assertEquals(1, discrete.size)
         assertEquals(4, discrete[0].day)
         assertEquals(1, discrete[0].startNode)
@@ -72,7 +54,6 @@ class JwClassicEamsParserTest {
     @Test
     fun `week bitmap index i equals week i - no off by one`() {
         val courses = JwClassicEamsParser(tjuLike).generateCourseList()
-        // 位图 "000000001000..." → 单周第 9 周 (下标 0 占位)
         val discrete = courses.first { it.name == "离散数学" }
         assertEquals(9, discrete.startWeek)
         assertEquals(9, discrete.endWeek)
@@ -82,14 +63,12 @@ class JwClassicEamsParserTest {
     @Test
     fun `sparse bitmap weeks expand to per-week rows`() {
         val courses = JwClassicEamsParser(tjuLike).generateCourseList()
-        // "000000000000101010100000..." 下标 13,15,17,19 → 稀疏 4 周, 输出 4 行
         val prog = courses.filter { it.name == "程序设计原理" }
         assertEquals(4, prog.size)
         assertEquals(listOf(13, 15, 17, 19), prog.map { it.startWeek })
         assertTrue(prog.all { it.day == 2 && it.startNode == 3 && it.endNode == 3 })
     }
 
-    // -------- 字面参数形态 (老版多数: 教师直接是引号字符串) --------
 
     private val literalLike = """
         <script>
@@ -110,29 +89,24 @@ class JwClassicEamsParserTest {
         val courses = JwClassicEamsParser(literalLike).generateCourseList()
         assertEquals(1, courses.size)
         val lan = courses.single()
-        assertEquals("局域网与城域网(G0102030.01)", lan.name)   // verbatim: 课程编码后缀原样保留 (uestc.js 形态)
+        assertEquals("局域网与城域网(G0102030.01)", lan.name)
         assertEquals("韦老师", lan.teacher)
         assertEquals("A108", lan.room)
         assertEquals(1, lan.day)
         assertEquals(1, lan.startNode)
         assertEquals(2, lan.endNode)
-        // 位图 仅下标 9=1 → 第 9 周; 位图展开行 startWeek==endWeek, type 恒 0 (每周)
-        // — 单双周语义由具体周次表达, 不再用 type 标记
         assertEquals(9, lan.startWeek)
         assertEquals(9, lan.endWeek)
         assertEquals(0, lan.type)
     }
 
-    // -------- unitCount 每校不一 (禁写死): 13 = 湖南师大形态 --------
 
     @Test
     fun `unitCount is read from page not hardcoded`() {
         val courses = JwClassicEamsParser(literalLike).generateCourseList()
-        // unitCount=13: index=0*13+0 → day1 node1
         assertEquals(1, courses.single().startNode)
     }
 
-    // -------- 上财 courseNameLessonNo 表达式 (2026-08 起) --------
 
     @Test
     fun `parses courseNameLessonNo expression as 4th arg`() {
@@ -157,11 +131,10 @@ class JwClassicEamsParserTest {
         assertEquals("会计学原理(ACCT1001)", courses.single().name)
         assertEquals(5, courses.single().day)
         assertEquals(1, courses.single().startNode)
-        assertEquals(2, courses.single().endNode)   // 两行 index → 连堂合并
+        assertEquals(2, courses.single().endNode)
         assertEquals("陈老师", courses.single().teacher)
     }
 
-    // -------- adversarial: ,-1 跳块 / 停课教室 / 纯数字 index / 空页 --------
 
     @Test
     fun `activity with negative-one teacher marker is skipped`() {
@@ -188,7 +161,6 @@ class JwClassicEamsParserTest {
 
     @Test
     fun `suspended class room value excludes that week row`() {
-        // 电子科大形态: 教室字段 = "停课" → 该条目不输出
         val suspended = """
             <script>
             var table0 = new CourseTable(2025,2);
@@ -219,7 +191,6 @@ class JwClassicEamsParserTest {
         """.trimIndent()
         val courses = JwClassicEamsParser(numeric).generateCourseList()
         assertEquals(1, courses.size)
-        // 26 = 2*12+2 → day=3, node=3
         assertEquals(3, courses.single().day)
         assertEquals(3, courses.single().startNode)
     }
@@ -253,12 +224,10 @@ class JwClassicEamsParserTest {
         assertEquals("概率论与数理统计,上", courses.single().name)
     }
 
-    // -------- confidence 锚点 --------
 
     @Test
     fun `confidence anchors table plus taskactivity plus unitcount`() {
         assertEquals(95, JwClassicEamsParser(tjuLike).confidence())
-        // 只有 TaskActivity, 缺 manualArrangeCourseTable/unitCount → 中档
         val partial = "<script>activity = new TaskActivity(\"1\",\"t\",\"c\",\"n\",\"r\",\"p\",\"01\",null);</script>"
         val p = JwClassicEamsParser(partial)
         assertTrue(p.confidence() in 50..79)
@@ -271,13 +240,9 @@ class JwClassicEamsParserTest {
         assertTrue(feats.any { it.contains("manualArrangeCourseTable") })
     }
 
-    // -------- verbatim: 课程名整体入库, 不做任何括号/编码剥离 --------
-    // 用户明示: "你就正正经经的把这一整个课程提取出来, 不做任何的清洗适配"
-    // 历史误伤: cleanCourseName("大学物理Ⅱ(D1200440.18)") → "大学物理Ⅱ" 丢了课程编码
 
     @Test
     fun `trailing course-code parenthetical is preserved verbatim for uestc`() {
-        // 电子科大 (uestc.js) 形态: 课名尾缀课程编码 (D1200440.18) 必须原样保留
         val uestc = """
             <script>
             var table0 = new CourseTable(2025,1);
@@ -296,8 +261,6 @@ class JwClassicEamsParserTest {
 
     @Test
     fun `brackets in TaskActivity name field are preserved verbatim`() {
-        // 通用: 课程名任意括号形态 (理论/实验/实践/课程编码/书名号引用) 全部原样入库
-        // 不做清洗 — 包括括号内的非课程编码内容
         val page = """
             <script>
             var table0 = new CourseTable(2025,1);

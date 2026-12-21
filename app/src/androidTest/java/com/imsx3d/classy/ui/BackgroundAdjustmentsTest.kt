@@ -66,39 +66,18 @@ class BackgroundAdjustmentsTest {
         } finally { source.recycle(); blurred.recycle() }
     }
 
-    @Test fun settingsPreviewExpandsWithReadableControls() {
-        val file = com.imsx3d.classy.data.ScheduleBackgroundStore.file(base)
-        val previous = file.takeIf { it.exists() }?.readBytes()
-        val bitmap = Bitmap.createBitmap(600, 900, Bitmap.Config.ARGB_8888)
-        val pixels = IntArray(600 * 900) { i -> android.graphics.Color.rgb(
-            70 + (i % 600) / 4, 70 + (i / 600) / 6, 160) }
-        bitmap.setPixels(pixels, 0, 600, 0, 0, 600, 900)
-        try {
-            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-            com.imsx3d.classy.data.ScheduleBackgroundStore.revision.value++
-            compose.setContent {
-                SleepyThemeProvider {
-                    Column(Modifier.widthIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                        com.imsx3d.classy.ui.component.ScheduleBackgroundSettings()
-                    }
+    @Test fun settingsEntryOpensDedicatedEditor() {
+        var opened = 0
+        compose.setContent {
+            SleepyThemeProvider {
+                Column(Modifier.widthIn(max = 360.dp)) {
+                    com.imsx3d.classy.ui.component.ScheduleBackgroundSettings { opened++ }
                 }
             }
-            compose.onNodeWithText(base.getString(R.string.background_adjust)).performScrollTo().performClick()
-            compose.onNodeWithText(base.getString(R.string.background_visibility)).performScrollTo().assertIsDisplayed()
-            compose.waitForIdle()
-            compose.onRoot().captureToImage().asAndroidBitmap().let { shot ->
-                java.io.File(base.getExternalFilesDir(null), "background-adjust-preview.png").outputStream().use {
-                    shot.compress(Bitmap.CompressFormat.PNG, 100, it)
-                }
-            }
-            compose.onNodeWithText(base.getString(R.string.background_remove)).performScrollTo().assertIsDisplayed()
-        } finally {
-            bitmap.recycle()
-            if (previous == null) file.delete() else file.writeBytes(previous)
-            com.imsx3d.classy.data.ScheduleBackgroundStore.revision.value++
         }
+        compose.onNodeWithText(base.getString(R.string.background_title)).performClick()
+        compose.runOnIdle { assertEquals(1,opened) }
     }
-
     @Test fun controlsRemainReachableAndResetAllValues() {
         var current by mutableStateOf(BackgroundAdjustments())
         var saved = current

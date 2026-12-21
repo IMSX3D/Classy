@@ -1,41 +1,48 @@
 package com.imsx3d.classy.ui.screen.imports
 
-import androidx.compose.foundation.background
+import com.imsx3d.classy.ui.component.PaperIllustration
+import com.imsx3d.classy.ui.component.PaperScene
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.imsx3d.classy.R
-import com.imsx3d.classy.ui.theme.SleepyTheme
+import com.imsx3d.classy.ui.classy.glass.LocalClassyGlass
 import com.imsx3d.classy.ui.component.GlasenseIconButton
 import com.imsx3d.classy.ui.component.settingsCard
+import com.imsx3d.classy.ui.nav.opaqueChildPageTransform
+import com.imsx3d.classy.ui.theme.rememberDefaultUiPalette
 
-/** UI-only representation of an import draft; persistence belongs to the caller. */
 data class ImportDraft(
     val id: String,
     val name: String,
@@ -44,96 +51,126 @@ data class ImportDraft(
 )
 
 @Composable
+internal fun Transition<Boolean>.ImportDraftTask(
+    drafts: List<ImportDraft>,
+    onDismiss: () -> Unit,
+    onRestore: (String) -> Unit,
+    onDelete: suspend (String) -> Unit,
+) {
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    val motion = LocalClassyGlass.current?.reducedMotion != true &&
+        android.animation.ValueAnimator.areAnimatorsEnabled()
+    BackHandler(enabled = !targetState) {}
+    Box(Modifier.fillMaxSize().zIndex(1f).pointerInput(Unit) {
+        awaitPointerEventScope { while (true) awaitPointerEvent() }
+    }) {
+        AnimatedVisibility(
+            visible = { it },
+            enter = opaqueChildPageTransform(true, direction, motion).targetContentEnter,
+            exit = opaqueChildPageTransform(false, direction, motion).initialContentExit,
+        ) {
+            ImportDraftSheet(drafts, onDismiss, onRestore, onDelete,
+                useWindow = false, backEnabled = targetState)
+        }
+    }
+}
+
+@Composable
 fun ImportDraftSheet(
     drafts: List<ImportDraft>,
     onDismiss: () -> Unit,
     onRestore: (String) -> Unit,
-    onDelete: suspend (String) -> Unit
+    onDelete: suspend (String) -> Unit,
+    useWindow: Boolean = true,
+    backEnabled: Boolean = true,
 ) {
-    var pendingDelete by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var failed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val deletion = com.imsx3d.classy.ui.classy.rememberClassyOverlayState()
+    val defaultUi = rememberDefaultUiPalette(forScheduleDisplay = true) != null
     com.imsx3d.classy.ui.component.ImportReviewPage(
-        onDismissRequest = onDismiss, busy = busy, scrollContent = false,
-        title = { Text(stringResource(R.string.import_drafts)) },
+        onDismissRequest = { if (!deletion.busy) onDismiss() }, busy = deletion.busy, scrollContent = false,
+        useWindow = useWindow, backEnabled = backEnabled,
+        title = {
+            Text(stringResource(R.string.import_drafts), style = if (defaultUi)
+                com.imsx3d.classy.ui.classy.ClassyType.title else MaterialTheme.typography.titleLarge)
+        },
         text = {
-            if (drafts.isEmpty()) Text(stringResource(R.string.import_drafts_empty))
+            if (drafts.isEmpty()) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+                PaperIllustration(PaperScene.Draft)
+                Text(stringResource(R.string.import_drafts_empty), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
             else LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(drafts, key = { it.id }) { draft ->
                     ImportDraftRow(draft,
-                        onRestore = { if (!busy) onRestore(draft.id) },
-                        onDelete = { if (!busy) { failed = false; pendingDelete = draft.id } })
+                        defaultUi = defaultUi,
+                        enabled = !deletion.busy && backEnabled,
+                        onRestore = { if (!deletion.busy) onRestore(draft.id) },
+                        onDelete = { if (!deletion.busy) deletion.open(draft.id) })
                 }
             }
         }, confirmButton = {})
-    pendingDelete?.let { id ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { if (!busy) pendingDelete = null },
-            title = { Text(stringResource(R.string.import_draft_delete)) },
-            text = { Column {
-                Text(stringResource(R.string.import_draft_delete_confirm))
-                if (failed) Text(stringResource(R.string.editor_action_failed), color = MaterialTheme.colorScheme.error)
-            } },
-            confirmButton = { androidx.compose.material3.TextButton(enabled = !busy, onClick = {
-                busy = true; failed = false
-                scope.launch {
-                    try { onDelete(id); pendingDelete = null }
-                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (_: Exception) { failed = true }
-                    finally { busy = false }
-                }
-            }) { Text(stringResource(R.string.import_draft_delete)) } },
-            dismissButton = { androidx.compose.material3.TextButton(enabled = !busy,
-                onClick = { pendingDelete = null }) { Text(stringResource(R.string.cancel)) } })
-    }
+    com.imsx3d.classy.ui.classy.ClassyDialog(deletion,
+        title = stringResource(R.string.import_draft_delete),
+        body = stringResource(R.string.import_draft_delete_confirm), destructive = true,
+        confirmLabel = stringResource(R.string.import_draft_delete),
+        failureMessage = stringResource(R.string.editor_action_failed),
+        onConfirm = { id -> onDelete(id) })
 }
 
 @Composable
 private fun ImportDraftRow(
     draft: ImportDraft,
+    defaultUi: Boolean,
+    enabled: Boolean,
     onRestore: () -> Unit,
     onDelete: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = Modifier.fillMaxWidth()
             .settingsCard(colors.surfaceContainer)
             .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = draft.name,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.onSurface
-            )
-            Text(
-                text = draft.details,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp)
-            )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (defaultUi) 2.dp else 0.dp)) {
+            Text(text = draft.name, style = MaterialTheme.typography.titleMedium,
+                color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text = draft.details, style = if (defaultUi) MaterialTheme.typography.bodySmall
+                else MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                modifier = if (defaultUi) Modifier else Modifier.padding(top = 2.dp),
+                maxLines = if (defaultUi) 2 else Int.MAX_VALUE,
+                overflow = if (defaultUi) TextOverflow.Ellipsis else TextOverflow.Clip)
             draft.savedAt?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    text = stringResource(R.string.import_draft_saved_at, it),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
+                Text(text = stringResource(R.string.import_draft_saved_at, it),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                    modifier = if (defaultUi) Modifier else Modifier.padding(top = 4.dp),
+                    maxLines = if (defaultUi) 2 else Int.MAX_VALUE,
+                    overflow = if (defaultUi) TextOverflow.Ellipsis else TextOverflow.Clip)
             }
         }
-        GlasenseIconButton(
+        if (defaultUi) {
+            val restoreLabel = stringResource(R.string.import_draft_restore)
+            TextButton(onClick = onRestore, enabled = enabled, modifier = Modifier.semantics {
+                role = Role.Button
+                contentDescription = restoreLabel
+            }) {
+                Text(restoreLabel, maxLines = 1)
+            }
+        } else GlasenseIconButton(
             icon = Icons.Outlined.Restore,
             contentDescription = stringResource(R.string.import_draft_restore),
             onClick = onRestore,
+            enabled = enabled,
             tint = colors.primary)
         GlasenseIconButton(
             icon = Icons.Outlined.DeleteOutline,
             contentDescription = stringResource(R.string.import_draft_delete),
             onClick = onDelete,
+            enabled = enabled,
             tint = colors.error)
     }
 }

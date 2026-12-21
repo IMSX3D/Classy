@@ -10,7 +10,6 @@ import com.imsx3d.classy.widget.notification.*
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Inspects standard Android eligibility without posting or changing notification preferences. */
 class LiveNotificationEligibilityTest {
     @Test fun optionalDevicePresentationProbe(): Unit = kotlinx.coroutines.runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -18,8 +17,6 @@ class LiveNotificationEligibilityTest {
         val context = instrumentation.targetContext
         val manager = context.getSystemService(NotificationManager::class.java)
         org.junit.Assume.assumeTrue(manager.activeNotifications.none { it.id == CourseNotificationScheduler.NOTIFY_BEFORE_CLASS_BASE })
-        // This opt-in hardware probe must not wait for ActivityScenario's global
-        // idle synchronization (OEM launch surfaces can keep it waiting indefinitely).
         instrumentation.uiAutomation.executeShellCommand(
             "am start -W -n ${context.packageName}/${MainActivity::class.java.name}"
         ).use { descriptor -> java.io.FileInputStream(descriptor.fileDescriptor).use { it.readBytes() } }
@@ -39,7 +36,7 @@ class LiveNotificationEligibilityTest {
             val posted = manager.activeNotifications.firstOrNull { it.id == CourseNotificationScheduler.NOTIFY_BEFORE_CLASS_BASE }?.notification
             assertTrue("Course live card was not delivered", posted != null)
             if (Build.VERSION.SDK_INT >= 36) instrumentation.sendStatus(0, android.os.Bundle().apply { putString("stream", "POSTED_CHARACTERISTICS=${posted!!.hasPromotableCharacteristics()}; PROMOTED_FLAG=${posted.flags and android.app.Notification.FLAG_PROMOTED_ONGOING != 0}\n") })
-            Thread.sleep(30_000) // bounded window for screenshots; the finally block removes this probe.
+            Thread.sleep(30_000)
         } finally {
             FluidCloudService.requestStop()
         }

@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** issue#23 §2.2 候选集合规则 + updateEdgeNodeTimes 槽位时间编辑 */
 class EdgeCandidatesTest {
 
     private fun json(rows: List<TimeTableUtils.TimeSlotRow>): String =
@@ -54,7 +53,6 @@ class EdgeCandidatesTest {
                     edge(14, "19:00", "19:40", TimeTableUtils.EdgeClass.After)
             )
         )
-        // §2.2: Before 组升序(-2 新建, -1, 0) + After 组升序(13, 14, 15 新建)
         assertEquals(listOf(-2, -1, 0, 13, 14, 15), candidates.map { it.node })
         assertEquals(
             listOf(false, true, true, true, true, false),
@@ -71,7 +69,6 @@ class EdgeCandidatesTest {
         val row = TimeTableUtils.parseTimeSlotRows(updated).first { it.node == 0 }
         assertEquals("07:50", row.start)
         assertEquals("08:20", row.end)
-        // 标准行不受影响
         val stdRow = TimeTableUtils.parseTimeSlotRows(updated).first { it.node == 5 }
         assertEquals("08:00", stdRow.start)
     }

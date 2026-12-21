@@ -75,7 +75,6 @@ class JwParseDiagnosticsTest {
 
     @Test
     fun `header without per-row node classified as HEADER_NO_NODE`() {
-        // 构造: 容器在(Table1)但无任何 "第N节" 行头, 无 img, 无空课声明
         val html = """<html><body><table id="Table1"><tr><td>课程</td></tr></table></body></html>"""
         val diag = JwParseDiagnostics.classify(html, "https://jw.example.edu.cn/xskbcx.aspx", testSchoolLinyi, emptyList())
         assertEquals("容器在但无行头 → HEADER_NO_NODE", Category.HEADER_NO_NODE, diag.category)
@@ -95,7 +94,6 @@ class JwParseDiagnosticsTest {
 
     @Test
     fun `wrong protocol detected when school type qz but page has Table1`() {
-        // 学校标 qz, 页面有 Table1 (zf) 而无 kbtable → WRONG_PROTOCOL
         val html = advFixture("cross-fp-parsers", "zf_old_table1_into_newzf.html")
         val diag = JwParseDiagnostics.classify(html, "https://jw.example.edu.cn/xskbcx.aspx", testSchoolQz, emptyList())
         assertEquals("qz 学校看到 zf 容器 → WRONG_PROTOCOL", Category.WRONG_PROTOCOL, diag.category)

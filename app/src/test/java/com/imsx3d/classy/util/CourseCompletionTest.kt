@@ -7,6 +7,84 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 class CourseCompletionTest {
+    @Test fun repeatedSlotLookupsRespectTableEditsRangesOverridesAndCorruptJson() {
+        val first = """[{"node":1,"start":"08:00","end":"08:45"},{"node":2,"start":"09:00","end":"09:45"}]"""
+        val edited = first.replace("09:45", "09:46:15")
+        val standard = management.copy(ownTime = false)
+        repeat(3) {
+            assertEquals(java.time.LocalTime.of(9,45), CourseCompletion.endTime(standard, first))
+            assertEquals(java.time.LocalTime.of(8,45), CourseCompletion.endTime(standard.copy(step = 1), first))
+            assertEquals(java.time.LocalTime.of(9,46,15), CourseCompletion.endTime(standard, edited))
+            assertEquals(java.time.LocalTime.of(10,0), CourseCompletion.endTime(management, edited))
+            assertEquals(java.time.LocalTime.of(9,45), CourseCompletion.endTime(standard.copy(isIrregularTime = true, startTime = "bad", endTime = "bad"), first))
+            assertNull(CourseCompletion.endTime(standard, "corrupt"))
+            assertNull(CourseCompletion.endTime(standard.copy(startNode = 4), first))
+        }
+    }
+
+    @Test fun `exact entry time preserves second level start progress and completion`() {
+        val course = management.copy(startTime = "10:00:30", endTime = "10:45:30")
+        val lessons = ScheduleMoment.orderedLessons(listOf(course), "")
+        val started = friday.atTime(10, 0, 45)
+        assertEquals(course.id, ScheduleMoment.forOrderedLessons(lessons, started.toLocalTime(), "").current?.course?.id)
+        assertEquals(15f / 2700f, ScheduleMoment.progress(course, friday, "", started)!!, 0.000001f)
+        assertFalse(CourseCompletion.isCompleted(course, friday, "", started))
+        val ended = friday.atTime(10, 45, 45)
+        val partition = com.imsx3d.classy.ui.screen.today.todayPartition(lessons, "", ended.toLocalTime())
+        assertEquals(setOf(course.id), partition.completedIds)
+        assertTrue(CourseCompletion.isCompleted(course, friday, "", ended))
+        assertNull(ScheduleMoment.progress(course, friday, "", ended))
+        assertEquals(listOf(course), CourseCompletion.partition(listOf(course), friday, "", ended, false).visible)
+        assertEquals(listOf(course), CourseCompletion.partition(listOf(course), friday, "", ended, true).collapsed)
+        val nextDay = friday.plusDays(1).atStartOfDay()
+        assertTrue(CourseCompletion.isCompleted(course, friday, "", nextDay))
+        assertFalse(CourseCompletion.canCollapse(course, friday, "", nextDay))
+        assertFalse(CourseCompletion.isCompleted(course, friday.plusWeeks(1), "", nextDay))
+    }
+
+    @Test fun `collapse begins at the exact end including seconds`() {
+        val course = management.copy(endTime = "10:00:30")
+        val end = friday.atTime(10, 0, 30)
+        assertFalse(CourseCompletion.canCollapse(course, friday, "", end.minusNanos(1)))
+        assertTrue(CourseCompletion.canCollapse(course, friday, "", end))
+        assertTrue(CourseCompletion.isCompleted(course, friday, "", end))
+    }
+
+    @Test fun `list clock wakes at a subminute end then resumes minute ticks`() {
+        val end = java.time.LocalTime.of(23, 59, 30)
+        assertEquals(1L, com.imsx3d.classy.ui.component.courseClockDelayMillis(end.minusNanos(1), setOf(end)))
+        assertEquals(1000L, com.imsx3d.classy.ui.component.courseClockDelayMillis(end.minusSeconds(1), setOf(end)))
+        assertEquals(30_000L, com.imsx3d.classy.ui.component.courseClockDelayMillis(end, setOf(end)))
+        assertEquals(31_000L, com.imsx3d.classy.ui.component.courseClockDelayMillis(end.minusSeconds(1), emptySet()))
+    }
+
+    @Test fun `collapse applies only to today including transferred occurrences`() {
+        val now = LocalDateTime.parse("2026-10-09T10:10")
+        val transferred = management.copy(day = 1)
+        assertTrue(CourseCompletion.canCollapse(transferred, friday, "", now))
+        for (date in listOf(friday.minusDays(1), friday.minusWeeks(1), friday.plusDays(1), friday.plusWeeks(1)))
+            assertFalse(CourseCompletion.canCollapse(transferred, date, "", now))
+    }
+
+    @Test fun `invalid times never collapse and late lessons do not affect tomorrow`() {
+        val now = LocalDateTime.parse("2026-10-09T23:59")
+        assertFalse(CourseCompletion.canCollapse(management.copy(ownTime = false), friday, "bad", now))
+        val late = management.copy(startTime = "23:00", endTime = "23:55")
+        assertEquals(friday.atTime(23, 55), CourseCompletion.collapseAt(late, friday, ""))
+        assertTrue(CourseCompletion.canCollapse(late, friday, "", now))
+        assertFalse(CourseCompletion.canCollapse(late, friday, "", friday.plusDays(1).atStartOfDay()))
+    }
+
+    @Test fun `partition preserves order conflicts and disabling restores original list`() {
+        val next = management.copy(id = 2, startTime = "11:00", endTime = "12:00")
+        val overlap = management.copy(id = 3, endTime = "10:20")
+        val courses = listOf(next, management, overlap)
+        val now = LocalDateTime.parse("2026-10-09T10:10")
+        val filtered = CourseCompletion.partition(courses, friday, "", now, true)
+        assertEquals(listOf(management), filtered.collapsed)
+        assertEquals(listOf(next, overlap), filtered.visible)
+        assertEquals(courses, CourseCompletion.partition(courses, friday, "", now, false).visible)
+    }
     private val friday = LocalDate.of(2026, 10, 9)
     private val management = CourseEntity(
         groupId = "management", tableId = 1, courseName = "管理学", day = 5,
@@ -50,7 +128,7 @@ class CourseCompletionTest {
         val regular = management.copy(ownTime = false)
         assertFalse(done(regular, json = json))
         assertTrue(done(regular, at = "2026-10-09T10:35", json = json))
-        assertTrue(done(management, json = json)) // personal times take priority
+        assertTrue(done(management, json = json))
     }
 
     @Test fun `invalid or missing times leave today normal but past days still dim`() {

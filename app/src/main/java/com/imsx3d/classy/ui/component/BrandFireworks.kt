@@ -1,9 +1,5 @@
 package com.imsx3d.classy.ui.component
 
-/** Bounded, analytic bursts. Input cadence controls density; animation time controls lifetime.
- * At saturation retire the oldest burst rather than queueing delayed input or allocating forever.
- * No Android clock dependency: the owner provides its single frame clock and stops it when empty.
- */
 internal class BrandFireworks {
     data class Burst(val started: Long, val count: Int, val energy: Float, val variant: Int)
     val bursts = mutableListOf<Burst>()

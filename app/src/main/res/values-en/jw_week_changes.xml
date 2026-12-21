@@ -1,0 +1,7 @@
+<resources>
+    <string name="jw_weeks_added">Added weeks %1$s</string>
+    <string name="jw_weeks_removed">Removed weeks %1$s</string>
+    <string name="jw_weeks_same">Same teaching weeks, different grouping</string>
+    <string name="jw_week_summary">%1$s · %2$s · period %3$d · %4$s</string>
+    <string name="jw_partial_replacement">Select or deselect both the old and new entries for overlapping weeks of the same class.</string>
+</resources>

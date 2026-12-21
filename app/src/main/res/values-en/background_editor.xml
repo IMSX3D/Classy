@@ -1,0 +1,81 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="bg_open">Open</string>
+    <string name="bg_panel">Background controls</string>
+    <string name="bg_panel_height">Change panel height</string>
+    <string name="bg_measuring">Checking text readability…</string>
+    <string name="bg_header">Header</string>
+    <string name="bg_axis">Period axis</string>
+    <string name="bg_contrast">%1$s: primary %2$.2f · secondary %3$.2f</string>
+    <string name="bg_readable">Text is clear</string>
+    <string name="bg_low_contrast">Some text may be hard to read</string>
+    <string name="bg_fix_veil">Add a reading veil</string>
+    <string name="bg_fix_visibility">Reduce visibility</string>
+    <string name="bg_none_hint">Use the page color</string>
+    <string name="bg_vivid">Vibrancy</string>
+    <string name="bg_composition">Layout %1$d</string>
+    <string name="bg_position">Position image</string>
+    <string name="bg_position_hint">Drag to move · Pinch to zoom</string>
+    <string name="bg_done">Done</string>
+    <string name="bg_brightness">Brightness</string>
+    <string name="bg_contrast_amount">Contrast</string>
+    <string name="bg_vignette">Vignette</string>
+    <string name="bg_tint">Tint strength</string>
+    <string name="bg_hue">Hue</string>
+    <string name="bg_zoom">Zoom</string>
+    <string-array name="bg_modes">
+        <item>None</item>
+        <item>Mesh</item>
+        <item>Image</item>
+        <item>Style</item>
+    </string-array>
+    <string-array name="bg_mesh_names">
+        <item>Theme</item>
+        <item>Sea salt</item>
+        <item>Sunset</item>
+        <item>Lavender</item>
+        <item>Aurora</item>
+        <item>Cream</item>
+        <item>Mist</item>
+        <item>Nocturne</item>
+        <item>Dune</item>
+    </string-array>
+    <string-array name="bg_style_names">
+        <item>Memphis</item>
+        <item>Layered paper</item>
+        <item>Organic blobs</item>
+        <item>Contours</item>
+        <item>Retro stripes</item>
+        <item>Halftone</item>
+        <item>Bokeh</item>
+    </string-array>
+    <string name="bg_mesh_designer">Mesh designer</string>
+    <string name="bg_chroma">Chroma</string>
+    <string name="bg_glow_strength">Glow strength</string>
+    <string name="bg_glow_radius">Glow radius</string>
+    <string name="bg_glow_stretch">Glow stretch</string>
+    <string name="bg_glow_angle">Glow angle</string>
+    <string name="bg_flow">Flow</string>
+    <string name="bg_mesh_advanced">Advanced: color points and light</string>
+    <string name="bg_mesh_drag_hint">Tap a point to change its role, drag to swap positions; drag the gold point to move the light</string>
+    <string name="bg_glow_x">Light horizontal position</string>
+    <string name="bg_glow_y">Light vertical position</string>
+    <string name="bg_mesh_derive">After editing, dark colors derive from the same palette.</string>
+    <string name="bg_mesh_reset">Restore starting preset</string>
+    <string-array name="bg_hue_names">
+        <item>Primary hue</item>
+        <item>Secondary hue</item>
+        <item>Accent hue</item>
+    </string-array>
+    <string-array name="bg_layout_names">
+        <item>Diagonal</item>
+        <item>Tide</item>
+        <item>Low sun</item>
+        <item>Serpent</item>
+        <item>Curtain</item>
+        <item>Drift</item>
+        <item>Veil</item>
+        <item>Nightfall</item>
+        <item>Sweep</item>
+    </string-array>
+</resources>

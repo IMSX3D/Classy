@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paper_greet">Say hello to the folded page</string>
+    <string name="today_make_up_source_week">Make-up for week %1$d</string>
+    <string name="today_completed_view">%1$d completed ▸</string>
+    <plurals name="today_class_count">
+        <item quantity="one">%1$d class today</item>
+        <item quantity="other">%1$d classes today</item>
+    </plurals>
+    <string name="today_loading">Loading timetable</string>
+    <string name="today_minutes_left">%1$d min left</string>
+    <string name="today_minutes_to_start">In %1$d min</string>
+    <string name="today_clock_ends">Ends at</string>
+    <string name="today_clock_resumes">Resumes at</string>
+    <string name="today_clock_starts">Starts at</string>
+    <string name="today_now_current">In class</string>
+    <string name="today_now_break">Break</string>
+    <string name="today_now_next">Up next</string>
+    <string name="today_future_class">Next class</string>
+    <string name="today_up_next">Coming up</string>
+    <string name="today_done">Today’s classes are finished</string>
+    <string name="today_free">No classes today</string>
+    <string name="today_holiday">Today is a holiday</string>
+    <string name="today_no_table">No timetable yet</string>
+    <string name="today_import">Import timetable</string>
+    <string name="today_term_start">Term starts %1$s</string>
+    <string name="today_term_done">This term’s classes are finished</string>
+    <string name="today_next_date">Next class: %1$s</string>
+    <string name="today_next_lesson_details_room">%1$s · %2$s · %3$s</string>
+    <string name="today_tomorrow_heading">Tomorrow · %1$s</string>
+    <string name="today_tomorrow_empty">No classes tomorrow</string>
+</resources>

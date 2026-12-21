@@ -5,6 +5,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.imsx3d.classy.data.entity.CourseEntity
 import com.imsx3d.classy.data.entity.TimeTableEntity
+import com.imsx3d.classy.data.parser.ScheduleParser
+import com.imsx3d.classy.data.parser.SleepyNativeExporter
 import com.imsx3d.classy.data.repository.ScheduleRepository
 import com.imsx3d.classy.data.undo.UndoManager
 import com.imsx3d.classy.util.AppPrefs
@@ -18,7 +20,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 
-/** Real Room transactions, FK enforcement and undo/redo. Uses only an in-memory database. */
 @RunWith(AndroidJUnit4::class)
 class RepositoryQualityTest {
     private lateinit var db: AppDatabase
@@ -42,6 +43,30 @@ class RepositoryQualityTest {
         AppPrefs.setHolidayTransfers(context, 1, originalTransfers)
         db.close()
         UndoManager.clear()
+    }
+
+    @Test fun exportedFileRestoresIntoFreshDatabaseAndRepeatedImportCannotReplaceLocalRows() = runBlocking {
+        val routine = """[{"node":1,"start":"07:10","end":"07:55"},{"node":2,"start":"08:05","end":"08:50"}]"""
+        val file = SleepyNativeExporter.exportFile(table.name, table.startDate, 20, 2, routine,
+            listOf(course().copy(room = "A101", type = 1)))
+        val parsed = ScheduleParser.parse(file, 0).getOrThrow()
+        val draft = TimeTableEntity(name = parsed.tableName, startDate = parsed.startDate, timeJson = parsed.timeJson)
+        val first = repo.importAsNewTable(draft, parsed.courses, parsed.groupIdsAuthoritative)
+        val restored = repo.getCourses(first).single()
+        assertEquals(2, repo.getDefaultTable()?.nodesPerDay)
+        assertEquals("A101", restored.room)
+        assertTrue(restored.inWeek(3))
+        assertFalse(restored.inWeek(2))
+        val edited = restored.copy(room = "Local")
+        repo.updateCourse(edited)
+        val second = repo.importAsNewTable(draft.copy(id = first), listOf(restored), true)
+        assertNotEquals(first, second)
+        assertEquals(listOf(edited), repo.getCourses(first))
+        assertEquals("A101", repo.getCourses(second).single().room)
+        assertTrue(repo.restoreLastSnapshot())
+        assertEquals(first, repo.getDefaultTable()?.id)
+        assertNull(repo.getTable(second))
+        assertEquals(listOf(edited), repo.getCourses(first))
     }
 
     @Test fun firstCourseAndSlotSaveUndoRedoAsOneAction() = runBlocking {

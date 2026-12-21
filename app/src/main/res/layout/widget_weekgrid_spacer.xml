@@ -2,6 +2,7 @@
 <!-- Shared period geometry: two small sp units also follow Android 14 nonlinear font scaling.
      A single 44sp dimension would stop growing while the smaller course text still grows. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wg_spacer"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">

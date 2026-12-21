@@ -1,3 +1,4 @@
+// Modified by Classy from Nevodev/Cresto (Apache-2.0). See glasense-ui/NOTICE.
 // Glasense UI —— 来自 Cresto（https://github.com/Nevodev/Cresto）的独立设计系统模块，Apache-2.0。
 // 为接入本工程所做的改动：去掉版本目录（libs.*）改用显式坐标、minSdk 对齐到 26、移除测试配置。
 // 玻璃效果（RenderEffect / RuntimeShader）原模块已按 SDK≥33 做守卫，低版本自动降级为普通材质。
@@ -8,7 +9,8 @@ plugins {
 
 android {
     namespace = "com.nevoit.glasense"
-    compileSdk = 37
+    // 与 app 一致：显式声明 37.0，对应 platforms;android-37.0
+    compileSdk { version = release(37) { minorApiLevel = 0 } }
 
     defaultConfig {
         minSdk = 26

@@ -1,100 +1,311 @@
 package com.imsx3d.classy.ui.screen.mine
 
+import com.imsx3d.classy.ui.component.SettingsResetFeedback
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.draw.alpha
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalTonalElevationEnabled
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 
 import com.imsx3d.classy.ui.component.SettingsSwitchRow
 import com.imsx3d.classy.ui.component.SettingsRowDivider
-import com.imsx3d.classy.ui.component.SettingsSegmentedRow
+import com.imsx3d.classy.ui.component.SettingsRowSegmented
 import com.imsx3d.classy.R
 import com.imsx3d.classy.ui.component.SectionHeader
 import com.imsx3d.classy.ui.component.SettingsGroupCard
-import com.imsx3d.classy.ui.component.SettingsRowSegmented
-import com.imsx3d.classy.ui.component.SettingsScaffold
+import com.imsx3d.classy.ui.component.SettingsChoiceRow
+import com.imsx3d.classy.ui.classy.ClassyScrollingPage
+import com.imsx3d.classy.ui.component.CourseSkinPreview
+import com.imsx3d.classy.ui.component.LocalCourseGridReadOnly
+import com.imsx3d.classy.ui.nav.opaqueChildPageTransform
 import com.imsx3d.classy.ui.theme.CustomSchemeDeriver
+import com.imsx3d.classy.ui.theme.ClassyLayout
 import com.imsx3d.classy.ui.theme.SleepyTheme
-import com.imsx3d.classy.ui.theme.selectedSurfaceColors
+import com.imsx3d.classy.ui.theme.DefaultUiPalette
+import com.imsx3d.classy.ui.theme.LocalDefaultUiPalette
+import com.imsx3d.classy.ui.theme.LocalHasCustomTheme
+import com.imsx3d.classy.ui.theme.LocalPrimaryActionColors
+import com.imsx3d.classy.ui.theme.LocalResolvedMaterialScheme
+import com.imsx3d.classy.ui.theme.LocalSurfaceLadder
+import com.imsx3d.classy.ui.theme.PrimaryActionColors
+import com.imsx3d.classy.ui.theme.SurfaceLadder
+import com.imsx3d.classy.ui.theme.primaryActionColors
+import com.nevoit.glasense.theme.GlasenseColors
+import com.nevoit.glasense.theme.GlasenseTheme
 import com.imsx3d.classy.ui.theme.noRippleClickable
 import com.imsx3d.classy.ui.theme.ThemePreset
 import com.imsx3d.classy.ui.theme.ThemePresets
+import com.imsx3d.classy.ui.theme.LocalDefaultUiPalette
+import com.imsx3d.classy.ui.theme.rememberDefaultUiPalette
 import com.imsx3d.classy.data.CustomThemeStore
+import com.imsx3d.classy.ui.component.sleepyExpandEnter
+import com.imsx3d.classy.ui.component.sleepyExpandExit
 import com.imsx3d.classy.util.CourseAppearance
+import com.imsx3d.classy.util.CourseColorUtil
 import com.imsx3d.classy.util.AppPrefs
+import com.imsx3d.classy.ui.classy.ClassyGroup
+import com.imsx3d.classy.ui.classy.ClassyIcon
+import com.imsx3d.classy.ui.classy.ClassyRow
+import com.imsx3d.classy.ui.classy.ClassyShapes
+import com.imsx3d.classy.ui.classy.ClassySpace
+import com.imsx3d.classy.ui.classy.ClassyTheme
+import com.imsx3d.classy.ui.classy.ClassyType
+import com.imsx3d.classy.ui.classy.glass.ClassyMaterial
+import com.imsx3d.classy.ui.classy.glass.ClassyMaterialChoice
+import com.imsx3d.classy.ui.classy.glass.ClassyMaterialPolicy
+import com.imsx3d.classy.ui.classy.glass.rememberPowerSaveMode
+import com.imsx3d.classy.ui.classy.glass.rememberSystemReducedMotion
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** 外观：课程配色、底栏样式、主题与深浅色。 */
 @Composable
 fun AppearanceScreen(
     onBack: () -> Unit,
     themeMode: String = AppPrefs.THEME_MODE_SYSTEM,
     onThemeModeChange: (String) -> Unit = {},
-    navDock: Boolean = false,
-    onNavDockChange: (Boolean) -> Unit = {}
+    dockMaterial: ClassyMaterialChoice = ClassyMaterialChoice.Auto,
+    onDockMaterialChange: (ClassyMaterialChoice) -> Unit = {},
+    dockThemeTint: Boolean = false,
+    onDockThemeTintChange: (Boolean) -> Unit = {},
+    dockClarity: Float = com.imsx3d.classy.ui.classy.glass.ClassyGlassTokens.DEFAULT_CLARITY,
+    onDockClarityChange: (Float) -> Unit = {},
+    onOpenBackground: () -> Unit = {},
+    onOpenStudio: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
-    var courseAppearance by remember { mutableStateOf(AppPrefs.getCourseAppearance(context)) }
+    var resetVersion by remember { mutableIntStateOf(0) }
+    var courseAppearance by remember(resetVersion) { mutableStateOf(AppPrefs.getCourseAppearance(context)) }
+    var showCurrentCourse by remember(resetVersion) { mutableStateOf(AppPrefs.getShowCurrentCourse(context)) }
     val colors = MaterialTheme.colorScheme
-    // UI-4s: 分段选中块走共享"选中面"取色（深色下不再实心铺浅主色）
-    val selSurface = selectedSurfaceColors()
-    val currentKey by AppPrefs.themeKeyFlow(context).collectAsState(initial = AppPrefs.getThemeKey(context))
+    val currentKey by remember(context) { AppPrefs.themeKeyFlow(context) }
+        .collectAsState(initial = AppPrefs.getThemeKey(context))
     val selectedMode = themeMode
+    val defaultPalette = rememberDefaultUiPalette(forScheduleDisplay = true)
+    var expandedChoice by remember { mutableStateOf<String?>(null) }
 
-    // 自定义主题编辑器 overlay(创建时 editingTheme=null;微调时载入草稿)
-    var showEditor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var editingThemeId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    val editingTheme = CustomThemeStore.getAll(context).find { it.id == editingThemeId }
-    // 编辑器保存/删除后刷新网格列表
-    var customListVersion by remember { mutableIntStateOf(0) }
+    var themeLibraryExpanded by rememberSaveable { mutableStateOf(false) }
+    val customThemeVersion by remember(context) { CustomThemeStore.changes(context) }.collectAsState(initial = "")
+    val customThemes = remember(context, customThemeVersion) { CustomThemeStore.getAll(context) }
+    var showEditor by rememberSaveable { mutableStateOf(false) }
+    var editingThemeId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingTheme = remember(context, editingThemeId) {
+        editingThemeId?.let { CustomThemeStore.getById(context, it) }
+    }
+    val editorVisible = showEditor && (editingThemeId == null || editingTheme != null)
+    val editorTransition = updateTransition(editorVisible, label = "Custom theme editor")
+    val editorMounted = editorVisible || editorTransition.currentState ||
+        editorTransition.targetState || editorTransition.isRunning
+    val editorExiting = editorMounted && !editorVisible
+    val editorMotionEnabled = !rememberSystemReducedMotion()
+    val editorDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    val editorEnter = remember(editorDirection, editorMotionEnabled) {
+        opaqueChildPageTransform(true, editorDirection, editorMotionEnabled).targetContentEnter
+    }
+    val editorExit = remember(editorDirection, editorMotionEnabled) {
+        opaqueChildPageTransform(false, editorDirection, editorMotionEnabled).initialContentExit
+    }
 
-    // 选主题/模式后立即刷小组件: 之前只写 SP 不刷 widget → 小组件不跟主题变
+    fun openEditor(id: String?) {
+        if (editorTransition.currentState || editorTransition.targetState || editorTransition.isRunning) return
+        if (showEditor && (editingThemeId == null || editingTheme != null)) return
+        editingThemeId = id
+        showEditor = true
+    }
+
     val widgetScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     fun refreshWidgets() {
         widgetScope.launch { com.imsx3d.classy.widget.WidgetUpdater.notifyDataChanged(context) }
     }
 
-    // UI-7b: 页头统一成「我的」页那套 32sp 大标题 + 返回行（原来 M3 小标题顶栏）
-    SettingsScaffold(
+    fun selectTheme(key: String) {
+        if (AppPrefs.getThemeKey(context) == key) return
+        AppPrefs.setThemeKey(context, key)
+        refreshWidgets()
+    }
+
+    fun reset(group: com.imsx3d.classy.util.PreferenceGroup) {
+        if (!SettingsResetFeedback.preferences(context, group) {
+            AppPrefs.resetGroup(context, group)
+        }) return
+        resetVersion++
+        if (group == com.imsx3d.classy.util.PreferenceGroup.Material) {
+            onDockMaterialChange(AppPrefs.getDockMaterialChoice(context))
+            onDockThemeTintChange(AppPrefs.isDockThemeTint(context))
+            onDockClarityChange(AppPrefs.getDockClarity(context))
+        }
+        if (group == com.imsx3d.classy.util.PreferenceGroup.Theme) onThemeModeChange(AppPrefs.getThemeMode(context))
+        refreshWidgets()
+    }
+    @Composable
+    fun AppearanceChoice(
+        key: String,
+        title: String,
+        options: List<String>,
+        selectedKey: Int,
+        onSelect: (Int) -> Unit,
+        subtitle: String? = null,
+    ) {
+        SettingsChoiceRow(
+            title = title,
+            options = options,
+            selectedKey = selectedKey,
+            onSelect = { if (it != selectedKey) onSelect(it) },
+            subtitle = subtitle,
+            expanded = expandedChoice == key,
+            onExpandedChange = { open ->
+                if (open) expandedChoice = key
+                else if (expandedChoice == key) expandedChoice = null
+            },
+        )
+    }
+    ClassyScrollingPage(
         title = stringResource(R.string.mine_appearance),
         onBack = onBack,
-        verticalSpacing = 12.dp
+        verticalSpacing = 12.dp,
+        groupedSpacing = defaultPalette != null,
+        containerColor = defaultPalette?.surfaces?.base ?: colors.background,
+        headerSurface = defaultPalette?.navigationControlSurface,
+        defaultAppearanceContent = defaultPalette != null,
     ) {
+
+        item(key = "appearance-theme-library") {
+            SettingsGroupCard {
+                com.imsx3d.classy.ui.component.SettingsGroupRow(
+                    title = stringResource(R.string.studio_title),
+                    onClick = { onOpenStudio("Schemes") },
+                    trailing = if (defaultPalette == null) null else {{ AppearanceNavigationArrow() }},
+                )
+                SettingsRowDivider()
+                com.imsx3d.classy.ui.component.SettingsGroupRow(
+                    title = stringResource(R.string.studio_theme),
+                    onClick = { onOpenStudio("Theme") },
+                    trailing = if (defaultPalette == null) null else {{ AppearanceNavigationArrow() }},
+                )
+                SettingsRowDivider()
+                com.imsx3d.classy.ui.component.SettingsGroupRow(
+                    title = stringResource(R.string.theme_library),
+                    onClick = { themeLibraryExpanded = !themeLibraryExpanded },
+                    trailing = {
+                        Icon(
+                            if (themeLibraryExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                )
+            }
+            AnimatedVisibility(themeLibraryExpanded, enter = sleepyExpandEnter(), exit = sleepyExpandExit()) {
+                ThemeLibrary(
+                    customThemes = customThemes,
+                    currentKey = currentKey,
+                    usingMissingCustomFallback = currentKey.startsWith(ThemePresets.CUSTOM_KEY_PREFIX) &&
+                        !LocalHasCustomTheme.current && customThemes.none {
+                            currentKey == ThemePresets.CUSTOM_KEY_PREFIX + it.id
+                        },
+                    onSelect = ::selectTheme,
+                    onEdit = { id -> openEditor(id) },
+                )
+            }
+        }
+
+        item {
+            SettingsGroupCard {
+                AppearanceChoice(
+                    key = "theme-mode",
+                    title = stringResource(R.string.theme_mode_row),
+                    options = listOf(
+                        stringResource(R.string.theme_system),
+                        stringResource(R.string.theme_mode_light),
+                        stringResource(R.string.theme_mode_dark),
+                    ),
+                    selectedKey = when (selectedMode) {
+                        AppPrefs.THEME_MODE_LIGHT -> 1
+                        AppPrefs.THEME_MODE_DARK -> 2
+                        else -> 0
+                    },
+                    onSelect = { index ->
+                        val mode = when (index) {
+                            1 -> AppPrefs.THEME_MODE_LIGHT
+                            2 -> AppPrefs.THEME_MODE_DARK
+                            else -> AppPrefs.THEME_MODE_SYSTEM
+                        }
+                        if (mode != selectedMode) {
+                            AppPrefs.setThemeMode(context, mode)
+                            onThemeModeChange(mode)
+                            refreshWidgets()
+                        }
+                    },
+                )
+                if (defaultPalette != null) {
+                    com.imsx3d.classy.ui.component.SettingsResetRow(secondary = false, modifier = Modifier.testTag("appearance-reset-Theme")) { reset(com.imsx3d.classy.util.PreferenceGroup.Theme) }
+                }
+            }
+        }
+        if (defaultPalette == null) item { SettingsGroupCard {
+            com.imsx3d.classy.ui.component.SettingsResetRow(secondary = false, modifier = Modifier.testTag("appearance-reset-Theme")) { reset(com.imsx3d.classy.util.PreferenceGroup.Theme) }
+        } }
 
         item {
             SettingsGroupCard {
@@ -107,209 +318,261 @@ fun AppearanceScreen(
                     }
                 )
                 SettingsRowDivider()
-                SettingsSegmentedRow(
-                    title = stringResource(R.string.settings_nav_style),
-                    options = listOf(
-                            stringResource(R.string.settings_nav_style_docked),
-                            stringResource(R.string.settings_nav_style_floating)
-                        ),
-                    selectedKey = if (navDock) 1 else 0,
-                    onSelect = { idx ->
-                            val on = idx == 1
-                            if (navDock != on) {
-                                AppPrefs.setNavDock(context, on)
-                                onNavDockChange(on)
-                            }
-                        },
+                SettingsSwitchRow(title = stringResource(R.string.settings_show_current_course),
+                    checked = showCurrentCourse, onCheckedChange = {
+                        showCurrentCourse = it
+                        AppPrefs.setShowCurrentCourse(context, it)
+                    })
+                SettingsRowDivider()
+                AppearanceChoice(
+                    key = "period-axis",
+                    title = stringResource(R.string.settings_period_axis),
+                    options = androidx.compose.ui.res.stringArrayResource(R.array.period_axis_styles).toList(),
+                    selectedKey = AppPrefs.getPeriodAxisStyle(context).ordinal,
+                    onSelect = { AppPrefs.setPeriodAxisStyle(context, com.imsx3d.classy.util.PeriodAxisStyle.entries[it]) },
                 )
+                SettingsRowDivider()
+                AppearanceChoice(
+                    key = "course-time",
+                    title = stringResource(R.string.settings_course_time),
+                    options = androidx.compose.ui.res.stringArrayResource(R.array.course_time_modes).toList(),
+                    selectedKey = AppPrefs.getCourseTimeMode(context).ordinal,
+                    onSelect = { AppPrefs.setCourseTimeMode(context, com.imsx3d.classy.util.CourseTimeMode.entries[it]) })
+                SettingsRowDivider()
+                AppearanceChoice(
+                    key = "grid-divider",
+                    title = stringResource(R.string.settings_grid_divider),
+                    options = androidx.compose.ui.res.stringArrayResource(R.array.grid_divider_modes).toList(),
+                    selectedKey = AppPrefs.getGridDividerMode(context).ordinal,
+                    onSelect = { AppPrefs.setGridDividerMode(context, com.imsx3d.classy.util.GridDividerMode.entries[it]) },
+                )
+                SettingsRowDivider()
+                SettingsSwitchRow(title = stringResource(R.string.settings_collapse_completed),
+                    subtitle = stringResource(R.string.settings_collapse_completed_hint),
+                    checked = AppPrefs.isCollapseCompleted(context), onCheckedChange = {
+                        AppPrefs.setCollapseCompleted(context, it)
+                        refreshWidgets()
+                    })
+                SettingsRowDivider()
+                AppearanceChoice(
+                    key = "completed-grid",
+                    title = stringResource(R.string.settings_completed_grid),
+                    subtitle = stringResource(R.string.settings_completed_grid_hint),
+                    options = androidx.compose.ui.res.stringArrayResource(R.array.completed_grid_modes).toList(),
+                    selectedKey = AppPrefs.getCompletedGridMode(context).ordinal,
+                    onSelect = {
+                        AppPrefs.setCompletedGridMode(context, com.imsx3d.classy.util.CompletedGridMode.entries[it])
+                        refreshWidgets()
+                    })
+                com.imsx3d.classy.ui.component.SettingsResetRow(secondary = false, modifier = Modifier.testTag("appearance-reset-CourseDisplay")) { reset(com.imsx3d.classy.util.PreferenceGroup.CourseDisplay) }
             }
         }
-
-        item { com.imsx3d.classy.ui.component.ScheduleBackgroundSettings() }
-
-        // 主题选择
         item {
-            // UI-25a：本页第一个分组标题 → 0（页头已带 12dp 底边距，避免叠成 40dp）
-            SectionHeader(
-                title = stringResource(R.string.appearance_section_theme),
-                topSpacing = 0.dp
-            )
-        }
-
-        item {
-            SystemThemeCard(
-                selected = currentKey == ThemePresets.KEY_SYSTEM,
-                onClick = {
-                    AppPrefs.setThemeKey(context, ThemePresets.KEY_SYSTEM)
-                    refreshWidgets()
-                }
-            )
-        }
-
-        // 2 列网格 5 套预设 + 新建卡 + 自定义主题卡(混排,奇数补空位)
-        item {
-            val customThemes = remember(customListVersion) { CustomThemeStore.getAll(context) }
-            // 网格单元序列:5 预设卡 → 各自定义卡 → 加号永远最后(2026-09-11 用户定稿:
-            // 自定义卡与预设卡同列紧密堆积,加号只排在整个网格末尾)
-            val cells: List<ThemeGridCell> = buildList {
-                ThemePresets.all.forEach { add(ThemeGridCell.Preset(it)) }
-                customThemes.forEach { add(ThemeGridCell.Custom(it)) }
-                add(ThemeGridCell.NewTheme)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                cells.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { cell ->
-                            Box(Modifier.weight(1f)) {
-                                when (cell) {
-                                    is ThemeGridCell.Preset -> PresetThemeCard(
-                                        preset = cell.preset,
-                                        selected = currentKey == cell.preset.key,
-                                        onClick = { AppPrefs.setThemeKey(context, cell.preset.key); refreshWidgets() }
-                                    )
-                                    is ThemeGridCell.NewTheme -> NewThemeCard(
-                                        onClick = { showEditor = true; editingThemeId = null }
-                                    )
-                                    is ThemeGridCell.Custom -> CustomThemeCard(
-                                        theme = cell.theme,
-                                        selected = currentKey == ThemePresets.CUSTOM_KEY_PREFIX + cell.theme.id,
-                                        onClick = {
-                                            AppPrefs.setThemeKey(context, ThemePresets.CUSTOM_KEY_PREFIX + cell.theme.id)
-                                            refreshWidgets()
-                                        },
-                                        onEdit = { showEditor = true; editingThemeId = cell.theme.id }
-                                    )
-                                }
-                            }
-                        }
-                        if (row.size == 1) Box(Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-
-        // 外观模式: 浅色 / 深色 / 深浅色跟随系统 三态分段控件(标签与主题取色的 theme_system"跟随系统"区分)
-        item {
-            // UI-23a：这一段原来是**手写的第二套分段控件**（选中 = 实心主色填充，"大色块"），
-            // 现已并入全 App 唯一的 `SettingsRowSegmented`（选中 = 淡主色底 + 主色文字）。
-            // 控件样式只有一处定义，就不会再出现"同一种选择、两种长相"。
-            // 版式：**标题一行、控件整宽一行**（而不是"标题 + 右侧控件"）——
-            // 因为 4 字标签 × 3 段在这张卡里放不下行内宽度：试过"标题+控件同行"，两者互相挤
-            // （标题被压到 0 宽 / 标签换行被裁，真机截图发现两次），所以回到上下两行。
             SettingsGroupCard {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        // UI-23a：标题从「外观」改为「深浅色」—— 这样选项可以用短标签
-                        // 「跟随系统 / 浅色 / 深色」（原来那个 7 字标签"深浅色跟随系统"在三段里放不下，
-                        // 真机实测会换行被裁）。语义上的区分从"标签自证"移到"行标题给语境"。
-                        text = stringResource(R.string.theme_mode_row),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurface
-                    )
-                    SettingsRowSegmented(
-                        options = listOf(
-                            // 「跟随系统」复用主题色那张卡的名字（theme_system）——比原
-                            // "深浅色跟随系统"（7 字）短，三段才放得下；语境由行标题「深浅色」给。
-                            stringResource(R.string.theme_system),
-                            stringResource(R.string.theme_mode_light),
-                            stringResource(R.string.theme_mode_dark)
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                        selectedKey = when (selectedMode) {
-                                AppPrefs.THEME_MODE_LIGHT -> 1
-                                AppPrefs.THEME_MODE_DARK -> 2
-                                else -> 0
-                            },
-                            onSelect = { idx ->
-                                val mode = when (idx) {
-                                    1 -> AppPrefs.THEME_MODE_LIGHT
-                                    2 -> AppPrefs.THEME_MODE_DARK
-                                    else -> AppPrefs.THEME_MODE_SYSTEM
-                                }
-                                if (mode != selectedMode) {
-                                    AppPrefs.setThemeMode(context, mode); onThemeModeChange(mode); refreshWidgets()
-                                }
-                        }
+                com.imsx3d.classy.ui.component.SettingsGroupRow(title = stringResource(R.string.settings_course_colors),
+                    onClick = { onOpenStudio("Courses") },
+                    trailing = if (defaultPalette == null) null else {{ AppearanceNavigationArrow() }})
+                SettingsRowDivider()
+                com.imsx3d.classy.ui.component.SettingsGroupRow(title = stringResource(R.string.studio_material),
+                    onClick = { onOpenStudio("Material") },
+                    trailing = if (defaultPalette == null) null else {{ AppearanceNavigationArrow() }})
+                if (defaultPalette == null) {
+                    SettingsRowDivider()
+                    com.imsx3d.classy.ui.component.SettingsGroupRow(title = stringResource(R.string.settings_scene_accent),
+                        onClick = { onOpenStudio("Theme") })
+                }
+            }
+        }
+
+        item {
+            if (defaultPalette == null) {
+                com.imsx3d.classy.ui.component.ScheduleBackgroundSettings(onOpenBackground)
+            } else {
+                SettingsGroupCard {
+                    com.imsx3d.classy.ui.component.SettingsGroupRow(
+                        title = stringResource(R.string.background_title),
+                        onClick = onOpenBackground,
+                        trailing = { AppearanceNavigationArrow() },
                     )
                 }
             }
+        }
+
+        item {
+            com.imsx3d.classy.ui.component.AppearanceAdvanced()
         }
     }
 
-    // 编辑器 overlay — 全屏覆盖在外观页之上(仿其他 overlay 页的层叠样式)
-    androidx.compose.animation.AnimatedVisibility(
-        visible = showEditor,
-        enter = com.imsx3d.classy.ui.nav.sleepyForwardEnter(),
-        exit = com.imsx3d.classy.ui.nav.sleepyPopExit()
+    if (editorMounted) {
+        Box(
+            Modifier.fillMaxSize().zIndex(if (editorExiting) 1f else 0f).pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                }
+            }
+        )
+    }
+    editorTransition.AnimatedVisibility(
+        visible = { it },
+        modifier = Modifier.fillMaxSize().clipToBounds(),
+        enter = editorEnter,
+        exit = editorExit,
     ) {
-        // Keep the outgoing editor's identity even when the parent clears its selection.
         val editorTheme = remember { editingTheme }
-        val liveColors = Triple(MaterialTheme.colorScheme,
-            com.nevoit.glasense.theme.GlasenseTheme.colors,
-            com.nevoit.glasense.theme.GlasenseTheme.darkTheme)
-        var exitingColors by remember {
-            mutableStateOf<Triple<androidx.compose.material3.ColorScheme,
-                com.nevoit.glasense.theme.GlasenseColors, Boolean>?>(null)
+        val livePalette = ThemeEditorPalette(
+            material = MaterialTheme.colorScheme,
+            glasense = GlasenseTheme.colors,
+            dark = GlasenseTheme.darkTheme,
+            ladder = LocalSurfaceLadder.current,
+            actions = primaryActionColors(),
+            defaultUi = LocalDefaultUiPalette.current,
+            resolvedMaterial = LocalResolvedMaterialScheme.current,
+            tonalElevationEnabled = LocalTonalElevationEnabled.current
+        )
+        var exitingPalette by remember { mutableStateOf<ThemeEditorPalette?>(null) }
+        fun retainEditorPaletteForExit() {
+            if (exitingPalette == null) exitingPalette = livePalette
         }
         fun closeEditor() {
-            // Capture this callback composition before recomposition applies the new global theme.
-            exitingColors = liveColors
+            retainEditorPaletteForExit()
             showEditor = false
             editingThemeId = null
         }
-        val editorColors = exitingColors ?: liveColors
-        com.nevoit.glasense.theme.GlasenseTheme(darkTheme = editorColors.third, colors = editorColors.second) {
-            MaterialTheme(colorScheme = editorColors.first) {
+        (exitingPalette ?: livePalette).Provide {
             CustomThemeEditorScreen(
                 editing = editorTheme,
-                nextThemeNumber = remember(customListVersion) { CustomThemeStore.getAll(context).size + 1 },
+                nextThemeNumber = remember { customThemes.size + 1 },
+                isSelectedTheme = editorTheme != null && currentKey == ThemePresets.CUSTOM_KEY_PREFIX + editorTheme.id,
                 onBack = { closeEditor() },
                 onSaved = { saved ->
-                    CustomThemeStore.save(context, saved)
-                    AppPrefs.setThemeKey(context, ThemePresets.CUSTOM_KEY_PREFIX + saved.id)
-                    customListVersion++
-                    // 保存即应用(2026-09-21 用户反馈): 无条件把 theme_key 落到本次保存的主题 —
-                    // themeKeyFlow 只听 sleepy_prefs 的 theme_key, 只写 custom_themes 文件
-                    // 不会触发 SleepyThemeProvider 重组, app 配色纹丝不动。新建主题此前更是
-                    // "保存了但从没被应用过"。
-                    refreshWidgets()
-                    closeEditor()
+                    if (showEditor && exitingPalette == null) {
+                        retainEditorPaletteForExit()
+                        try {
+                            CustomThemeStore.save(context, saved)
+                            AppPrefs.setThemeKey(context, ThemePresets.CUSTOM_KEY_PREFIX + saved.id)
+                            refreshWidgets()
+                            closeEditor()
+                        } finally {
+                            if (showEditor) exitingPalette = null
+                        }
+                    }
                 },
                 onDeleted = { id ->
-                    CustomThemeStore.delete(context, id)
-                    customListVersion++
-                    // 删除的正是当前应用主题 → 写回 default(与 unknown-key 回落语义一致)
-                    if (currentKey == ThemePresets.CUSTOM_KEY_PREFIX + id) {
-                        AppPrefs.setThemeKey(context, ThemePresets.DEFAULT_KEY)
+                    retainEditorPaletteForExit()
+                    try {
+                        CustomThemeStore.delete(context, id)
                         refreshWidgets()
+                    } catch (failure: Exception) {
+                        exitingPalette = null
+                        throw failure
                     }
-                    closeEditor()
-                }
+                },
+                onDeletionClosed = { closeEditor() }
             )
+        }
+    }
+    if (editorExiting) BackHandler { }
+}
+
+private data class ThemeEditorPalette(
+    val material: ColorScheme,
+    val glasense: GlasenseColors,
+    val dark: Boolean,
+    val ladder: SurfaceLadder?,
+    val actions: PrimaryActionColors,
+    val defaultUi: DefaultUiPalette?,
+    val resolvedMaterial: ColorScheme?,
+    val tonalElevationEnabled: Boolean
+) {
+    @Composable
+    fun Provide(content: @Composable () -> Unit) {
+        CompositionLocalProvider(
+            LocalSurfaceLadder provides ladder,
+            LocalPrimaryActionColors provides actions,
+            LocalDefaultUiPalette provides defaultUi,
+            LocalResolvedMaterialScheme provides resolvedMaterial,
+            LocalTonalElevationEnabled provides tonalElevationEnabled
+        ) {
+            GlasenseTheme(darkTheme = dark, colors = glasense) {
+                MaterialTheme(colorScheme = material, content = content)
             }
         }
     }
 }
 
-/** 网格单元 — 预设卡 / 新建卡 / 自定义卡 混排 */
+@Composable
+private fun AppearanceNavigationArrow() {
+    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+}
+
 private sealed interface ThemeGridCell {
     data class Preset(val preset: ThemePreset) : ThemeGridCell
-    data object NewTheme : ThemeGridCell
     data class Custom(val theme: com.imsx3d.classy.data.CustomTheme) : ThemeGridCell
 }
 
-// ── 以下复制自 ThemeColorScreen ──
+@Composable
+private fun ThemeLibrary(
+    customThemes: List<com.imsx3d.classy.data.CustomTheme>,
+    currentKey: String,
+    usingMissingCustomFallback: Boolean,
+    onSelect: (String) -> Unit,
+    onEdit: (String?) -> Unit,
+) {
+    val cells = remember(customThemes) {
+        buildList {
+            ThemePresets.selectable.forEach { add(ThemeGridCell.Preset(it)) }
+            customThemes.forEach { add(ThemeGridCell.Custom(it)) }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        val columns = ((maxWidth + 8.dp) / 208.dp).toInt().coerceIn(1, 3)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            if (usingMissingCustomFallback) {
+                com.imsx3d.classy.ui.component.SupportingText(
+                    text = stringResource(R.string.theme_library_missing_custom_fallback),
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                SystemThemeCard(currentKey == ThemePresets.KEY_SYSTEM) { onSelect(ThemePresets.KEY_SYSTEM) }
+            }
+            cells.chunked(columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { cell ->
+                        Box(Modifier.weight(1f)) {
+                            when (cell) {
+                                is ThemeGridCell.Preset -> PresetThemeCard(cell.preset, currentKey == cell.preset.key) {
+                                    onSelect(cell.preset.key)
+                                }
+                                is ThemeGridCell.Custom -> {
+                                    val key = ThemePresets.CUSTOM_KEY_PREFIX + cell.theme.id
+                                    CustomThemeCard(cell.theme, currentKey == key, { onSelect(key) }, { onEdit(cell.theme.id) })
+                                }
+                            }
+                        }
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            NewThemeAction { onEdit(null) }
+        }
+    }
+}
+
+private fun Modifier.themeCard(key: String, isSelected: Boolean, onClick: () -> Unit): Modifier =
+    fillMaxWidth().testTag("theme-card:$key").semantics {
+        role = Role.RadioButton
+        selected = isSelected
+    }.noRippleClickable(onClick)
 
 @Composable
 private fun SystemThemeCard(selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    // 全 app 纯色块禁描线 — 选中态只用色块层级+对勾表达
-    val bgColor = if (selected) colors.primaryContainer else colors.surfaceContainer
+    val palette = LocalDefaultUiPalette.current
+    val bgColor = palette?.surfaces?.card ?: colors.surfaceContainer
     Surface(
-        modifier = Modifier.fillMaxWidth().clip(SleepyTheme.shapes.large).noRippleClickable(onClick),
+        modifier = Modifier.clip(SleepyTheme.shapes.large).themeCard(ThemePresets.KEY_SYSTEM, selected, onClick),
         color = bgColor, shape = SleepyTheme.shapes.large
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -322,7 +585,7 @@ private fun SystemThemeCard(selected: Boolean, onClick: () -> Unit) {
                 Spacer(Modifier.height(2.dp))
                 com.imsx3d.classy.ui.component.SupportingText(stringResource(R.string.theme_system_desc))
             }
-            if (selected) Icon(Icons.Outlined.Check, stringResource(R.string.selected), tint = colors.primary, modifier = Modifier.size(24.dp))
+            if (selected) Icon(Icons.Outlined.Check, null, tint = palette?.text ?: colors.primary, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -330,11 +593,11 @@ private fun SystemThemeCard(selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun PresetThemeCard(preset: ThemePreset, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val scheme = if (colors.background.red < 0.5f) preset.light else preset.dark
-    // 全 app 纯色块禁描线 — 选中态只用色块层级+对勾表达
-    val bgColor = if (selected) colors.primaryContainer else colors.surfaceContainer
+    val scheme = if (com.nevoit.glasense.theme.GlasenseTheme.darkTheme) preset.dark else preset.light
+    val palette = LocalDefaultUiPalette.current
+    val bgColor = palette?.surfaces?.card ?: colors.surfaceContainer
     Surface(
-        modifier = Modifier.fillMaxWidth().clip(SleepyTheme.shapes.large).noRippleClickable(onClick),
+        modifier = Modifier.clip(SleepyTheme.shapes.large).themeCard(preset.key, selected, onClick),
         color = bgColor, shape = SleepyTheme.shapes.large
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -344,14 +607,10 @@ private fun PresetThemeCard(preset: ThemePreset, selected: Boolean, onClick: () 
                 ColorSwatch(scheme.tertiary)
             }
             Spacer(Modifier.height(12.dp))
-            // ✓槽位恒定 20dp 占位,图标仅在选中时渲染进槽位 —— 真机字体缩放(fontScale<1)
-            // 下 titleSmall 行高会缩到 20dp 以下,条件渲染=选中那刻凭空多一个决定行高的孩子
-            // =选中卡比未选中卡高(2026-09-22 用户实测)。禁改回 raw `if (selected) Icon(...)`。
-            // 不用 alpha(0f) 隐藏:读屏会照常播报"已选中",占位 Box 才是布局+a11y 双正确。
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(preset.nameRes), style = MaterialTheme.typography.titleSmall, color = colors.onSurface, modifier = Modifier.weight(1f))
                 Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-                    if (selected) Icon(Icons.Outlined.Check, stringResource(R.string.selected), tint = colors.primary, modifier = Modifier.size(20.dp))
+                    if (selected) Icon(Icons.Outlined.Check, null, tint = palette?.text ?: colors.primary, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -363,55 +622,23 @@ private fun ColorSwatch(color: Color) {
     Box(Modifier.size(28.dp).clip(SleepyTheme.shapes.small).background(color))
 }
 
-/** 「新建主题」入口 — 裸虚线圆圈+加号,无卡片无背景无文字(2026-09-11 用户定稿) */
 @Composable
-private fun NewThemeCard(onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Box(
+private fun NewThemeAction(onClick: () -> Unit) {
+    val ink = ClassyTheme.colors.contentPrimary
+    Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(96.dp)
-            .noRippleClickable(onClick),
-        contentAlignment = Alignment.Center
+            .heightIn(min = ClassyLayout.minimumTouchTarget)
+            .semantics { role = Role.Button }
+            .noRippleClickable(feedbackShape = ClassyShapes.capsule, feedbackInk = ink, onClick = onClick)
+            .padding(horizontal = ClassySpace.cardInset, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        DashedCircleWithPlus(size = 40.dp, strokeColor = colors.onSurface, tint = colors.onSurface)
+        Icon(Icons.Outlined.Add, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+        Text(stringResource(R.string.theme_new), color = ink, style = ClassyType.calloutEmphasized)
     }
 }
 
-/** 虚线圆圈 + 中心加号 — Canvas PathEffect.dashPathEffect 画圆环,onSurface 描边自动适配深浅 */
-@Composable
-private fun DashedCircleWithPlus(size: androidx.compose.ui.unit.Dp, strokeColor: Color, tint: Color) {
-    Box(
-        modifier = Modifier.size(size),
-        contentAlignment = Alignment.Center
-    ) {
-        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-            val stroke = 1.5.dp.toPx()
-            val radius = (this.size.minDimension - stroke) / 2f
-            drawCircle(
-                color = strokeColor,
-                radius = radius,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(
-                    width = stroke,
-                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                        intervals = floatArrayOf(6.dp.toPx(), 5.dp.toPx())
-                    )
-                )
-            )
-        }
-        Icon(
-            androidx.compose.material.icons.Icons.Outlined.Add,
-            contentDescription = stringResource(R.string.theme_new),
-            tint = tint,
-            modifier = Modifier.size(size / 2)
-        )
-    }
-}
-
-/** 自定义主题卡 — 与 PresetThemeCard 完全同构(三色板+名称+选中对勾,大小一模一样)。
- *  edit 图标在色板行右端: 色块包裹(可点性可见) + 与第一行 3 色块同行对齐
- *  (2026-09-13 用户定稿: 裸图标贴主题名旁 = 不知道点哪, 24dp IconButton 嵌名称行
- *  还把卡片撑得比预设卡高) */
 @Composable
 private fun CustomThemeCard(
     theme: com.imsx3d.classy.data.CustomTheme,
@@ -420,12 +647,13 @@ private fun CustomThemeCard(
     onEdit: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    // 卡片色板预览按当前深浅模式派生(与 PresetThemeCard 的探针逻辑一致)
-    val isDark = colors.background.red < 0.5f
+    val isDark = com.nevoit.glasense.theme.GlasenseTheme.darkTheme
     val scheme = remember(theme, isDark) { CustomSchemeDeriver.derive(theme, isDark) }
-    val bgColor = if (selected) colors.primaryContainer else colors.surfaceContainer
+    val palette = LocalDefaultUiPalette.current
+    val bgColor = palette?.surfaces?.card ?: colors.surfaceContainer
     Surface(
-        modifier = Modifier.fillMaxWidth().clip(SleepyTheme.shapes.large).noRippleClickable(onClick),
+        modifier = Modifier.clip(SleepyTheme.shapes.large)
+            .themeCard(ThemePresets.CUSTOM_KEY_PREFIX + theme.id, selected, onClick),
         color = bgColor, shape = SleepyTheme.shapes.large
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -434,12 +662,11 @@ private fun CustomThemeCard(
                 ColorSwatch(scheme.secondary)
                 ColorSwatch(scheme.tertiary)
                 Spacer(Modifier.weight(1f))
-                // edit 色块: surfaceContainerHighest 与卡片底色拉开层级; 28dp 与色板同高, 首行结构与 Preset 卡完全一致不撑高
                 Box(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(SleepyTheme.shapes.small)
-                        .background(colors.surfaceContainerHighest)
+                        .background(palette?.selection ?: colors.surfaceContainerHighest)
                         .noRippleClickable(onEdit),
                     contentAlignment = Alignment.Center
                 ) {
@@ -461,13 +688,12 @@ private fun CustomThemeCard(
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                // 与预设卡相同:固定 20dp 槽位,避免选中态改变标题行高度。
                 Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                     if (selected) {
                         Icon(
                             Icons.Outlined.Check,
-                            stringResource(R.string.selected),
-                            tint = colors.primary,
+                            null,
+                            tint = palette?.text ?: colors.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -477,39 +703,210 @@ private fun CustomThemeCard(
     }
 }
 
-/** Preview and label share one selectable row, leaving room for larger fonts. */
+private enum class CourseColorPlacement(val label: Int, val appearance: CourseAppearance) {
+    None(R.string.course_card_color_none, CourseAppearance.NEUTRAL),
+    Stripe(R.string.course_card_color_stripe, CourseAppearance.BAR),
+    Background(R.string.course_card_color_background, CourseAppearance.FILL),
+}
+
+private enum class CourseColorMenu { Placement, Background }
+
 @Composable
-private fun CourseAppearanceChoices(selected: CourseAppearance, onSelect: (CourseAppearance) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.settings_course_style), style = MaterialTheme.typography.bodyLarge)
-        CourseAppearance.entries.forEach { mode ->
-            val label = stringResource(when (mode) {
-                CourseAppearance.BAR -> R.string.settings_course_style_bar
-                CourseAppearance.FILL -> R.string.settings_course_style_fill
-                CourseAppearance.NEUTRAL -> R.string.settings_course_neutral
-            })
-            Row(
-                Modifier.fillMaxWidth().clip(SleepyTheme.shapes.medium)
-                    .background(if (selected == mode) colors.secondaryContainer else colors.surface)
-                    .selectable(selected = selected == mode, role = androidx.compose.ui.semantics.Role.RadioButton,
-                        onClick = { onSelect(mode) })
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(Modifier.size(width = 52.dp, height = 36.dp).clip(SleepyTheme.shapes.small)
-                    .background(if (mode == CourseAppearance.FILL) colors.primaryContainer else colors.surfaceVariant)) {
-                    if (mode == CourseAppearance.BAR) Box(Modifier.width(4.dp).height(36.dp).background(colors.primary))
-                    Column(Modifier.padding(start = 10.dp, top = 11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.width(28.dp).height(3.dp).background(colors.onSurfaceVariant.copy(alpha = 0.6f)))
-                        Box(Modifier.width(18.dp).height(3.dp).background(colors.onSurfaceVariant.copy(alpha = 0.3f)))
-                    }
-                }
-                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                if (selected == mode) Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.primary)
+internal fun CourseAppearanceChoices(selected: CourseAppearance, onSelect: (CourseAppearance) -> Unit) {
+    val context = LocalContext.current
+    val dark = com.nevoit.glasense.theme.GlasenseTheme.darkTheme
+    val placement = when (selected) {
+        CourseAppearance.NEUTRAL -> CourseColorPlacement.None
+        CourseAppearance.BAR -> CourseColorPlacement.Stripe
+        CourseAppearance.FILL, CourseAppearance.VIVID, CourseAppearance.GLASS -> CourseColorPlacement.Background
+    }
+    val fills = listOf(
+        CourseAppearance.FILL to stringResource(R.string.course_card_background_soft),
+        CourseAppearance.VIVID to stringResource(R.string.course_card_background_vivid),
+        CourseAppearance.GLASS to stringResource(R.string.course_card_background_glossy),
+    )
+    var menu by rememberSaveable { mutableStateOf<CourseColorMenu?>(null) }
+    fun openMenu(choice: CourseColorMenu, expanded: Boolean) {
+        if (expanded) menu = choice else if (menu == choice) menu = null
+    }
+    SettingsChoiceRow(
+        title = stringResource(R.string.course_card_color_placement),
+        options = CourseColorPlacement.entries.map { stringResource(it.label) },
+        selectedKey = placement.ordinal,
+        onSelect = { index ->
+            val next = CourseColorPlacement.entries[index]
+            if (next != placement) onSelect(next.appearance)
+        },
+        expanded = menu == CourseColorMenu.Placement,
+        onExpandedChange = { openMenu(CourseColorMenu.Placement, it) },
+    )
+    if (placement == CourseColorPlacement.Background) {
+        SettingsRowDivider()
+        SettingsChoiceRow(
+            title = stringResource(R.string.course_card_background_style),
+            options = fills.map { it.second },
+            selectedKey = fills.indexOfFirst { it.first == selected },
+            onSelect = { index ->
+                val next = fills[index].first
+                if (next != selected) onSelect(next)
+            },
+            expanded = menu == CourseColorMenu.Background,
+            onExpandedChange = { openMenu(CourseColorMenu.Background, it) },
+        )
+    }
+    val previewSource = remember {
+        val (hue, saturation, lightness) = CourseColorUtil.paletteFor("", false, 0)
+        CourseColorUtil.hslToColor(hue, saturation, lightness)
+    }
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(LocalCourseGridReadOnly provides true) {
+            CourseSkinPreview(selected, AppPrefs.getCourseColorParams(context), dark,
+                modifier = Modifier.widthIn(max = 168.dp).clip(SleepyTheme.shapes.medium)
+                    .testTag("course-card-color-preview"),
+                source = previewSource)
+        }
+    }
+}
+
+@Composable
+internal fun DockMaterialGroup(
+    selected: ClassyMaterialChoice,
+    onSelect: (ClassyMaterialChoice) -> Unit,
+    themeTint: Boolean,
+    onThemeTintChange: (Boolean) -> Unit,
+    clarity: Float,
+    onClarityChange: (Float) -> Unit,
+    onClarityCommit: (Float) -> Unit,
+    onReset: () -> Unit
+) {
+    val view = LocalView.current
+    val context = LocalContext.current
+    val frostedFinish by remember(context) { AppPrefs.frostedFinishFlow(context) }
+        .collectAsState(initial = AppPrefs.getFrostedFinish(context))
+    val powerSave = rememberPowerSaveMode()
+    val reduceTransparency = com.imsx3d.classy.ui.classy.glass.rememberReduceTransparency()
+    val requested = selected.requested(com.imsx3d.classy.ui.classy.glass.rememberHasScheduleBackground())
+    val effective = ClassyMaterialPolicy.resolve(
+        requested, android.os.Build.VERSION.SDK_INT, view.isHardwareAccelerated, powerSave, reduceTransparency
+    )
+    val footer = if (reduceTransparency) {
+        stringResource(R.string.settings_reduce_transparency_active)
+    } else if (effective != requested) {
+        stringResource(R.string.settings_material_fallback, stringResource(materialLabel(effective)))
+    } else null
+    ClassyGroup(title = stringResource(R.string.settings_material), footer = footer, topSpacing = 0.dp) {
+        com.imsx3d.classy.ui.component.MaterialSettingsPreview(effective, themeTint, clarity, selected.finish(frostedFinish))
+        listOf(
+            ClassyMaterialChoice.Auto,
+            ClassyMaterialChoice.Solid,
+            ClassyMaterialChoice.Liquid,
+        ).forEachIndexed { i, m ->
+            val isSelected = m == selected
+            ClassyRow(
+                title = stringResource(materialLabel(m)),
+                subtitle = stringResource(materialDescription(m)),
+                modifier = Modifier.then(if (reduceTransparency) Modifier.alpha(.38f) else Modifier)
+                    .semantics { this.selected = isSelected; if (reduceTransparency) disabled() },
+                onClick = if (reduceTransparency) null else ({ if (!isSelected) onSelect(m) }),
+                showDivider = i > 0,
+                chevron = false,
+                trailing = if (isSelected) {
+                    { ClassyIcon(Icons.Outlined.Check, tint = ClassyTheme.colors.accent, size = 20.dp) }
+                } else null
+            )
+        }
+        if (selected == ClassyMaterialChoice.Frosted) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.imsx3d.classy.ui.classy.ClassyText(stringResource(R.string.settings_frosted_finish))
+                val finishes = listOf(com.imsx3d.classy.ui.classy.glass.FrostedFinish.WhiteFog,
+                    com.imsx3d.classy.ui.classy.glass.FrostedFinish.Enhanced)
+                SettingsRowSegmented(
+                    options = listOf(stringResource(R.string.frosted_white_fog), stringResource(R.string.frosted_enhanced)),
+                    selectedKey = finishes.indexOf(frostedFinish),
+                    onSelect = { if (!reduceTransparency) AppPrefs.setFrostedFinish(context, finishes[it]) },
+                    enabled = !reduceTransparency,
+                )
             }
         }
-        com.imsx3d.classy.ui.component.SupportingText(stringResource(R.string.settings_course_palette_hint))
+        com.imsx3d.classy.ui.component.SettingsSwitchRow(
+            title = stringResource(R.string.settings_reduce_transparency),
+            subtitle = stringResource(R.string.settings_reduce_transparency_desc),
+            checked = reduceTransparency,
+            onCheckedChange = { AppPrefs.setReduceTransparency(context, it) }
+        )
+        if (selected == ClassyMaterialChoice.Liquid && (effective == ClassyMaterial.Liquid || reduceTransparency)) {
+            ClarityRow(clarity, onClarityChange, onClarityCommit, enabled = !reduceTransparency)
+        }
+        if (requested != ClassyMaterial.Solid) {
+            com.imsx3d.classy.ui.classy.ClassyDivider(Modifier.padding(start = 16.dp))
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_material_tint),
+                subtitle = stringResource(R.string.settings_material_tint_desc),
+                checked = themeTint,
+                onCheckedChange = onThemeTintChange,
+            )
+        }
+        com.imsx3d.classy.ui.component.SettingsResetRow(onReset)
     }
+}
+
+@Composable
+internal fun ClarityRow(value: Float, onChange: (Float) -> Unit, onCommit: (Float) -> Unit,
+    enabled: Boolean = true, clearFirst: Boolean = true) {
+    val colors = ClassyTheme.colors
+    val title = stringResource(R.string.settings_material_clarity)
+    val dense = stringResource(R.string.settings_material_clarity_dense)
+    val clear = stringResource(R.string.settings_material_clarity_clear)
+    val latest = remember { mutableStateOf<Float?>(null) }
+    val valueLabel = java.text.NumberFormat.getPercentInstance(
+        androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    ).format(value)
+    com.imsx3d.classy.ui.classy.ClassyDivider(Modifier.padding(start = 16.dp))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            com.imsx3d.classy.ui.classy.ClassyText(title, style = com.imsx3d.classy.ui.classy.ClassyType.body)
+            com.imsx3d.classy.ui.classy.ClassyText(valueLabel,
+                style = com.imsx3d.classy.ui.classy.ClassyType.callout, color = colors.contentSecondary)
+        }
+        com.imsx3d.classy.ui.classy.LiquidGlassClaritySlider(
+            value = if (clearFirst) 1f - value else value, valueRange = 0f..1f, enabled = enabled,
+            onValueChange = { next ->
+                val clarity = (if (clearFirst) 1f - next else next).coerceIn(0f, 1f)
+                latest.value = clarity
+                onChange(clarity)
+            },
+            onValueChangeFinished = {
+                latest.value?.let(onCommit)
+                latest.value = null
+            },
+            modifier = Modifier.testTag("glass-clarity-slider").semantics {
+                contentDescription = title
+                stateDescription = valueLabel
+            }.widthIn(max = 280.dp).align(Alignment.CenterHorizontally),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            (if (clearFirst) listOf(clear, dense) else listOf(dense, clear)).forEach { label ->
+                com.imsx3d.classy.ui.classy.ClassyText(label,
+                    style = com.imsx3d.classy.ui.classy.ClassyType.callout, color = colors.contentSecondary)
+            }
+        }
+    }
+}
+
+private fun materialLabel(m: ClassyMaterial): Int = when (m) {
+    ClassyMaterial.Solid -> R.string.material_solid
+    ClassyMaterial.Frosted -> R.string.material_frosted
+    ClassyMaterial.Liquid -> R.string.material_liquid
+}
+
+private fun materialLabel(m: ClassyMaterialChoice): Int = m.manual?.let(::materialLabel) ?: R.string.material_auto
+
+private fun materialDescription(m: ClassyMaterialChoice): Int = m.manual?.let(::materialDescription) ?: R.string.material_auto_desc
+
+private fun materialDescription(m: ClassyMaterial): Int = when (m) {
+    ClassyMaterial.Solid -> R.string.material_solid_desc
+    ClassyMaterial.Frosted -> R.string.material_frosted_desc
+    ClassyMaterial.Liquid -> R.string.material_liquid_desc
 }

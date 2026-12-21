@@ -21,36 +21,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 
-/**
- * 桌面 Today 小组件 — 同步 RemoteViews + Canvas (v1.0.29 起, 从 Glance 移植)。
- *
- * 之前是 GlanceAppWidgetReceiver → provideGlance 异步 SessionWorker → OPPO OplusHansManager
- * 冻结进程 → RemoteViews 从不生成 → 卡在 widget_loading 紫色布局 → 不跟随主题。
- * 现在克隆 WeekGridWidgetProvider 模式: goAsync → 加载 → 画 bitmap → awm.updateAppWidget,
- * 全程在冻结窗口前完成 → 秒刷 + 主题正确。
- *
- * v1.0.36: 内容装得下走静态 renderAndPush(与主分支一致); 装不下走 pushScrollable
- * (壳图+条带 ListView, 条带与静态渲染同源 → 顶部像素一致, 可滚动)。
- *
- * Glance 版 TodayWidget 类已删除(决策 D5-11); loadDataSync 自 Glance companion 迁入本类。
- */
-/**
- * 2026-09-29（整块清理）：原先记在这里的「休眠位图推送管线」已**删除** ——
- * `pushTodayData` / `configureTodayBar` / `todayBarLayout` / `computeTodayWindow` / `footerConfigurePi`
- * 连同 TwoDay 侧的 `computeTwoDayWindows` / `footerConfigureViews` 与两个导航条布局，自 UI-4c 起零调用，
- * 经用户拍板整块清掉（需要时从 git 历史取回）。本类剩下的都是 live 路径：
- * receiver 生命周期、导航广播（handleNav）、`loadDataSync` / `loadDataForDate`。
- */
 open class TodayWidgetReceiver : AppWidgetProvider() {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** 小组件排版档位 — 基类默认 REGULAR(现有变体); 「今日课程 · 小」子类覆写为 SMALL */
     open val variantHint: WidgetVariant = WidgetVariant.REGULAR
 
-    // suspend: 转发给 CourseRowPusher（内部要读课表名给顶行），调用点都在 ioScope.launch 里
     private suspend fun push(context: Context, awm: AppWidgetManager, id: Int) {
-        // UI-4c：改走真实行布局（与「今日课程 · 列表」同一容器/适配器/取色）
-        // —— 文字交给 TextView 排版，彻底告别位图手写排版的"1 个字 + …"。
         CourseRowPusher.push(context, awm, id, CourseRowWidgetService.CourseRowFactory.SCOPE_TODAY)
     }
 
@@ -58,6 +34,7 @@ open class TodayWidgetReceiver : AppWidgetProvider() {
         val pending = goAsync()
         ioScope.launch {
             try {
+                com.imsx3d.classy.diagnostics.DiagnosticWidgetEvents.updated(context, ids)
                 for (id in ids) {
                     try { push(context, awm, id) }
                     catch (e: Throwable) { Log.e(TAG, "render failed $id", e) }
@@ -80,18 +57,19 @@ open class TodayWidgetReceiver : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
+        val pending = goAsync()
+        ioScope.launch {
+            try { com.imsx3d.classy.diagnostics.DiagnosticWidgetEvents.deleted(context, appWidgetIds) }
+            finally { pending.finish() }
+        }
         for (id in appWidgetIds) {
-            WidgetBindingStore.remove(context, id)
+            CompletedWidgetCourses.remove(context, id); WidgetBindingStore.remove(context, id)
             TodayDateNavStore.remove(context, id)
             WidgetResizeCore.remove(id)
         }
+        WidgetUpdater.reconcileBindings(context)
     }
 
-    /**
-     * 导航点击派发 (issue #24 Feature2) — 三个 nav action 走 [handleNav],
-     * 其余 (APPWIDGET_UPDATE / DELETED / OPTIONS_CHANGED …) 原样转发 super,
-     * 否则 onUpdate 等默认分发会被截断。
-     */
     override fun onReceive(context: Context, intent: Intent) {
         when {
             intent.action == WidgetVendorActions.XIAOMI_UPDATE_ACTION ->
@@ -102,7 +80,6 @@ open class TodayWidgetReceiver : AppWidgetProvider() {
         }
     }
 
-    /** shift / remove 持久化后重推该实例 (R2 带参 / R3 回今天 / R4 按 id 隔离)。 */
     private fun handleNav(context: Context, intent: Intent) {
         val action = intent.action
         val widgetId = intent.getIntExtra(
@@ -129,13 +106,10 @@ open class TodayWidgetReceiver : AppWidgetProvider() {
     companion object {
         private const val TAG = "TodayWidgetRV"
 
-        // ── issue #24 Feature2 日期导航 ──
-        /** 前一天 / 后一天 / 回今天 的广播 action (nav PendingIntent 用)。 */
         const val ACTION_PREV_DAY = "com.imsx3d.classy.widget.TODAY_NAV_PREV"
         const val ACTION_NEXT_DAY = "com.imsx3d.classy.widget.TODAY_NAV_NEXT"
         const val ACTION_RESET_DAY = "com.imsx3d.classy.widget.TODAY_NAV_RESET"
 
-        /** action → 导航增量; RESET / 未知 / null → null (RESET 由 handleNav 单独分支)。 */
         fun navDelta(action: String?): Long? = when (action) {
             ACTION_PREV_DAY -> -1L
             ACTION_NEXT_DAY -> 1L
@@ -150,16 +124,6 @@ open class TodayWidgetReceiver : AppWidgetProvider() {
 
 
 
-        /**
-         * 同步版数据加载 (runBlocking DB 读) — 供 RemoteViews Receiver 使用。
-         *
-         * [appWidgetId] is plumbed through so a per-widget binding can override
-         * the app-wide default table; receivers fall back to
-         * [WidgetTableResolver.resolveCurrentTable] when no binding exists.
-         *
-         * now 只取一次贯穿全程 (nav target 解析 + isToday 同口径): 两次独立 now()
-         * 在跨午夜渲染时会把 nav target 算在昨天、isToday 判在今天 = 单次渲染口径分裂。
-         */
         fun loadDataSync(context: Context, appWidgetId: Int): WidgetData {
             val now = LocalDate.now()
             val manualNavigation = TodayDateNavStore.hasNavigation(context, appWidgetId)
@@ -170,10 +134,6 @@ open class TodayWidgetReceiver : AppWidgetProvider() {
             )
         }
 
-        /**
-         * 指定日期版数据加载 — [target] 由调用方给出 (loadDataSync 传导航锚定日,
-         * 翻页卡工厂传卡面日期); [today] 必须同源自调用方 (禁内部再取第二次 now)。
-         */
         fun loadDataForDate(
             context: Context,
             appWidgetId: Int,
@@ -206,6 +166,7 @@ open class TodayWidgetReceiver : AppWidgetProvider() {
                             hasTable = true,
                             isDark = isDark,
                             themeKey = themeKey,
+                            colorCourses = source.courses,
                             semesterStatus = status,
                             isToday = effectiveTarget == today,
                             weekDisplayStatus = WeekDisplayResolver.statusForSelectedWeek(
@@ -215,8 +176,8 @@ open class TodayWidgetReceiver : AppWidgetProvider() {
                     }
                 }
             } catch (_: Throwable) {
-                WidgetData(date = target, courses = emptyList(), timeJson = TimeTableUtils.DEFAULT_TIME_JSON, hasTable = false, isDark = isDark, themeKey = themeKey, isToday = target == today)
-            }
+                WidgetData(date = target, courses = emptyList(), timeJson = TimeTableUtils.DEFAULT_TIME_JSON, loadFailed = true, hasTable = false, isDark = isDark, themeKey = themeKey, isToday = target == today)
+            }.withCompletionPolicy(context, appWidgetId)
         }
     }
 }

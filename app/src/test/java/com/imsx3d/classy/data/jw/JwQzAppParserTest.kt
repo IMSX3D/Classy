@@ -6,15 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 强智移动教务 SPA 课表解析器 (type=qz_app) 单元测试。
- *
- * 数据：src/test/resources/jw/fixtures/qz_app/curriculum.sample.json — 河北资源环境职业
- * 技术学院 2026-09-09 学生回传采集包 (去敏后 fixture, PII 已清)。10 行 → 展开 20 个
- * JwCourse (每个 classWeek "a-b,c-d" 中间有 1-5 跳空 → 拆两段, 全部 type=0)。
- *
- * 跨语言 invariant 同步锁：见 JwQzAppWebViewContractTest (JS 不得含 classTime 解码)。
- */
 class JwQzAppParserTest {
 
     private fun loadFixture(): String {
@@ -29,7 +20,6 @@ class JwQzAppParserTest {
     fun `parses hebzyhj fixture - 10 rows expand to 20 JwCourse`() {
         val courses = JwQzAppParser(loadFixture()).generateCourseList()
         assertEquals("10 行 → 20 JwCourse (全部两段拆, type=0)", 20, courses.size)
-        // day histogram: 周五最多(8, 商务数据+短视频两时段各 2 段 = 8), 周三/周四 4, 周一/周二 2
         val byDay = courses.groupingBy { it.day }.eachCount()
         assertEquals("周一 2", 2, byDay[1])
         assertEquals("周二 2", 2, byDay[2])
@@ -41,17 +31,14 @@ class JwQzAppParserTest {
 
     @Test
     fun `classTime decode invariant`() {
-        // "10304" → 周一 3-4 节 (day=1, startNode=3, endNode=4)
         val p = JwQzAppParser("")
         assertEquals(listOf(Triple(1, 3, 4)), p.parseClassTime("10304"))
-        assertEquals(listOf(Triple(7, 1, 1)), p.parseClassTime("701"))   // 单节 (长度 3)
+        assertEquals(listOf(Triple(7, 1, 1)), p.parseClassTime("701"))
         assertEquals(listOf(Triple(2, 11, 12)), p.parseClassTime("21112"))
-        // 9 位连堂两段 (2026-09-11 学生采集包: ITMC 周三 1-2 + 3-4)
         assertEquals(
             listOf(Triple(3, 1, 2), Triple(3, 3, 4)),
             p.parseClassTime("301020304")
         )
-        // 非法形态: 偶数剩余位 (数字对不完整), 非数字, day 越界, end<start
         assertTrue("长度 4 拒 (01+34 半对)", p.parseClassTime("1034").isEmpty())
         assertTrue("非数字拒", p.parseClassTime("1030a").isEmpty())
         assertTrue("day=0 拒", p.parseClassTime("0304").isEmpty())
@@ -62,9 +49,9 @@ class JwQzAppParserTest {
     }
 
     @Test
-    fun `classWeek gap split - 广告策划与创意 1-4 then 6-19`() {
+    fun `classWeek gap split - 样例课程Q1 1-4 then 6-19`() {
         val courses = JwQzAppParser(loadFixture()).generateCourseList()
-        val ads = courses.filter { it.name == "广告策划与创意" }
+        val ads = courses.filter { it.name == "样例课程Q1" }
         assertEquals("两段", 2, ads.size)
         val ranges = ads.map { it.startWeek to it.endWeek }.toSet()
         assertTrue("含 1-4", ranges.contains(1 to 4))
@@ -73,16 +60,14 @@ class JwQzAppParserTest {
     }
 
     @Test
-    fun `multi-segment split - 商务数据分析 双时段各两段`() {
+    fun `multi-segment split - 样例课程Q6 双时段各两段`() {
         val courses = JwQzAppParser(loadFixture()).generateCourseList()
-        // 商务数据分析: 周五 1-2 节 (1-4,6-14) → 2 段; 周五 3-4 节 (1-4,6-15) → 2 段 = 共 4 行
-        val biz = courses.filter { it.name == "商务数据分析" }
+        val biz = courses.filter { it.name == "样例课程Q6" }
         assertEquals("双时段各两段 = 4 行", 4, biz.size)
         val nodes = biz.map { it.startNode to it.endNode }.toSet()
         assertTrue("1-2 节", nodes.contains(1 to 2))
         assertTrue("3-4 节", nodes.contains(3 to 4))
-        // 校验房号"Z微机室(二)A102" 完整保留 (楼栋微机室非数字 → trim 不丢)
-        assertTrue("非数字房号保留", biz.all { it.room == "Z微机室（二）A102" || it.room.contains("微机室") })
+        assertTrue("非数字房号保留", biz.all { it.room == "示例微机室1" || it.room.contains("微机室") })
         val ranges1to2 = biz.filter { it.startNode == 1 && it.endNode == 2 }
             .map { it.startWeek to it.endWeek }.toSet()
         assertTrue("1-2 节含 1-4", ranges1to2.contains(1 to 4))
@@ -90,53 +75,43 @@ class JwQzAppParserTest {
     }
 
     @Test
-    fun `field mapping - 消费行为分析 uses classroomNub as room`() {
+    fun `field mapping - 样例课程Q5 uses classroomNub as room`() {
         val courses = JwQzAppParser(loadFixture()).generateCourseList()
-        val xfxw = courses.first { it.name == "消费行为分析" }
-        // fixture: classroomNub=Z5-117 (周四 1-2 节)
-        assertEquals("完整楼栋+房号", "Z5-117", xfxw.room)
+        val xfxw = courses.first { it.name == "样例课程Q5" }
+        assertEquals("完整楼栋+房号", "教室Q1", xfxw.room)
         assertEquals("周四", 4, xfxw.day)
         assertEquals("1-2 节", 1 to 2, xfxw.startNode to xfxw.endNode)
-        assertEquals("教师 胡美娜", "胡美娜", xfxw.teacher)
+        assertEquals("教师 教师Q4", "教师Q4", xfxw.teacher)
     }
 
     @Test
     fun `empty and adversarial input - graceful`() {
-        // 空串 → parseToJsonElement 抛 → parser 必须 emptyList
         val empty = JwQzAppParser("").let {
             runCatching { it.generateCourseList() }.getOrDefault(emptyList())
         }
         assertEquals(0, empty.size)
-        // 非 JSON → empty
         val nonJson = JwQzAppParser("not json at all").let {
             runCatching { it.generateCourseList() }.getOrDefault(emptyList())
         }
         assertEquals(0, nonJson.size)
-        // 未登录 401 形态 → data 非数组 → empty (Registry 按 0 课空学期处理)
         val unauthorized = """{"code":"401","Msg":"非法访问：/student/curriculum","data":null}"""
         assertEquals(0, JwQzAppParser(unauthorized).generateCourseList().size)
-        // data 为空数组 → empty
         val noGrid = """{"code":"1","Msg":"success~","data":[]}"""
         assertEquals(0, JwQzAppParser(noGrid).generateCourseList().size)
-        // 顶层 data 缺 courses → empty
         val noCourses = """{"code":"1","data":[{"date":[]}]}"""
         assertEquals(0, JwQzAppParser(noCourses).generateCourseList().size)
-        // courseName 空白 → 跳过, 不崩
         val blankName = """{"code":"1","data":[{"courses":[
             {"classTime":"10304","classWeek":"1-4,6-19","courseName":"   "},
             {"classTime":"10304","classWeek":"1-4,6-19","courseName":"正常课"}
         ]}]}"""
         val mixed = JwQzAppParser(blankName).generateCourseList()
-        // "正常课" 1 门 × 2 周段 = 2 行; 空白名行贡献 0
         assertEquals("空白名行跳过, 仅正常课 2 行", 2, mixed.size)
         assertTrue("全部为正常课", mixed.all { it.name == "正常课" })
-        // classTime 非法 → 跳过该行, 不影响其它行
         val badTime = """{"code":"1","data":[{"courses":[
             {"classTime":"X0304","classWeek":"1-4,6-19","courseName":"坏时间"},
             {"classTime":"10304","classWeek":"1-4,6-19","courseName":"好时间"}
         ]}]}"""
         val skipBad = JwQzAppParser(badTime).generateCourseList()
-        // 好时间 1 门 × 2 周段 = 2 行
         assertEquals(2, skipBad.size)
         assertTrue("全部为好时间", skipBad.all { it.name == "好时间" })
     }
@@ -144,38 +119,26 @@ class JwQzAppParserTest {
     @Test
     fun `parseWeekSpec handles range single and mixed tokens`() {
         val p = JwQzAppParser("")
-        // 区间
         assertEquals(listOf(1, 2, 3, 4), p.parseWeekSpec("1-4"))
-        // 单周
         assertEquals(listOf(3), p.parseWeekSpec("3"))
-        // 混合
         assertEquals(listOf(1, 2, 3, 4, 6, 7, 8, 9, 10),
             p.parseWeekSpec("1-4,6-10"))
-        // 域外忽略
         assertEquals(listOf(1, 30), p.parseWeekSpec("1,30,31,0,-1,abc,1-"))
-        // 空
         assertEquals(emptyList<Int>(), p.parseWeekSpec(""))
-        // 倒序区间忽略 (lo>hi)
         assertEquals(listOf(1, 2, 3), p.parseWeekSpec("1-3,5-2"))
     }
 
     @Test
     fun `weekRuns single contiguous and step-2 collapse and multi-split`() {
         val p = JwQzAppParser("")
-        // 单连续 → type=0
         assertEquals(listOf(Triple(1, 4, 0)), p.weekRuns(listOf(1, 2, 3, 4)))
-        // 单元素 → type=0
         assertEquals(listOf(Triple(3, 3, 0)), p.weekRuns(listOf(3)))
-        // 步 2 整体等差: 奇起 → 单周 type=1
         assertEquals(listOf(Triple(1, 9, 1)), p.weekRuns(listOf(1, 3, 5, 7, 9)))
-        // 步 2 偶起 → 双周 type=2
         assertEquals(listOf(Triple(2, 10, 2)), p.weekRuns(listOf(2, 4, 6, 8, 10)))
-        // 多段 → 逐段 type=0
         assertEquals(
             listOf(Triple(1, 4, 0), Triple(6, 19, 0)),
             p.weekRuns(listOf(1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19)),
         )
-        // 空
         assertEquals(emptyList<Triple<Int, Int, Int>>(), p.weekRuns(emptyList()))
     }
 
@@ -202,9 +165,7 @@ class JwQzAppParserTest {
     @Test
     fun `confidence anchors - no markers is 0`() {
         assertEquals(0, JwQzAppParser("""{"code":"1"}""").confidence())
-        // 只有 classTime 缺 classWeek 系
         assertEquals(0, JwQzAppParser("""{"classTime":"10304"}""").confidence())
-        // 只有 classWeek 缺 classTime
         assertEquals(0, JwQzAppParser("""{"classWeek":"1-4"}""").confidence())
     }
 
@@ -220,17 +181,14 @@ class JwQzAppParserTest {
     }
 
     @Test
-    fun `classroomNub field is full room code Z5-117 not just building`() {
+    fun `classroomNub field is full room code 教室Q1 not just building`() {
         val courses = JwQzAppParser(loadFixture()).generateCourseList()
-        // 抽样: 广告策划与创意 房号应为 Z5-117 (楼栋+房号完整, 不是被裁剪的 "Z5")
-        val ads = courses.first { it.name == "广告策划与创意" }
-        assertEquals("完整房号楼栋+房号", "Z5-117", ads.room)
+        val ads = courses.first { it.name == "样例课程Q1" }
+        assertEquals("完整房号楼栋+房号", "教室Q1", ads.room)
     }
 
 
-    // ===== 逐周合并形态 (2026-09-11 用户反馈: week= 空 只回当前周, 后续周课程整门丢失) =====
 
-    /** 构造单周响应: data:[{date:[…], courses:[…]}] — week=N 时学校端只回该周出现的课。 */
     private fun weekPayload(week: Int, coursesJson: String): String = """
         {"code":"1","Msg":"success~","data":[{"date":[
             {"xqmc":"一","mxrq":"2026-09-07","zc":"$week","xqid":"1","rq":"07"}],
@@ -239,10 +197,8 @@ class JwQzAppParserTest {
 
     @Test
     fun `merged multi-week source - dedupes identical rows across week responses`() {
-        // 同一门课 (10 节大课, classWeek "1-4,6-19") 在 20 次周请求里各出现一次,
-        // 行内容完全一致 → 只展开一次 (20 JwCourse 而非 40)
         val row = """{"courseName":"大学物理","teacherName":"张三",
-            "classroomNub":"Z5-117","classTime":"10304","classWeek":"1-4,6-19",
+            "classroomNub":"教室Q1","classTime":"10304","classWeek":"1-4,6-19",
             "classWeekDetails":",1,2,3,4,6,7,8,9,10,11,12,13,14,15,16,17,18,19"}"""
         val source = """{"weeks":[${(1..20).joinToString(",") { w ->
             weekPayload(w, row)
@@ -257,8 +213,6 @@ class JwQzAppParserTest {
 
     @Test
     fun `merged multi-week source - keeps course that only appears in a later week`() {
-        // 只在第 8-10 周上的课: 当前周 (week=1) 响应里根本没有 →
-        // 旧逻辑 (只取 data.firstOrNull) 整门丢失, 新逻辑必须捞到
         val w1 = weekPayload(1, """{"courseName":"高等数学","teacherName":"李四",
             "classroomNub":"J2-201","classTime":"20102","classWeek":"1-19",
             "classWeekDetails":",1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19"}""")
@@ -280,7 +234,6 @@ class JwQzAppParserTest {
 
     @Test
     fun `legacy single-payload source - data array without weeks wrapper still parses`() {
-        // 旧形态 (直接 POST 单响应 / 采集包 fixture) 不回归
         val courses = JwQzAppParser(loadFixture()).generateCourseList()
         assertEquals(20, courses.size)
     }
@@ -294,7 +247,6 @@ class JwQzAppParserTest {
     }
 
 
-    // ===== 多周合并 + 连堂多段 classTime (2026-09-11 学生三周采集包实锤) =====
 
     private fun loadMultiweekFixture(): String {
         val stream = javaClass.classLoader?.getResourceAsStream(
@@ -305,32 +257,31 @@ class JwQzAppParserTest {
     }
 
     @Test
-    fun `multiweek real captures - 9 courses 29 JwCourse no loss`() {
+    fun `multiweek samples - 9 courses 29 JwCourse no loss`() {
         val courses = JwQzAppParser(loadMultiweekFixture()).generateCourseList()
         assertEquals(29, courses.size)
         val names = courses.map { it.name }.toSet()
         assertEquals(
             "9 门课全保留 (ITMC 曾因 9 位 classTime 被丢)",
             setOf(
-                "ITMC市场营销沙盘模拟（二）",
-                "商务数据分析",
-                "客户关系管理",
-                "广告策划与创意",
-                "数字营销",
-                "消费行为分析",
-                "短视频策划与制作",
-                "管理学",
-                "财务管理（市场营销专业）",
+                "样例课程Q9",
+                "样例课程Q6",
+                "样例课程Q8",
+                "样例课程Q1",
+                "样例课程Q2",
+                "样例课程Q5",
+                "样例课程Q7",
+                "样例课程Q3",
+                "样例课程Q4",
             ),
             names,
         )
     }
 
     @Test
-    fun `multiweek real captures - ITMC two back-to-back segments on Wednesday`() {
+    fun `multiweek samples - ITMC two back-to-back segments on Wednesday`() {
         val courses = JwQzAppParser(loadMultiweekFixture()).generateCourseList()
-        val itmc = courses.filter { it.name == "ITMC市场营销沙盘模拟（二）" }
-        // classTime "301020304" = 周三 1-2 + 3-4 两段; classWeek 11-19 → 2 段周次 = 2 JwCourse
+        val itmc = courses.filter { it.name == "样例课程Q9" }
         val segs = itmc.map { Triple(it.day, it.startNode, it.endNode) }.toSet()
         assertEquals("周三 1-2 与 3-4 两段都在", setOf(Triple(3, 1, 2), Triple(3, 3, 4)), segs)
         itmc.forEach {
@@ -340,13 +291,12 @@ class JwQzAppParserTest {
     }
 
     @Test
-    fun `multiweek real captures - cross-week duplicate rows collapsed, distinct rooms kept`() {
+    fun `multiweek samples - cross-week duplicate rows collapsed, distinct rooms kept`() {
         val courses = JwQzAppParser(loadMultiweekFixture()).generateCourseList()
-        // 广告策划与创意: 周一3-4 (Z5-117) + 周二5-6 (Z5-103, 7-15) — 两行不同教室都保留
-        val ad117 = courses.filter { it.name == "广告策划与创意" && it.room == "Z5-117" }
-        val ad103 = courses.filter { it.name == "广告策划与创意" && it.room == "Z5-103" }
-        assertTrue("Z5-117 行保留", ad117.isNotEmpty())
-        assertTrue("Z5-103 行保留 (只在 7-15 周响应出现)", ad103.isNotEmpty())
+        val ad117 = courses.filter { it.name == "样例课程Q1" && it.room == "教室Q1" }
+        val ad103 = courses.filter { it.name == "样例课程Q1" && it.room == "教室Q3" }
+        assertTrue("教室Q1 行保留", ad117.isNotEmpty())
+        assertTrue("教室Q3 行保留 (只在 7-15 周响应出现)", ad103.isNotEmpty())
         assertEquals(7, ad103[0].startWeek)
         assertEquals(15, ad103[0].endWeek)
     }

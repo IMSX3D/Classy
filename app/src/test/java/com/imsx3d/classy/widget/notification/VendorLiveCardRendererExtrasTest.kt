@@ -4,11 +4,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * Source-level contracts for vendor-specific extras. Robolectric is intentionally
- * avoided — these tests assert the JSON key paths we ship so future refactors
- * cannot silently remove a documented field.
- */
 class VendorLiveCardRendererExtrasTest {
 
     private val rendererSource: String

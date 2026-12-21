@@ -4,14 +4,6 @@ import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * RemoteViews 类白名单契约 (2026-09-14 事故回归):
- * widget 布局会被 launcher 进程经 RemoteViews 反序列化 inflate, 只允许
- * @RemoteView 白名单类。android.view.View / Space 等不在白名单 —
- * 页脚透明条曾用 <View>, 溢出页脚一启用 launcher 端即 InflateException,
- * 用户侧表现为「载入窗口小部件时出现问题」。此测试静态扫描全部 widget_*.xml,
- * 任何非白名单元素直接红。
- */
 class WidgetLayoutWhitelistTest {
 
     private val whitelist = setOf(
@@ -39,7 +31,6 @@ class WidgetLayoutWhitelistTest {
                     .distinct()
                 for (t in tags) {
                     val simple = t.substringAfterLast('.')
-                    // 全限定名只放行 android 框架类; 自定义 View 一律需 @RemoteView, 本仓没有
                     if (t.contains('.') && !t.startsWith("android.")) {
                         append("${f.name}: $t (非 android 框架类)\n")
                     } else if (simple !in whitelist) {

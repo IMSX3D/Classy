@@ -1,22 +1,42 @@
 {
-  "versionCode": 11,
-  "versionName": "0.1.1",
+  "versionCode": 14,
+  "versionName": "0.2.0-preview.3",
   "notes": {
     "zh": [
-      "新增学期安排：一眼查看每门课在哪几周上课，点开日历查看具体日期、时间和教室。",
-      "新增可反复使用的使用指南，通过小示例学习看课表、导入、调课和设置。",
-      "改善首次打开课表时的等待和闪动，减少课程分批出现的情况。",
-      "色条显示更简洁，已结束和节假日课程的灰显更统一；课表与本周小组件可分别选择课程名靠上或居中。",
-      "桌面小组件名称更简短，可隐藏课表名称；关于页的新版本提示可以直接进入下载更新。",
-      "关于页品牌卡焕新，连续点击可持续喷射礼花；新安装或恢复默认设置后，课前提醒的提前时间为 5 分钟。"
+      "还在用 0.1.x？新旧版可以一起保留，请别卸载旧版或清除它的数据。新版从默认设置开始，不会带入旧课表和设置。请重新导入课表、设置提醒，并把新版小组件放回桌面。确认新版提醒正常后，关掉旧版提醒，避免收到两次。",
+      "桌面上的 Classy 换成了曜石黑图标。新旧版并存时，认准黑底白色的 C。",
+      "距上次发版已经两个多月了。这段时间，我们把每天查课、学期中调课、换学期再导入这些事，重新走了一遍。先试试下面几个变化。",
+      "早上打开「今天」，下一节课几点开始、去哪间教室、还有多久，一眼就能看清。今天没课或已经上完，也会告诉你接下来有什么安排。",
+      "课名太长、教室看不全？在课表上用两根手指调整行高，松手就能记住。卡片上还可以只留教室，或只留老师。",
+      "点开一门课，时间和地点排在一起，进度环能看出这门课已经上到哪儿。再打开详情时，会从顶部开始看。",
+      "学校换了教室，自己又改过课表？重新导入时可以先看哪些课新增、变动或消失，再决定用学校的安排还是保留自己的修改。",
+      "自己加的课即使和教务里的课同名，也不会默认被替换。拿不准时，可以把新课表另存一份，原来的照旧。",
+      "朋友发来课表文件，可以直接用 Classy 打开。收到课表二维码，也能用兼容的扫码工具读出文本，核对开学日期、周次和节数再导入。",
+      "在「调色」里试试不同的课程配色和背景。改错能撤销，喜欢的可以存成方案。上次没调完，也有机会从草稿接着改。",
+      "重新调整了浅色和深色下的底栏、标题和弹窗。用照片做背景时，课表上的时间和文字也更容易辨认。",
+      "桌面保留「今日·小」「今日」「两日」三款组件。放大字号时会尽量让每门课完整显示，后面的课可以往下滑。看整周安排，请打开 App 的「课表」。",
+      "临时停一周课，选「仅删除本次」，其他周照常保留。桌面组件、课前提醒和通知栏里当天的课表摘要也会跟着更新。",
+      "退出应用后收不到提醒？提醒设置里增加了后台运行指引，方便检查手机有没有限制 Classy。",
+      "遇到问题时，可以先预览准备分享的诊断内容，再决定是否发出。截图和教务页面可能含个人信息，分享前记得检查。",
+      "在「我的 → 关于 → 更新渠道」里，选「预览版」可以继续尝鲜，也能收到之后的正式版。只想等稳定更新，选「正式版」就好，切换不会把当前版本退回去。"
     ],
     "en": [
-      "New semester overview: see which weeks each course runs, then open its calendar for dates, times and rooms.",
-      "A replayable user guide helps you learn timetable viewing, importing, editing and settings through interactive examples.",
-      "Reduced waiting, flashing and courses appearing in batches when first opening the timetable.",
-      "Cleaner color bars and more consistent dimming for completed and holiday classes. Choose top or centered course titles separately for the timetable and weekly widget.",
-      "Shorter widget names and an option to hide timetable names. The new-version notice in About now opens the download flow.",
-      "A refreshed brand card keeps launching confetti as you tap. New installations and restored defaults use a 5-minute lead time for class reminders."
+      "Using 0.1.x? Keep the old app and its data. The new app starts with default settings and does not copy your timetable or preferences. Import your timetable again, set up reminders and add the new widgets to your home screen. Once reminders work, turn them off in the old app to avoid duplicates.",
+      "Look for the white C on a black background. The new Obsidian icon helps you tell the two versions apart on your home screen.",
+      "It’s been over two months since our last release. We revisited how you check your next class, handle midterm changes and bring in a new timetable. Here’s what to try.",
+      "Today puts the next class, room and time remaining together. On a day off or after your last class, you can still see what comes next.",
+      "Pinch the timetable to adjust row height, even in adaptive mode. Classy remembers it when you let go. You can also show just the room or just the instructor on cards.",
+      "Open a class to see its time, location and progress ring together. Details now reopen at the top.",
+      "When importing again, review new, changed and missing classes. Choose the school’s changes or keep your own edits.",
+      "A class you added by hand is no longer replaced by default just because its name matches. You can also save the import as a separate timetable.",
+      "Open a shared timetable file in Classy or use a compatible QR scanner to read timetable text. Check the start date, weeks and periods before importing.",
+      "Try new course colors and backgrounds, undo changes and save favorite schemes. Recover unfinished edits from a draft when available.",
+      "We refined navigation, headers and dialogs in light and dark mode and made times and labels easier to read over photos.",
+      "Choose a small Today, Today or Two Days widget. Larger text gets room for whole entries where possible. Scroll for later classes and open Timetable for the full week.",
+      "Remove just one occurrence without affecting other weeks. Widgets, reminders and the current day’s visible notification summary follow your changes.",
+      "If reminders stop after you leave the app, the new background settings guide can help you check device restrictions.",
+      "Preview diagnostics before sharing. Check screenshots and school pages for personal details before sending them.",
+      "In About, choose Preview to get both previews and stable releases, or Stable to get stable releases only. Switching channels won’t downgrade your installation."
     ]
   }
 }

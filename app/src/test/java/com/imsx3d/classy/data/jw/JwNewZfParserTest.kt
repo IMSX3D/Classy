@@ -4,26 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * JwNewZfParser 单测 — T4 修复回归基线（整体替换 v1.0.29 旧 3 用例）。
- *
- * 覆盖范围:
- *   - JSON 主流 (kbList) 4 类节次格式: 范围串 / 补零 / 多段 / 缺字段
- *   - 周次: 范围 / 单双周 / 第字前缀 / 花括号 / bitmap / 缺省
- *   - 字段优先级: room=cdmc, teacher=xm, day=xqj/xqjmc
- *   - CF kbxx 防御: teaxms/jxcdmcs/jcdm2/zcs 字段白名单
- *   - 移动端深层包装穿透: {Msg,code,data:[{kbList}]}
- *   - HTML 三种变体: table1+festival / kbgrid_table_0 / kblist_table
- *   - 边界: 空学期 / 缺字段 / 登录页
- *
- * 测试数据来自 jw_fixtures/zf-new-kblist 与 jw_fixtures/zf-new-html
- * (每对 fixture 有 .expected.json 可对比)
- *
- * 纯 JVM, 不依赖 Android。
- */
 class JwNewZfParserTest {
 
-    // ── 工具: 读取 classpath 资源 ──────────────────────────
     private fun readFixture(name: String): String {
         val stream = javaClass.classLoader.getResourceAsStream("zf-new/$name")
             ?: error("Fixture not found: zf-new/$name (请按 5.1 拷贝)")
@@ -58,7 +40,6 @@ class JwNewZfParserTest {
     )
 
     private fun parseExpected(json: String): List<ExpectedCourse> {
-        // 简化解析: 用 regex 抽 "courses" 数组内的对象, 避免引入额外 JSON 库
         val coursesStart = json.indexOf("\"courses\"")
         val body = if (coursesStart >= 0) json.substring(coursesStart) else json
         val courseBlocks = Regex("""\{[^{}]*"name"\s*:\s*"[^"]*"[^{}]*\}""").findAll(body)
@@ -79,9 +60,6 @@ class JwNewZfParserTest {
         }.toList()
     }
 
-    // ════════════════════════════════════════════════════════
-    // JSON 路径 - 4 类节次格式
-    // ════════════════════════════════════════════════════════
 
     @Test
     fun `json kblist range sections multi-segment and padded`() {
@@ -125,9 +103,6 @@ class JwNewZfParserTest {
         assertTrue("空学期应返回空列表", courses.isEmpty())
     }
 
-    // ════════════════════════════════════════════════════════
-    // JSON 路径 - 移动端深层包装穿透
-    // ════════════════════════════════════════════════════════
 
     @Test
     fun `json mobile deeply wrapped data-kbList penetrates wrapper`() {
@@ -136,15 +111,11 @@ class JwNewZfParserTest {
         assertCourses("kblist_mobile_deeply_wrapped", courses)
     }
 
-    // ════════════════════════════════════════════════════════
-    // JSON 路径 - CF (青果) kbxx 防御
-    // ════════════════════════════════════════════════════════
 
     @Test
     fun `cf-kbxx inline script with teaxms jxcdmcs is skipped silently`() {
         val src = readFixture("cf_typical_two_courses.html")
         val courses = JwNewZfParser(src).generateCourseList()
-        // 关键断言: CF 防御使 JwNewZfParser 返回空, 不产脏数据
         assertTrue(
             "CF kbxx 必须被 JwNewZfParser 静默跳过 (teaxms/jxcdmcs/jcdm2/zcs 字段防御), " +
                 "实际产出 ${courses.size} 门课: $courses",
@@ -152,9 +123,6 @@ class JwNewZfParserTest {
         )
     }
 
-    // ════════════════════════════════════════════════════════
-    // HTML 路径 - 三种新正方实证变体
-    // ════════════════════════════════════════════════════════
 
     @Test
     fun `html table1 festival view upstream NewZFParser structure`() {
@@ -177,9 +145,6 @@ class JwNewZfParserTest {
         assertCourses("list_dual_view", courses)
     }
 
-    // ════════════════════════════════════════════════════════
-    // HTML 路径 - 边界
-    // ════════════════════════════════════════════════════════
 
     @Test
     fun `html grid empty semester returns empty list`() {
@@ -209,9 +174,6 @@ class JwNewZfParserTest {
         assertTrue("kblist 登录页应返回空列表", courses.isEmpty())
     }
 
-    // ════════════════════════════════════════════════════════
-    // Marker 收紧专项
-    // ════════════════════════════════════════════════════════
 
     @Test
     fun `marker xskbcx does not match URL substring`() {
@@ -236,9 +198,6 @@ class JwNewZfParserTest {
         assertEquals("正课", courses[0].name)
     }
 
-    // ════════════════════════════════════════════════════════
-    // 节次字符串解析专项 (parseSectionRanges)
-    // ════════════════════════════════════════════════════════
 
     @Test
     fun `section range 1-2 yields single section`() {
@@ -253,7 +212,7 @@ class JwNewZfParserTest {
     fun `section range 3-4 6-7 multi-segment yields two courses per week-range`() {
         val src = """{"kbList":[{"kcmc":"A","xqj":3,"jc":"3-4,6-7","zcd":"1-16周","cdmc":"","xm":""}]}"""
         val courses = JwNewZfParser(src).generateCourseList()
-        assertEquals(2, courses.size)  // 拆 2 条 (3-4) + (6-7)
+        assertEquals(2, courses.size)
         assertEquals(3, courses[0].startNode); assertEquals(4, courses[0].endNode)
         assertEquals(6, courses[1].startNode); assertEquals(7, courses[1].endNode)
     }
@@ -278,8 +237,6 @@ class JwNewZfParserTest {
 
     @Test
     fun `section padded 01021314 yields two courses 1-2 and 13-14`() {
-        // 注: 规格边界表的 '01121314' 样例是笔误 — 01,12,13,14 分组只能得 (1,12),(13,14);
-        // 意图语义(两段连堂 1-2 与 13-14)对应输入 01021314
         val src = """{"kbList":[{"kcmc":"A","xqj":1,"jc":"01021314","zcd":"1-16周","cdmc":"","xm":""}]}"""
         val courses = JwNewZfParser(src).generateCourseList()
         assertEquals(2, courses.size)
@@ -295,9 +252,6 @@ class JwNewZfParserTest {
         assertEquals(5, courses[0].startNode); assertEquals(5, courses[0].endNode)
     }
 
-    // ════════════════════════════════════════════════════════
-    // 周次字符串解析专项 (parseWeekStr 加固)
-    // ════════════════════════════════════════════════════════
 
     @Test
     fun `week strip di-prefix`() {
@@ -317,7 +271,7 @@ class JwNewZfParserTest {
     fun `week double-zhou suffix not confused with dan`() {
         val src = """{"kbList":[{"kcmc":"A","xqj":1,"jc":"1-2","zcd":"第2-16周(双周)","cdmc":"","xm":""}]}"""
         val courses = JwNewZfParser(src).generateCourseList()
-        assertEquals(2, courses[0].type)  // type=2 双周
+        assertEquals(2, courses[0].type)
     }
 
     @Test
@@ -329,15 +283,12 @@ class JwNewZfParserTest {
         assertEquals(11, courses[1].startWeek); assertEquals(16, courses[1].endWeek)
     }
 
-    // ════════════════════════════════════════════════════════
-    // 字段优先级专项
-    // ════════════════════════════════════════════════════════
 
     @Test
     fun `room prefers cdmc over jasmc`() {
         val src = """{"kbList":[{"kcmc":"A","xqj":1,"jc":"1-2","zcd":"1-16周","jasmc":"甲上101","jxcd":"教学场地","cdmc":"真教室101","xm":"张老师"}]}"""
         val courses = JwNewZfParser(src).generateCourseList()
-        assertEquals("真教室101", courses[0].room)  // cdmc 胜出
+        assertEquals("真教室101", courses[0].room)
     }
 
     @Test
@@ -361,14 +312,6 @@ class JwNewZfParserTest {
         assertEquals(7, courses[0].day)
     }
 
-    // ════════════════════════════════════════════════════════
-    // 课程名完整保留 — #20 广东医科 zf_new 协议括号不丢
-    // ════════════════════════════════════════════════════════
-    //
-    // parser 现状就是把 kcmc 字段整体当字符串存 — 不做任何清洗/裁剪/归一化.
-    // 这两条锁死的就是 issue #20 给 Yinzhixiang152 的承诺:
-    // "市场营销学(理论)" / "全口义齿工艺技术(实验)" 进了 CourseEntity 仍是原始字符串.
-    // 任何后续归一化 (groupId trim, sortKey, 等等) 都不得动 courseName 字段本身.
 
     @Test
     fun `bracketed theory kcmc preserved verbatim for GDMU issue 20`() {

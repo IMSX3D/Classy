@@ -3,10 +3,6 @@ package com.imsx3d.classy.widget
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * issue#44 调休映射合约锁: widget / 通知必须用共享 helper,
- * 不能直接取 date.dayOfWeek.value 或 DateUtils.todayDayOfWeek。
- */
 class HolidayTransferWidgetContractTest {
 
     private fun src(rel: String): String = sequenceOf(

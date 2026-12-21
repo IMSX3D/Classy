@@ -5,9 +5,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * T8 — JwProtocol 常量完备性 + displayName/category 一致性。
- */
 class JwProtocolAllTypesTest {
 
     @Test
@@ -52,5 +49,20 @@ class JwProtocolAllTypesTest {
                 JwProtocol.category(t) in setOf("qz", "zf", "urp", "wisedu", "cqu", "chaoxing", "eams5", "hnust", "cf", "other"),
             )
         }
+    }
+
+    @Test
+    fun `custom url source shows protocol name instead of generic placeholder`() {
+        val custom = JwSchoolInfo(
+            sortKey = "",
+            name = "自定义教务",
+            url = "https://kb.chaoxing.com/res/pc/curriculum/schedule.html?curriculumUuid=x",
+            type = JwProtocol.TYPE_CHAOXING_KB,
+        )
+        assertEquals("超星课表分享", JwProtocol.sourceDisplayName(custom))
+        val catalog = JwSchoolInfo(sortKey = "H", name = "合肥工业大学", type = JwProtocol.TYPE_EAMS5)
+        assertEquals("合肥工业大学", JwProtocol.sourceDisplayName(catalog))
+        val unknown = JwSchoolInfo(sortKey = "", name = "自定义教务", type = "unknown_type")
+        assertEquals("自定义教务", JwProtocol.sourceDisplayName(unknown))
     }
 }

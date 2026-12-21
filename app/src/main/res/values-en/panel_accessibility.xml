@@ -1,0 +1,5 @@
+<resources>
+    <string name="panel_handle">Adjustment panel</string>
+    <string name="panel_change_detent">Change panel height</string>
+    <string-array name="panel_detents"><item>Collapsed</item><item>Medium</item><item>Expanded</item></string-array>
+</resources>

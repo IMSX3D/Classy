@@ -1,15 +1,10 @@
 package com.imsx3d.classy
 
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.io.File
 
-/**
- * 提醒设置页示例的课表本地化契约。
- *
- * 示例是设置页的说明文案，不应改变通知调度；这里只锁定它与真实课表
- * 使用同一套当前课表、学期、周次和日期筛选口径，并保留无课表时的旧示例。
- */
 class ReminderPreviewContractTest {
 
     private val source: String by lazy {
@@ -26,7 +21,7 @@ class ReminderPreviewContractTest {
         assertTrue(source.contains("schedulePreview = loadReminderSchedulePreview()"))
         assertTrue(source.contains("?: stringResource(R.string.reminder_daily_preview)"))
         assertTrue(source.contains("?: stringResource(R.string.reminder_tomorrow_preview)"))
-        assertTrue(source.contains("?: stringResource(R.string.reminder_before_class_preview)"))
+        assertTrue(source.contains("?: stringResource(R.string.notification_before_class_preview,"))
     }
 
     @Test
@@ -44,13 +39,24 @@ class ReminderPreviewContractTest {
             "reminder_preview_today_date",
             "reminder_preview_tomorrow_date",
             "reminder_preview_date",
-            "reminder_daily_preview_dynamic",
-            "reminder_before_class_preview_dynamic"
+            "reminder_preview_count"
         ).forEach { key ->
             assertTrue("ReminderScreen must use $key", source.contains("R.string.$key"))
         }
         assertTrue(source.contains("first.course.courseName"))
         assertTrue(source.contains("first.course.room"))
-        assertTrue(source.contains("next.course.teacher"))
+        assertTrue(source.contains("NotificationCopy.firstClass(courseName, first.startTime, first.course.room)"))
+        assertTrue(source.contains("NotificationCopy.beforeClassPreview("))
+        assertTrue(source.contains("context, minutes, next.startTime, next.course.room, surface"))
+        assertFalse(source.contains("next.course.teacher"))
+    }
+
+    @Test
+    fun `preview follows live switch system version and promotion permission including return from settings`() {
+        assertTrue(source.contains("BeforeClassNotificationPolicy.select(Build.VERSION.SDK_INT, fluidEnabled, promotionAllowed)"))
+        assertTrue(source.contains("buildBeforeClassPreviewText(context, it, beforeClassMinutes, previewSurface)"))
+        assertTrue(source.contains("context, beforeClassMinutes, \"10:00\", \"A101\", previewSurface"))
+        assertTrue(source.contains("event == Lifecycle.Event.ON_RESUME"))
+        assertTrue(source.contains("promotionAllowed = BeforeClassNotificationPolicy.promotionAllowed(context)"))
     }
 }

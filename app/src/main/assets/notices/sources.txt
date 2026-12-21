@@ -1,0 +1,55 @@
+Classy · 2026-12-19 修改说明 / Modifications
+
+Classy 从 lingion 和贡献者的 Sleepy 起步，保留了课表基础、教务协议和解析器。Classy 独立维护，改动涵盖课程详情、导入预览、主题、桌面组件和离线许可阅读。感谢每一位原作者与贡献者。GPL v3 全文见许可页。
+
+Classy builds on the timetable, academic protocols and parsers from Sleepy by lingion and contributors. Classy is independently maintained. Changes include course details, import previews, themes, widgets and offline notices. Thank you to the original authors and contributors. See GNU GPL v3 for the full terms.
+https://github.com/lingion/sleepy
+
+教务代码与数据 / Academic code and data
+
+WakeUp · Copyright YZune(杨增)
+Copyright 2019 YZune. https://github.com/YZune
+
+dIT8Zv 的 WakeupSchedule_BUPT 源自 WakeUp 3.621。课程模型、学校入口、协议常量和解析器包含改编与简化，详见教务解析清单。登录流程参考 WebViewLoginFragment。经典 EAMS 算法参考 WakeupSchedule_Kotlin 和 shiguang_warehouse。
+
+WakeupSchedule_BUPT by dIT8Zv derives from WakeUp 3.621. See the parser inventory for adaptations of course models, school URLs, protocol constants and parsers. WebViewLoginFragment informed the login flow. WakeupSchedule_Kotlin and shiguang_warehouse informed the classic EAMS algorithm.
+https://github.com/dIT8Zv/WakeupSchedule_BUPT · Apache-2.0
+
+武汉理工节次映射改编自拾光课程表 whut_01.js 的备用表。感谢 XingHeYuZhuan（星河欲转）。TokenTeam 的 iwut 仅用于协议核对。
+
+The WHUT period mapping adapts the fallback table in whut_01.js by XingHeYuZhuan. TokenTeam’s iwut was a protocol reference only.
+https://github.com/ShiGuangSchedule/shiguang_warehouse · MIT
+
+界面与颜色 / Interface and colour
+
+Nevodev (Nevoit) · Apache-2.0
+从 Cresto 提取 Glasense，调整构建、连续圆角、列表、进度条、开关与设备边角处理。保留模块原声明和 Cresto 的第三方声明。MeshRender 移植了 Pear Wall 的 material.frag 色调曲线，MeshPresets 参考了其布光。
+
+Glasense was extracted from Cresto. Changes cover the build, continuous corners, lists, progress indicators, switches and display corners. The original module and Cresto notices are included. MeshRender adapts the tone curve from Pear Wall’s material.frag. Its lighting informed MeshPresets.
+https://github.com/Nevodev/Cresto
+https://github.com/Nevodev/Pear-Wall
+
+Material Color Utilities · Copyright 2021 Google LLC · Apache-2.0
+HCT 颜色计算沿用 bd811e4 的七个 Java 文件，只调整包名与导入。
+Seven Java files from bd811e4 provide HCT calculations. Only packages and imports changed.
+https://github.com/google/material-color-utilities
+
+Kyant0 · Apache-2.0
+backdrop 2.0.0 · Copyright 2025 Kyant
+https://github.com/Kyant0/AndroidLiquidGlass
+shapes 1.2.0 · Copyright 2026 Kyant
+https://github.com/Kyant0/shapes
+两者用于背景和形状。玻璃表面和导航透镜还参考了 backdrop 的折射算法。
+These libraries provide backdrop effects and shapes. The glass surface and navigation lens also draw on backdrop’s refraction algorithm.
+
+技术参考 / Technical references
+
+感谢 chen08209 的 FlClash（GPL v3）为黏连几何、弹簧参数换算和面板吸附提供思路。
+FlClash by chen08209 (GPL v3) informed the goo geometry, spring conversions and panel snapping.
+https://github.com/concord-net/FlClash
+
+运行依赖 / Runtime dependencies
+
+清单列出发布构建解析的外部构件，优化后可能只保留部分内容。OkHttp 4.12.0 随附公共后缀数据，数据来源见其声明。请分别参阅 MPL 2.0、jsoup 的 MIT 许可及其他库的 Apache 2.0 许可。
+
+The list covers external artifacts resolved for the release build. Optimisation may retain only parts of them. See OkHttp 4.12.0’s notice for the Public Suffix List source (MPL 2.0), the MIT licence for jsoup and Apache 2.0 for the other libraries.

@@ -18,6 +18,18 @@ class ImportDraftFlowTest {
     @get:Rule val compose = createComposeRule()
     private fun label(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
+    @Test fun restoreReturnsTheSelectedDraftId() {
+        var restored = ""
+        compose.setContent {
+            SleepyThemeProvider {
+                ImportDraftSheet(listOf(ImportDraft("draft-42", "Semester draft", "24 arrangements")),
+                    {}, { restored = it }, {})
+            }
+        }
+        compose.onNodeWithContentDescription(label(R.string.import_draft_restore)).performClick()
+        compose.runOnIdle { assertEquals("draft-42", restored) }
+    }
+
     @Test fun deletingRequiresConfirmationAndFailureRemainsRetryable() {
         var attempts = 0
         compose.setContent {
@@ -34,7 +46,7 @@ class ImportDraftFlowTest {
         compose.onNodeWithContentDescription(label(R.string.import_draft_delete)).performClick()
         compose.onAllNodesWithText(label(R.string.import_draft_delete)).onLast().performClick()
         compose.onNodeWithText(label(R.string.editor_action_failed)).assertIsDisplayed()
-        compose.onAllNodesWithText(label(R.string.import_draft_delete)).onLast().performClick()
+        compose.onNodeWithText(label(R.string.u13_retry)).performClick()
         compose.runOnIdle { assertEquals(2, attempts) }
         compose.onNodeWithText(label(R.string.import_draft_delete_confirm)).assertDoesNotExist()
     }

@@ -6,13 +6,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.input.key.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
@@ -46,10 +42,8 @@ import androidx.compose.ui.unit.dp
 import com.imsx3d.classy.R
 import com.imsx3d.classy.ui.theme.SleepyTheme
 
-/** A brand object, not a navigation button. Observes presses without taking list scroll gestures. */
 @Composable
 fun ClassyBrandCard(modifier: Modifier = Modifier, onOpenLetter: () -> Unit = {}) {
-    // Expressive brand artwork has its own inks; ordinary content keeps the app palette.
     val ink = Color(0xFF241167)
     val mint = Color(0xFF90FFE2)
     val cyan = Color(0xFF96B6FF)
@@ -97,8 +91,6 @@ fun ClassyBrandCard(modifier: Modifier = Modifier, onOpenLetter: () -> Unit = {}
             intensity = ((850f - gap.coerceAtLeast(0)) / 730f).coerceIn(0f, 1f)
             if (ValueAnimator.areAnimatorsEnabled()) {
                 fireworks.emit(frameTime, gap, !continuing, variant)
-                // One clock for all overlapping bursts. Stops once the last paper falls;
-                // leaving the composition cancels the scope, so no idle/background loop.
                 if (frameJob?.isActive != true) frameJob = scope.launch {
                     var previous = withFrameNanos { it }
                     while (fireworks.bursts.isNotEmpty()) {
@@ -125,18 +117,11 @@ fun ClassyBrandCard(modifier: Modifier = Modifier, onOpenLetter: () -> Unit = {}
     val x by animateFloatAsState(target.x, sleepyIndicatorSpec(), label = "brand tilt x")
     val y by animateFloatAsState(target.y, sleepyIndicatorSpec(), label = "brand tilt y")
     val description = stringResource(R.string.about_brand_description)
-    val actionLabel = stringResource(R.string.about_brand_action)
     Box(modifier.fillMaxWidth()) {
     Box(Modifier.fillMaxWidth().testTag("classy-brand-card")
         .semantics(mergeDescendants = true) {
             contentDescription = description
-            customActions = listOf(CustomAccessibilityAction(actionLabel) { tap(android.os.SystemClock.uptimeMillis()); true })
         }
-        .onKeyEvent {
-            if ((it.key == Key.Enter || it.key == Key.Spacebar) && it.type == KeyEventType.KeyUp) {
-                tap(android.os.SystemClock.uptimeMillis()); true
-            } else false
-        }.focusable()
         .pointerInput(Unit) {
             try {
                 awaitEachGesture {
@@ -183,8 +168,6 @@ fun ClassyBrandCard(modifier: Modifier = Modifier, onOpenLetter: () -> Unit = {}
                 center = Offset(w * .95f + shiftX, h * .08f + shiftY), radius = w * .85f))
             drawRect(Brush.radialGradient(listOf(Color(0xFF68FFE1).copy(alpha = .65f), Color.Transparent),
                 center = Offset(w * .08f - shiftX, h * .9f), radius = w * .7f))
-            // Frosted foil: translucent panes and deterministic micrograin, not a claim of
-            // live backdrop blur. Artwork stays still until the user interacts.
             drawRoundRect(Brush.linearGradient(listOf(Color.White.copy(alpha = .20f),
                 Color.White.copy(alpha = .025f))), Offset(w * .045f, h * .08f),
                 Size(w * .91f, h * .84f), CornerRadius(28.dp.toPx()), style = Stroke(1.dp.toPx()))
@@ -194,7 +177,6 @@ fun ClassyBrandCard(modifier: Modifier = Modifier, onOpenLetter: () -> Unit = {}
                 drawCircle(if (i % 2 == 0) Color.White.copy(alpha = .12f)
                     else ink.copy(alpha = .12f), .65.dp.toPx(), Offset(px, py))
             }
-            // Layered contour ribbons create depth without a bitmap, blur pass or idle loop.
             translate(left = shiftX, top = shiftY) {
                 for (i in 0..25) {
                     val t = i / 25f
@@ -210,7 +192,6 @@ fun ClassyBrandCard(modifier: Modifier = Modifier, onOpenLetter: () -> Unit = {}
             }
             drawRect(Brush.radialGradient(listOf(mint.copy(alpha = glow), Color.Transparent),
                 center = Offset(w * lightX, h * lightY), radius = size.maxDimension * .8f))
-            // Finite celebration only: no idle animation or extra bitmap/blur layer.
             val burst = kotlin.math.sin(constellation.value * kotlin.math.PI).toFloat().coerceAtLeast(0f)
             val clue = if (tapCount >= 3) ((tapCount - 2) * .18f).coerceAtMost(1f) else 0f
             val stars = when (variant) {
@@ -264,9 +245,8 @@ fun ClassyBrandCard(modifier: Modifier = Modifier, onOpenLetter: () -> Unit = {}
             }
         }
     }
-    // Sibling of the clipped card: particles can leave its corners, without a hit target.
     Canvas(Modifier.matchParentSize()) {
-        val now = frameTime // Observe time only in draw, not the card layout.
+        val now = frameTime
         fireworks.bursts.forEach { burst ->
             drawBrandConfetti((now - burst.started).toFloat() / BrandFireworks.LIFETIME_MS,
                 burst.variant, burst.count, burst.energy)
@@ -275,7 +255,6 @@ fun ClassyBrandCard(modifier: Modifier = Modifier, onOpenLetter: () -> Unit = {}
     }
 }
 
-/** Fitted display wordmark: heavy oblique caps with a chromatic offset and pearl face. */
 @Composable
 private fun BrandWordmark(modifier: Modifier, shimmer: () -> Float) {
     val paint = remember {

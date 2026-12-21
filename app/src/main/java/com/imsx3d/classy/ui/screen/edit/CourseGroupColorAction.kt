@@ -11,7 +11,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Owned by the editor session: rotation must not cancel or duplicate a confirmed write. */
 class CourseGroupColorAction : ViewModel() {
     var busy by mutableStateOf(false)
         private set

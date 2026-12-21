@@ -35,13 +35,14 @@
     <string name="tab_manage">Manage</string>
 
     <string name="schedule_empty">No schedule yet</string>
-    <string name="schedule_empty_hint">Go to Manage to import, or manually create your first timetable.</string>
-    <string name="schedule_go_manage">Go to Manage</string>
+    <string name="schedule_empty_hint">Import your timetable, or create one manually.</string>
+    <string name="schedule_go_manage">Import new timetable</string>
     <string name="schedule_manual_first">Add a course manually</string>
     <!-- EmptyState (no table yet) only: import + create-table guidance -->
     <string name="schedule_empty_import">Import first timetable</string>
     <string name="schedule_empty_create_table">Create first timetable</string>
-    <string name="schedule_add_course">Add Course</string>
+    <string name="schedule_add_course">Add a course</string>
+    <string name="conflict_course_count">%1$d courses</string>
     <string name="share_sheet_title">Share Schedule</string>
     <string name="schedule_share_table">Share Schedule</string>
     <string name="exit_press_back_again">Press back again to exit</string>
@@ -77,10 +78,13 @@
     <string name="schedule_undo_none">Nothing to undo</string>
     <string name="schedule_redo">Redo</string>
     <string name="schedule_redo_none">Nothing to redo</string>
-    <string name="schedule_scale_keep">Keep scale</string>
     <string name="all_tables_new">New Schedule</string>
     <string name="all_tables_duplicate">Duplicate</string>
-    <string name="table_created_at">Imported %1$s</string>
+    <string name="all_tables_actions">More actions for %1$s</string>
+    <string name="all_tables_duplicate_failed">Couldn’t duplicate the timetable</string>
+    <string name="all_tables_create_failed">Couldn’t create the timetable. Try again.</string>
+    <string name="all_tables_retry">Retry</string>
+    <string name="table_created_at">Added %1$s</string>
     <string name="edit_table_title">Edit Schedule</string>
     <string name="edit_table_basic_info">Basic Info</string>
     <string name="edit_table_name">Schedule Name</string>
@@ -99,17 +103,18 @@
     <string name="import_paste">Paste Text</string>
     <string name="import_paste_hint">Paste schedule text…</string>
     <string name="import_file">Import from File</string>
-    <string name="import_qr">Scan QR</string>
     <string name="import_jw">Connect to School</string>
     <string name="import_manual">Manual Add</string>
     <string name="import_success">Import successful</string>
     <string name="import_failed">Import failed: %1$s</string>
+    <string name="import_parse_failed">Couldn’t read this schedule. Check that the content is complete and in a supported format, then try again.</string>
+    <string name="import_parse_newer_classy">This schedule was exported by a newer version of Classy. Update the app and try again.</string>
+    <string name="import_parse_excel_frameset">This Excel web page does not contain the schedule data. Save the schedule as a CSV file in Excel and try again.</string>
     <string name="import_preview">Preview Import</string>
     <string name="import_parsing">Parsing…</string>
     <string name="import_supported_formats">Supported Formats</string>
     <string name="import_preview_title">Import Preview</string>
     <string name="import_target_table">Target: %1$s</string>
-    <string name="import_courses">Courses</string>
     <string name="import_conflicts">Conflicts</string>
     <string name="import_appendable">Appendable</string>
     <string name="import_table_name">Schedule Name</string>
@@ -125,13 +130,18 @@
     <string name="import_append_conflict">Append with conflicts</string>
     <string name="import_confirm_title">Confirm Before Import</string>
     <string name="import_confirm_body">Check the semester start date and period times so weeks and class times are correct.</string>
-    <string name="import_week_start">First week starts on</string>
+    <string name="import_week_start">First week from</string>
     <string name="import_confirm">Confirm Import</string>
     <string name="import_all_conflict">All courses conflict — nothing to append</string>
     <string name="import_content_empty">Content is empty</string>
     <string name="import_select_table">Please select a schedule first</string>
     <string name="read_failed">Read failed: %1$s</string>
     <string name="cannot_read_file">Cannot read file</string>
+    <string name="external_import_reading">Reading timetable file…</string>
+    <string name="external_import_error_title">Couldn’t import file</string>
+    <string name="external_import_error_no_uri">No file location was received. Select the timetable file again.</string>
+    <string name="external_import_error_empty">The file is empty. Choose a valid timetable file.</string>
+    <string name="external_import_error_unreadable">The file couldn’t be read or processed. Check it and try again, or choose another timetable file.</string>
     <string name="import_preview_sub">Check courses and times before importing</string>
     <string name="format_wakeup_share">WakeUp share text</string>
     <string name="format_wakeup_desc">Starts with 【来自WakeUp课程表】</string>
@@ -227,8 +237,7 @@
     <string name="import_dropped_title">%1$d lines could not be parsed</string>
     <string name="import_dropped_hint">These lines were skipped. Check their format and re-import:</string>
     <string name="import_warnings_title">Notes</string>
-    <string name="export_native_title">Classy Native</string>
-    <string name="export_native_subtitle">A complete backup for moving to another Classy device</string>
+    <string name="share_timetable_classy_subtitle">Paste into Classy to import</string>
     <string name="import_start_date_required">Please enter semester start date</string>
     <string name="start_date_format">Date format must be YYYY-MM-DD</string>
     <string name="slot_time_required">Period %1$d time is required</string>
@@ -245,7 +254,7 @@
     <string name="course_field_teacher">Teacher</string>
     <string name="course_field_room">Room</string>
     <string name="course_field_note">Note</string>
-    <string name="course_field_week">Time</string>
+    <string name="course_field_week">Weeks</string>
     <string name="course_field_color">Color</string>
 
     <string name="edit_course">Edit Course</string>
@@ -255,7 +264,7 @@
     <string name="course_name_required">Course Name *</string>
     <string name="course_alias">Alias (optional)</string>
     <string name="course_teacher">Teacher</string>
-    <string name="course_room">Room</string>
+    <string name="course_room">Location / room</string>
     <string name="course_note">Note (optional)</string>
     <string name="course_color">Color</string>
     <string name="color_use_different">Use different colors</string>
@@ -293,7 +302,10 @@
     <string name="add_slot">Add time slot</string>
     <string name="save_course">Save Course</string>
     <string name="delete_course">Delete Course</string>
-    <string name="delete_course_confirm">Delete course \"%1$s\" and its class meetings?</string>
+    <string name="delete_course_confirm">Delete every week and all class meetings for \"%1$s\"?</string>
+    <string name="delete_course_only_week">Delete only week %1$d</string>
+    <string name="delete_course_all_weeks">Delete all weeks of this course</string>
+    <string name="delete_course_week_consequences">Only week %2$d: remove the selected meeting of \"%1$s\" in this week. Keep other weeks and other meeting times.\n\nAll weeks: remove every class meeting of this course.</string>
     <string name="select_at_least_one_day">Select at least one day</string>
     <string name="delete_slot">Remove slot</string>
     <string name="start_node">Start Period</string>
@@ -308,7 +320,7 @@
     <string name="slot_start_node_positive">Slot %1$d start period must be greater than 0</string>
     <string name="slot_step_positive">Slot %1$d consecutive periods must be greater than 0</string>
     <string name="slot_step_exceeds_max">Slot %1$d periods %2$d–%3$d exceed the timetable\’s max period (%4$d)</string>
-    <string name="slot_step_clamped_hint">This timetable has up to %3$d periods. Edit it in timetable management to add more.</string>
+    <string name="slot_step_clamped_hint">This timetable has up to %3$d periods. To add more, use Schedule → More → Manage this timetable.</string>
     <string name="conflict_detail_title">Conflicts with existing courses</string>
     <string name="conflict_detail_save_anyway">Save anyway</string>
     <string name="conflict_detail_go_back">Go back</string>
@@ -327,9 +339,24 @@
     <string name="mine_stat_week">Week</string>
 
         <string name="settings_high_refresh">High refresh rate</string>
-    <string name="settings_nav_style">Bottom bar style</string>
-    <string name="settings_nav_style_docked">Docked</string>
     <string name="settings_nav_style_floating">Floating</string>
+    <string name="settings_material">Bar material</string>
+    <string name="settings_material_fallback">On this device or in battery saver, the bar shows as: %1$s</string>
+    <string name="settings_material_tint">Theme tint</string>
+    <string name="settings_material_tint_desc">Mix a little of the theme color into the glass</string>
+    <string name="settings_material_clarity">Clarity</string>
+    <string name="settings_material_clarity_desc">Clear shows more of the background. Dense makes text easier to read.</string>
+    <string name="settings_material_clarity_dense">Dense</string>
+    <string name="settings_material_clarity_standard">Standard</string>
+    <string name="settings_material_clarity_clear">Clear</string>
+    <string name="material_solid">Solid</string>
+    <string name="material_auto">Automatic</string>
+    <string name="material_auto_desc">Solid without a background, frosted white fog with one. Never selects liquid automatically</string>
+    <string name="material_solid_desc">Opaque surface. Most stable and battery friendly</string>
+    <string name="material_frosted">Frosted</string>
+    <string name="material_frosted_desc">Soft blur with a calm look. Requires Android 12</string>
+    <string name="material_liquid">Liquid glass</string>
+    <string name="material_liquid_desc">Edges refract the content beneath and swell into a lens when pressed. Requires Android 13</string>
     <string name="settings_section_display_navigation">Display and navigation</string>
     <string name="settings_language">Language</string>
     <string name="settings_display_mode">Time Display</string>
@@ -349,15 +376,15 @@
     <string name="settings_grid_sub_none_sub">Grid cards show course name only</string>
     <string name="settings_pill">Home display</string>
     <string name="settings_pill_scale">Grid view zoom</string>
-    <string name="settings_grid_auto_hide_evening">Hide empty evening periods</string>
-    <string name="settings_grid_auto_hide_evening_sub">Hide evening periods when there are no evening classes all term</string>
+    <string name="settings_grid_auto_hide_evening">Compress empty evening periods</string>
+    <string name="settings_grid_auto_hide_evening_sub">Keep empty evening periods compact while leaving their times accessible</string>
     <string name="settings_grid_evening_start">Evening starts at</string>
     <string name="settings_grid_adaptive_height">Adaptive timetable row height</string>
     <string name="settings_grid_adaptive_height_sub">Scale row heights to fit the timetable on screen</string>
     <string name="settings_grid_pinch_zoom">Pinch to resize rows</string>
     <string name="settings_grid_pinch_zoom_sub">Use a two-finger vertical pinch on the timetable to change row height; disabled when off</string>
     <string name="settings_lab">Lab</string>
-    <string name="settings_lab_sub">These features are still being refined and are off by default</string>
+    <string name="settings_lab_sub">These features are still being refined</string>
     <string name="settings_pill_week_scale">Week view zoom</string>
     <string name="settings_pill_corner">Card corners</string>
     <string name="settings_week_two_column">Two-column week view</string>
@@ -387,6 +414,10 @@
     <string name="theme_system_desc">Use wallpaper colors on Android 12 or later</string>
 
     <string name="view_full">Week</string>
+    <string name="schedule_week_list">Week list</string>
+    <string name="schedule_earlier_days">Earlier days</string>
+    <string name="schedule_day_window_range">%1$s–%2$s</string>
+    <string name="schedule_later_days">Later days</string>
     <string name="view_cards">Grid</string>
 
     <string name="today_today">Today</string>
@@ -411,6 +442,7 @@
     <string name="action_close">Close</string>
 
     <!-- Widget / Common UI -->
+    <string name="widget_failed_last_read">Couldn’t read schedule\nLast read %1$s</string>
     <string name="widget_create_schedule">Please create a schedule first</string>
     <string name="widget_open_sleepy">Open Classy to add</string>
     <string name="widget_edit_section_schedule">Schedule</string>
@@ -422,7 +454,7 @@
     <string name="widget_manage_entry">Manage Widgets</string>
     <string name="more_sections">%1$d more...</string>
     <string name="tomorrow">Tomorrow</string>
-    <string name="n_course_periods">%1$d course periods</string>
+    <string name="n_course_periods">%1$d courses</string>
     <string name="course_node_format">Period %1$s</string>
     <string name="course_period_range">%1$d-%2$d</string>
 
@@ -438,7 +470,6 @@
     <string name="jw_err_session_expired">Session expired. Please log in again on the page, then tap "Import this page"</string>
     <string name="jw_err_dismiss">Dismiss</string>
     <string name="jw_err_empty_semester">No courses this semester. Please confirm the correct semester is selected; image-based timetables cannot be imported</string>
-    <string name="jw_import_success">Successfully imported %1$d courses</string>
     <string name="jw_parse_failed">Parse failed: %1$s</string>
     <string name="jw_parse_failed_hint">\n\nTip: For HEU, log in via browser then navigate to "My Schedule" page before clicking import</string>
     <string name="jw_webview_not_ready">WebView not ready</string>
@@ -450,6 +481,9 @@
     <string name="jw_after_login">After logging in</string>
     <string name="jw_nav_hint">Open your personal timetable, then tap Import</string>
     <string name="jw_import_page">Import This Page</string>
+    <string name="jw_chaoxing_kb_ready">Course share page is open</string>
+    <string name="jw_chaoxing_kb_hint">Confirm the timetable is visible, then tap Import</string>
+    <string name="jw_import_help">Import Help</string>
     <string name="jw_fetch_timeout">Fetch timed out: the server did not respond for a long time. Check your network and retry</string>
     <string name="jw_fetch_no_courses">Fetched successfully but no courses were parsed: make sure the page shows this semester\’s timetable and the semester is correct</string>
     <string name="jw_refresh">Refresh</string>
@@ -464,7 +498,14 @@
     <string name="custom_url_entry_hint">School not listed? Paste your academic system URL to import</string>
     <string name="loading">Loading…</string>
     <string name="no_school_found">No matching schools</string>
+    <string name="school_directory_missing">The local school directory file is missing.</string>
+    <string name="school_directory_invalid">The local school directory data could not be read.</string>
+    <string name="school_directory_read_failed">The local school directory could not be loaded.</string>
+    <string name="school_directory_retry_hint">Reload the local directory, or enter the teaching-system URL.</string>
+    <string name="school_directory_retry">Reload school directory</string>
+    <string name="school_directory_empty">There are no schools to show in the local directory.</string>
     <string name="url_direct_login">Login with this URL</string>
+    <string name="url_import_direct">Import with this link</string>
     <string name="url_detected">Detected:</string>
     <string name="url_auto_detect">Auto-detect protocol</string>
     <string name="url_match_school">Matched school: %s</string>
@@ -474,7 +515,21 @@
 
     <!-- Date/Time Pickers -->
     <string name="select_date">Select date</string>
+    <string name="date_picker_selected">Selected: %1$s</string>
+    <string name="date_picker_choose_year">Choose year</string>
+    <string name="date_picker_back_to_calendar">Back to calendar</string>
+    <string name="date_picker_selected_today">Selected: today, %1$s</string>
+    <string name="date_picker_today">Today: %1$s</string>
+    <string name="date_picker_no_selection">No date selected</string>
+    <string name="date_picker_show_input">Switch to text input</string>
+    <string name="date_picker_show_calendar">Switch to calendar input</string>
     <string name="select_time">Select time</string>
+    <string name="time_picker_show_wheel">Use time wheels</string>
+    <string name="time_picker_show_input">Enter time manually</string>
+    <string name="time_picker_hour">Hour</string>
+    <string name="time_picker_minute">Minute</string>
+    <string name="time_picker_hour_range">Enter 00–23</string>
+    <string name="time_picker_minute_range">Enter 00–59</string>
 
     <!-- Time Slot Editor -->
     <string name="add_period">Add period</string>
@@ -500,10 +555,10 @@
     <string name="notif_title">Today\’s Classes — %1$s %2$s</string>
     <string name="notif_text">Tap to view today\’s schedule</string>
     <string name="theme_name_default">Lilac</string>
-    <string name="theme_name_spring">Spring</string>
-    <string name="theme_name_ocean">Ocean</string>
-    <string name="theme_name_peach">Peach</string>
-    <string name="theme_name_slate">Slate</string>
+    <string name="theme_name_spring">Green</string>
+    <string name="theme_name_ocean">Blue</string>
+    <string name="theme_name_peach">Pink</string>
+    <string name="theme_name_slate">Graphite</string>
 <string name="default_table_with_num">Default %1$d</string>
     <string name="new_course">New Course</string>
     <string name="jw_import_title">Import - %1$s</string>
@@ -524,6 +579,8 @@
     <string name="theme_mode_system">Auto (light/dark)</string>
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
+    <string name="theme_library">Theme library</string>
+    <string name="theme_library_missing_custom_fallback">The selected theme is missing. Using the default appearance.</string>
     <string name="theme_new">New theme</string>
     <string name="theme_custom_edit">Edit theme</string>
     <string name="theme_custom_name_label">Theme name</string>
@@ -546,7 +603,7 @@
     <string name="theme_editor_preview_card_title">Advanced Math</string>
     <string name="theme_editor_preview_card_room">Bldg 1 · 302</string>
     <string name="theme_editor_delete_confirm">Delete this custom theme?</string>
-    <string name="theme_editor_delete_confirm_body">Pages and widgets using it will fall back to the default "Lilac" theme.</string>
+    <string name="theme_editor_delete_confirm_body">Pages and widgets using this theme will switch to the default appearance.</string>
 <string name="appearance_section_theme">Theme colors</string>
     <string name="appearance_section_schedule_display">Schedule display</string>
     <string name="appearance_section_widget">Widget</string>
@@ -558,20 +615,28 @@
     <string name="update_installing">Download complete, opening installer</string>
     <string name="update_retry">Retry</string>
     <string name="update_download_failed">Download failed: %1$s</string>
+    <string name="update_check_error">Could not check for updates.</string>
+    <string name="update_download_error">Could not download the update.</string>
+    <string name="update_installer_error">Could not open the system installer.</string>
     <string name="about_license_body">Parts of the course-import adapters in this app are based on the publicly available implementations of the following open-source projects. They are organized in two tiers: cross-university foundational projects and per-school projects. Tap a school card to expand and view all student-maintained projects referenced for that school.
 
-Cross-university foundational projects: WakeUp Schedule (YZune, Apache-2.0) and WakeupSchedule_BUPT (dIT8Zv, Apache-2.0) — reference implementations for twelve educational-system parsers (Qingzhi and variants, legacy Zhengfang, URP, Chengfang, HNUST); WakeupSchedule_Kotlin (Apache-2.0) for classic Wisedu EAMS; the cqu.js adapter from Shiguang Schedule for Chongqing University portal REST; shiguang_warehouse (XingHeYuZhuan, MIT) for WHUT kcbcxby, classic EAMS and new-Zhengfang grid view; zfn_api (openschoolcn, MPL-2.0) and FlowCourse (jiaweiyaya, GPL-3.0) for new-Zhengfang kbList cross-validation; iwut (TokenTeam, AGPL-3.0, protocol shape only) for WHUT section mapping; Shangke Schedule shangkeschedule (qiqqqqq517, Apache-2.0) and WakeUp Schedule school registries used for cross-checking our school list.
+Cross-university foundational projects: WakeUp Schedule (YZune, Apache-2.0) and WakeupSchedule_BUPT (dIT8Zv, Apache-2.0) — reference implementations for twelve educational-system parsers (Qingzhi and variants, legacy Zhengfang, URP, Chengfang, HNUST); WakeupSchedule_Kotlin (Apache-2.0) for classic Wisedu EAMS; the cqu.js adapter from Shiguang Schedule for Chongqing University portal REST; shiguang_warehouse (XingHeYuZhuan, MIT) for the WHUT period mapping table, kcbcxby, classic EAMS and new-Zhengfang grid view; zfn_api (openschoolcn, MPL-2.0) and FlowCourse (jiaweiyaya, GPL-3.0) for new-Zhengfang kbList cross-validation; iwut (TokenTeam, AGPL-3.0, protocol shape only) for WHUT protocol checks; Shangke Schedule shangkeschedule (qiqqqqq517, Apache-2.0) and WakeUp Schedule school registries used for cross-checking our school list.
 
-Per-school attribution (one card per school, expand to see details) — Hefei University of Technology HFUT: HFUT-Schedule (Chiu-xaH, MIT), HfutOpenApi (BoynChan, MIT), hfut_schedule_hacker (Aoi-cn), django-hfut-auth (elonzh, MIT), hfut-api (hfut-soft-ware), hfut-api (SnowingFox), hfut_api_service (onlineG2), HFUTer (BrikerMan), HFUTICS (ssyu0808), AiSchedule-for-hfut (imnuke, GPL-3.0), AISchedule (HualiNox), classduck (luyishui); Southeast University SEU: SEUTimetable (sakimidare, Apache-2.0), Aetik-yue/hormone, luzy99/SEUAutoLogin; Zhejiang University ZJU: zju-ical-py (Xecades, LGPL-2.1); USTC: USTC-timetable-to-ics (1970633640), ustc-course-timetable (HowardZorn, GPL-3.0), ustc-timetable (kirsh1, AGPL-3.0); Sichuan University SCU: ScuTimetable (Z-P-J); Northeastern University NEU: neu_wisedu2wakeup (CreamPig233), PopulusYang/NeuTimetable, neucn/elise, RekaYOO/NEU-JWXT-Toolkit, PeterPtroc/neu-jwxt-to-wakeup, leavesvv-source/NEU-Timetable; Chongqing University CQU: 321CQU/pymycqu, BillYang2016/CQU-class2ics, haowang02/CourseMonitor, LengerHu/CQU_classtabletoics, Hagb/cqu_timetable_new, VayneDuan/CQU-Grade-Monitor, weearc/cm-http-api, barryZZJ/course_to_calander_converter; Wuhan University of Technology WHUT: courseTable (acm910); UESTC: MilLoong/UESTC-EAMS-Helper-App, MilLoong/UESTC-EAMS-Helper-Python, KaranocaVe/UESTCJWCWatchdog, whtsky/uestc-eams-cleartimeout-userscript, Sunmxt/UESTC-EAMS; Guangdong University of Technology GDUT: N0tExpectErr0r/GDUT-ClassTimeTable, Richard-Zheng/GDUT-Schedule-ng, StarArchive/gdut-course-frontend, StarArchive/gdut-course-backend, HoneQ7/GDUT_iOS_Timetable; Guangdong University of Finance and Economics GDUFE: jkgeekJack/Android-GDUFE-JWC-SDK-1.0.0, Kiteio/GDUFE-wrapper; Guangdong University of Finance GDUf: Kiteio/Punica, gduf-finmind; Guangdong University of Foreign Studies GDUFS: yongjianzheng/Gdufszhushou, Crazioker/agency; Guangdong Medical University GDMU: user-supplied capture package confirmed zf_new protocol (new ZhengFang zftal-ui-v5 bare /kbcx/ path); Changsha University of Science and Technology CSUST: zHElEARN/CSUSTKit, CreaMakers/EduSpider, timeisthe/CSUSTDataGet, Julius-lq/EduAdminSystem, JS-CAUTION/csust-course-schedule; Beijing University of Posts and Telecommunications BUPT: helium777/bupt-course-grab, JmPotato/BUPT-Grader, Seizzzz/Auto-Login-BUPT; Peking University PKU: zhongxinghong/PKUAutoElective, thezzisu/pku-elective, Hovennnnn/PKUAutoElective2023, Lihhan/AutoElective_4_PKU, AuYang261/PKU_Elective_Toolset; Beijing University of Chemical Technology BUCT: MarkYangKp/ZhengFangJY; University of Chinese Academy of Sciences UCAS: ldiex/UCAS_Course_Schedule_Convertor (Python, 13-section + course-week mapping), Hurray0/UCAS_GET_Course (Python, xkgo.ucas.ac.cn course-fetch script), cld378632668/ucas_course_tool (Java, UCAS course utility), GentleCP/UCAS-Helper (TypeScript, UCAS course/grade helper);wirsbf/TraintimePda-UCAS (Dart, SEP login-chain CDP capture 2026-09: 303 chain + single JSESSIONID + RSA slogin form)、tbjuechen/sep-api (Python MIT, unofficial SEP API client); Beihang University BUAA: APassbyDreg/BUAA_JW_Utils (Python toolset, ieas2.1 course-select + evaluation URL anchors), SE2020-TopUnderstanding/BUAA-Campus-Tools-Backend (Python, jwxt-7001.e2.buaa.edu.cn/ieas2.1/kbcx/queryGrkb schedule endpoint), fondoger/buaa-teacher-evaluation (MIT, one-click evaluation via sso.buaa.edu.cn CAS), Cauchy1412/BUAAGetCourse (Python course-grabber script), KKRainbow/JWOneShotEval (PHP, intra-campus IP anchor); BUAA byxt.buaa.edu.cn 2026-09-19 cross-verification (new/reused): fontlos/buaa-api (Rust, MIT); BUAASubnet/UBAA (Kotlin, MIT, 245 stars, protocol layer + schedule endpoint reference); CoolwindHF/buaa2wakeup (Python, MIT, undergraduate jwapp timetable format reference); awesome-buaa-cs/buaa-curriculum (API.md corroboration); cantBeFoundGroup/OpenBUAA (Python, AasApi form); el-ev/BUAA-ics-gen (Python, MIT, titleDetail week extraction reference); Krignd/KAgenda (Kotlin, WebScheduleEngine hook design + cellDetail parsing reference); Yiki21/iclass_buaa_tui (Rust, GPL-3.0, 13 stars, getMyScheduleDetail field set confirmation); Lidozs55/BUAAer-Smart-Schedule-on-electron (Vue, teachingSchedule endpoint reference); WhXcjm/buaa-byxt-aischedule (JS, GPL-3.0, XiaoAI adaptation parser.js research form); MeanZhang/buaa-ai-schedule (archived, MIT, legacy undergraduate form corroboration); Alyssumira/BUAA-Schedule (Kotlin, MIT, cellDetail teacher-weeks + titleDetail location dual-form reference); lyy1119/BuaaScheduleRender (Go, MIT, GSMIS week bitmap algorithm reference); zjafb/BUAA-Hangzhou-Schedule (MIT, UBAA fork, Hangzhou campus corroboration); Beijing Forestry University BJFU: Bloomberg2000/bjfu_course_ics_generator, Bloomberg2000/bjfu_util.py; Anhui University AHU: MoeclubM/AHU-AIO (Dart, new academic REST client, lib/jw/api/jw_api.dart), qiqqqqq517/shangkeschschedule (Apache-2.0) AHU adapter (WebVPN+CAS+get-data protocol family consensus, ahu.js), abydym/Ahu_Plus (GPL-3.0, Kotlin same-stack, JwModels.kt+CourseRepository.kt print-data+get-data dual-track), Landon-3314/AHU-TimeTable (Flutter, academic_course_api_parser.dart print-data activities field mapping), Zeraora-807/Anhui-Univ-DSH-Tool (TypeScript DeepSeek Harness, print-data studentTableVms extraction), MuxYang/AhuCourseSelectCLI (Python course-select CLI, NEGATIVE: course-selection-api protocol family outside EAMS5), Tonyseth/AHU_JW_GPA_Calculator (userscript GPA, INDIRECT), curdbin/AHU-API (Python, NEGATIVE: legacy ZhengFang ASP.NET jw1.ahu.cn/jw2.ahu.cn), UponNoise/AHU_SBI_DMT (Python, NEGATIVE: legacy ZhengFang jwxt3.ahu.edu.cn); Northeast Forestry University NEFU: bboy-xp/nefu-crawler, heyMahalo/crouse_select; Donghua University DHU: tk.dcmmcc, Bad-086/DHU_CourseMonitor; Yunnan University of Finance and Economics YNUFE: NINIYOYYO/ynufe-campus-app, MiaoWuNYA/ynufeRealLogin; Beijing Institute of Technology BIT: BIT-Login (BIT101-dev); Beijing Information Science and Technology University BISTU: iBistu (ProjektMing); Anhui Jianzhu University AHU-JZ: JdaAssist (CH4019, MIT); Chongqing College of Mobile Telecommunications CQYTU: CQYTZFCheckScores (xM3GAN, Apache-2.0); South China Agricultural University SCAU: ScheduleXParser_SCAU (greyovo); Qilu University of Technology QLU: JW-spider (Zhy423310825); Bohai University BHU: BohaiServiceDome (joun233); Northeast Petroleum University NEPU: WeNEPU (cutiechi); Nanjing University of Science and Technology NUST: HeraldStudentCurriculum (idailylife); Beijing Jiaotong University BJTU: bjtu_mis_Android (wan300, MIT); BJTU-MIS-HarmonyOS (Anyes666, MIT); BJTUselfService (HFDLYS, MIT); bjtu-cli (fish2lab); BJTUselfService-macOS (fish2lab); BJTU-course-assistant (s1y4x1); ZiuChen/userscript (MIT); BJTU-iCalendar-Generator (ymzhang-cs, MIT); bjtu-timetable (Moliseeee); BJTU-course-autoget-program (hyskr); BjtuCoursePlatform (57Darling02); bjtuDean (jlytwhx, MIT); bjtubox_python (jlytwhx); Campus-Mate (Orien233); BJTU-STU-MCP (ymzhang-cs); CourseRobber (xschur); Futuremind-BJTU; BJTU_ezRate (Yukikasu, MIT); bjtu_teaching_assessment (xxxand, MIT); BJTU-script (Coconut00); BJTU-CC (aooxin); CourseTable (etherealviator, MIT); ZF-Assistant (mcdona1d); Greasy Fork 430918 北交大iCalender课表生成;Jiangsu Ocean University JOU: jianghaidai (sunjingquan, closed-source reference, protocol analysis only); JOU-Campus-Guide (sunjingquan); jou_course_bot (brodamndamn); Wehhit-server (dengjj); Wehhit (zqy1); Grain (LeeReindeer, GPL-3.0); finance (GeorgeLeoo); finance-server (GeorgeLeoo); JStore (GeorgeLeoo); RSSHub jou routes (RSSHub, MIT). Yanshan University YSU / boya_pp: LzBsA (github.com/LzBsA, original protocol contribution), qnxg/hnu_query (AGPL-3.0), qnxg/weihuda_backend (qnxg), heriec/suda-yjs-shedule (heriec), dlutor/chaoxingbook (MIT). Southwest Jiaotong University SWJTU: AmaneSuzuha000/SWJTU_Login (YHXT CAS + ytoken cookie + common API direct evidence), 1-nuo/swjtu-course-grabber (ytoken header + JWT sub student ID + SM2 course-select encryption), Arex-lbb/auto-course-grabber (JWT + SM2 + A0422 expiry code), 1837634311/SWJTU-Course-Management-Script (GPL-3.0, TMS/vatuu counter-evidence), HackSwjtu/Postime (MIT, legacy academic-network counter-evidence), lpzams/swjtu-course-crawler (legacy vatuu counter-evidence), 949144093/SWJTU-JiaoWuAutoLogin (legacy vatuu counter-evidence), kakasearch/course_download (legacy vatuu counter-evidence), zx1411057234/VatuuSpider (legacy vatuu counter-evidence), kashaku/no-vatuu-evaluation (legacy vatuu counter-evidence), Joe-create-star/swjtu-dektx-reminder (MIT, OCW/YETHAN multi-tenant corroboration).WakeUp protocol family cross-verification (2026-09): Dawn-Course (HF-CYGG, GPL-3.0), WakeUp_SHU (ershiyidian), CourseHelper (jiangyiqi99, GPL-3.0), aischedule-lit-kingosoft (icepie, MIT), XiaoAISchedule_hebust (web1n), ai-schedule-chaoxing (moeshin, MIT), tzvcst-schedule-chaoxing (Sittymin, AGPL-3.0), xiaoai-shuwei-course (ZKJJaker, negative evidence), jxufe-auto-evaluate (wzj1122, MIT), KINGOSOFT-LOGIN (52funny), xiaoaiSchedule (xiaxiaoyu8), mi-schedule (Kou-JunHao, MIT), AISchedule-xjsf (ltxhhz, MIT), AIScheduleSCAU (greyovo), MI_AI_Course_Schedule (ceresOPA), AISchedule-QiangZhi (MyLikeGirl), classpush (sungithub270, GPL-3.0), XiaoAiScheduleOfSUOT (trueWangSyutung), XiaoAiCurriculumSchedule (LukeJean), getICS (Konata09), WITClassScheduleToCalendar (DOROMOLLL, MIT), CrawlerCourseTable (canliture), SYU_KINGGOClassSel (XTAI9), hait_AICourseTable (zzzsq1), AIShedule_cqwu (cqwu-ehall, AGPL-3.0), WakeUpSchedule (Daydream357, MIT), shike-android (sw7943604-del), shiguang_Tester (XingHeYuZhuan, MIT), dutsso (yuanyuanzijin), pub-docs (zfman, Qingguo API docs), eduData-GoBack (huhu415)、SCAU-Grad-Automatically-Fill-Evaluation-Form-JS (jiefing, Gwork-family control naming corroboration), NUISTTable (zyc-816); four-school cross-verification: dream2333/NWUPL-Pure-EMS, linling-zy/kust-schedule, 3056810551/nuit-class-schedule.</string>
+Per-school attribution (one card per school, expand to see details) — Hefei University of Technology HFUT: HFUT-Schedule (Chiu-xaH, MIT), HfutOpenApi (BoynChan, MIT), hfut_schedule_hacker (Aoi-cn), django-hfut-auth (elonzh, MIT), hfut-api (hfut-soft-ware), hfut-api (SnowingFox), hfut_api_service (onlineG2), HFUTer (BrikerMan), HFUTICS (ssyu0808), AiSchedule-for-hfut (imnuke, GPL-3.0), AISchedule (HualiNox), classduck (luyishui); Southeast University SEU: SEUTimetable (sakimidare, Apache-2.0), Aetik-yue/hormone, luzy99/SEUAutoLogin; Zhejiang University ZJU: zju-ical-py (Xecades, LGPL-2.1); USTC: USTC-timetable-to-ics (1970633640), ustc-course-timetable (HowardZorn, GPL-3.0), ustc-timetable (kirsh1, AGPL-3.0); Sichuan University SCU: ScuTimetable (Z-P-J); Northeastern University NEU: neu_wisedu2wakeup (CreamPig233), PopulusYang/NeuTimetable, neucn/elise, RekaYOO/NEU-JWXT-Toolkit, PeterPtroc/neu-jwxt-to-wakeup, leavesvv-source/NEU-Timetable; Chongqing University CQU: 321CQU/pymycqu, BillYang2016/CQU-class2ics, haowang02/CourseMonitor, LengerHu/CQU_classtabletoics, Hagb/cqu_timetable_new, VayneDuan/CQU-Grade-Monitor, weearc/cm-http-api, barryZZJ/course_to_calander_converter; Wuhan University of Technology WHUT: courseTable (acm910); UESTC: MilLoong/UESTC-EAMS-Helper-App, MilLoong/UESTC-EAMS-Helper-Python, KaranocaVe/UESTCJWCWatchdog, whtsky/uestc-eams-cleartimeout-userscript, Sunmxt/UESTC-EAMS; Guangdong University of Technology GDUT: N0tExpectErr0r/GDUT-ClassTimeTable, Richard-Zheng/GDUT-Schedule-ng, StarArchive/gdut-course-frontend, StarArchive/gdut-course-backend, HoneQ7/GDUT_iOS_Timetable; Guangdong University of Finance and Economics GDUFE: jkgeekJack/Android-GDUFE-JWC-SDK-1.0.0, Kiteio/GDUFE-wrapper; Guangdong University of Finance GDUf: Kiteio/Punica, gduf-finmind; Guangdong University of Foreign Studies GDUFS: yongjianzheng/Gdufszhushou, Crazioker/agency; Guangdong Medical University GDMU: thanks to users who helped confirm the zf_new protocol; Changsha University of Science and Technology CSUST: zHElEARN/CSUSTKit, CreaMakers/EduSpider, timeisthe/CSUSTDataGet, Julius-lq/EduAdminSystem, JS-CAUTION/csust-course-schedule; Beijing University of Posts and Telecommunications BUPT: helium777/bupt-course-grab, JmPotato/BUPT-Grader, Seizzzz/Auto-Login-BUPT; Peking University PKU: zhongxinghong/PKUAutoElective, thezzisu/pku-elective, Hovennnnn/PKUAutoElective2023, Lihhan/AutoElective_4_PKU, AuYang261/PKU_Elective_Toolset; Beijing University of Chemical Technology BUCT: MarkYangKp/ZhengFangJY; University of Chinese Academy of Sciences UCAS: ldiex/UCAS_Course_Schedule_Convertor (Python, 13-section + course-week mapping), Hurray0/UCAS_GET_Course (Python, xkgo.ucas.ac.cn course-fetch script), cld378632668/ucas_course_tool (Java, UCAS course utility), GentleCP/UCAS-Helper (TypeScript, UCAS course/grade helper);wirsbf/TraintimePda-UCAS (Dart, SEP login-chain CDP capture 2026-09: 303 chain + single JSESSIONID + RSA slogin form)、tbjuechen/sep-api (Python MIT, unofficial SEP API client); Beihang University BUAA: APassbyDreg/BUAA_JW_Utils (Python toolset, ieas2.1 course-select + evaluation URL anchors), SE2020-TopUnderstanding/BUAA-Campus-Tools-Backend (Python, jwxt-7001.e2.buaa.edu.cn/ieas2.1/kbcx/queryGrkb schedule endpoint), fondoger/buaa-teacher-evaluation (MIT, one-click evaluation via sso.buaa.edu.cn CAS), Cauchy1412/BUAAGetCourse (Python course-grabber script), KKRainbow/JWOneShotEval (PHP, intra-campus IP anchor); BUAA byxt.buaa.edu.cn 2026-09-19 cross-verification (new/reused): fontlos/buaa-api (Rust, MIT); BUAASubnet/UBAA (Kotlin, MIT, 245 stars, protocol layer + schedule endpoint reference); CoolwindHF/buaa2wakeup (Python, MIT, undergraduate jwapp timetable format reference); awesome-buaa-cs/buaa-curriculum (API.md corroboration); cantBeFoundGroup/OpenBUAA (Python, AasApi form); el-ev/BUAA-ics-gen (Python, MIT, titleDetail week extraction reference); Krignd/KAgenda (Kotlin, WebScheduleEngine hook design + cellDetail parsing reference); Yiki21/iclass_buaa_tui (Rust, GPL-3.0, 13 stars, getMyScheduleDetail field set confirmation); Lidozs55/BUAAer-Smart-Schedule-on-electron (Vue, teachingSchedule endpoint reference); WhXcjm/buaa-byxt-aischedule (JS, GPL-3.0, XiaoAI adaptation parser.js research form); MeanZhang/buaa-ai-schedule (archived, MIT, legacy undergraduate form corroboration); Alyssumira/BUAA-Schedule (Kotlin, MIT, cellDetail teacher-weeks + titleDetail location dual-form reference); lyy1119/BuaaScheduleRender (Go, MIT, GSMIS week bitmap algorithm reference); zjafb/BUAA-Hangzhou-Schedule (MIT, UBAA fork, Hangzhou campus corroboration); Beijing Forestry University BJFU: Bloomberg2000/bjfu_course_ics_generator, Bloomberg2000/bjfu_util.py; Anhui University AHU: MoeclubM/AHU-AIO (Dart, new academic REST client, lib/jw/api/jw_api.dart), qiqqqqq517/shangkeschschedule (Apache-2.0) AHU adapter (WebVPN+CAS+get-data protocol family consensus, ahu.js), abydym/Ahu_Plus (GPL-3.0, Kotlin same-stack, JwModels.kt+CourseRepository.kt print-data+get-data dual-track), Landon-3314/AHU-TimeTable (Flutter, academic_course_api_parser.dart print-data activities field mapping), Zeraora-807/Anhui-Univ-DSH-Tool (TypeScript DeepSeek Harness, print-data studentTableVms extraction), MuxYang/AhuCourseSelectCLI (Python course-select CLI, NEGATIVE: course-selection-api protocol family outside EAMS5), Tonyseth/AHU_JW_GPA_Calculator (userscript GPA, INDIRECT), curdbin/AHU-API (Python, NEGATIVE: legacy ZhengFang ASP.NET jw1.ahu.cn/jw2.ahu.cn), UponNoise/AHU_SBI_DMT (Python, NEGATIVE: legacy ZhengFang jwxt3.ahu.edu.cn); Northeast Forestry University NEFU: bboy-xp/nefu-crawler, heyMahalo/crouse_select; Donghua University DHU: tk.dcmmcc, Bad-086/DHU_CourseMonitor; Yunnan University of Finance and Economics YNUFE: NINIYOYYO/ynufe-campus-app, MiaoWuNYA/ynufeRealLogin; Beijing Institute of Technology BIT: BIT-Login (BIT101-dev); Beijing Information Science and Technology University BISTU: iBistu (ProjektMing); Anhui Jianzhu University AHU-JZ: JdaAssist (CH4019, MIT); Chongqing College of Mobile Telecommunications CQYTU: CQYTZFCheckScores (xM3GAN, Apache-2.0); South China Agricultural University SCAU: ScheduleXParser_SCAU (greyovo); Qilu University of Technology QLU: JW-spider (Zhy423310825); Bohai University BHU: BohaiServiceDome (joun233); Northeast Petroleum University NEPU: WeNEPU (cutiechi); Nanjing University of Science and Technology NUST: HeraldStudentCurriculum (idailylife); Beijing Jiaotong University BJTU: bjtu_mis_Android (wan300, MIT); BJTU-MIS-HarmonyOS (Anyes666, MIT); BJTUselfService (HFDLYS, MIT); bjtu-cli (fish2lab); BJTUselfService-macOS (fish2lab); BJTU-course-assistant (s1y4x1); ZiuChen/userscript (MIT); BJTU-iCalendar-Generator (ymzhang-cs, MIT); bjtu-timetable (Moliseeee); BJTU-course-autoget-program (hyskr); BjtuCoursePlatform (57Darling02); bjtuDean (jlytwhx, MIT); bjtubox_python (jlytwhx); Campus-Mate (Orien233); BJTU-STU-MCP (ymzhang-cs); CourseRobber (xschur); Futuremind-BJTU; BJTU_ezRate (Yukikasu, MIT); bjtu_teaching_assessment (xxxand, MIT); BJTU-script (Coconut00); BJTU-CC (aooxin); CourseTable (etherealviator, MIT); ZF-Assistant (mcdona1d); Greasy Fork 430918 北交大iCalender课表生成;Jiangsu Ocean University JOU: jianghaidai (sunjingquan, closed-source reference, protocol analysis only); JOU-Campus-Guide (sunjingquan); jou_course_bot (brodamndamn); Wehhit-server (dengjj); Wehhit (zqy1); Grain (LeeReindeer, GPL-3.0); finance (GeorgeLeoo); finance-server (GeorgeLeoo); JStore (GeorgeLeoo); RSSHub jou routes (RSSHub, MIT). Yanshan University YSU / boya_pp: LzBsA (github.com/LzBsA, original protocol contribution), qnxg/hnu_query (AGPL-3.0), qnxg/weihuda_backend (qnxg), heriec/suda-yjs-shedule (heriec), dlutor/chaoxingbook (MIT). Southwest Jiaotong University SWJTU: AmaneSuzuha000/SWJTU_Login (YHXT CAS + ytoken cookie + common API direct evidence), 1-nuo/swjtu-course-grabber (ytoken header + JWT sub student ID + SM2 course-select encryption), Arex-lbb/auto-course-grabber (JWT + SM2 + A0422 expiry code), 1837634311/SWJTU-Course-Management-Script (GPL-3.0, TMS/vatuu counter-evidence), HackSwjtu/Postime (MIT, legacy academic-network counter-evidence), lpzams/swjtu-course-crawler (legacy vatuu counter-evidence), 949144093/SWJTU-JiaoWuAutoLogin (legacy vatuu counter-evidence), kakasearch/course_download (legacy vatuu counter-evidence), zx1411057234/VatuuSpider (legacy vatuu counter-evidence), kashaku/no-vatuu-evaluation (legacy vatuu counter-evidence), Joe-create-star/swjtu-dektx-reminder (MIT, OCW/YETHAN multi-tenant corroboration).WakeUp protocol family cross-verification (2026-09): Dawn-Course (HF-CYGG, GPL-3.0), WakeUp_SHU (ershiyidian), CourseHelper (jiangyiqi99, GPL-3.0), aischedule-lit-kingosoft (icepie, MIT), XiaoAISchedule_hebust (web1n), ai-schedule-chaoxing (moeshin, MIT), tzvcst-schedule-chaoxing (Sittymin, AGPL-3.0), xiaoai-shuwei-course (ZKJJaker, negative evidence), jxufe-auto-evaluate (wzj1122, MIT), KINGOSOFT-LOGIN (52funny), xiaoaiSchedule (xiaxiaoyu8), mi-schedule (Kou-JunHao, MIT), AISchedule-xjsf (ltxhhz, MIT), AIScheduleSCAU (greyovo), MI_AI_Course_Schedule (ceresOPA), AISchedule-QiangZhi (MyLikeGirl), classpush (sungithub270, GPL-3.0), XiaoAiScheduleOfSUOT (trueWangSyutung), XiaoAiCurriculumSchedule (LukeJean), getICS (Konata09), WITClassScheduleToCalendar (DOROMOLLL, MIT), CrawlerCourseTable (canliture), SYU_KINGGOClassSel (XTAI9), hait_AICourseTable (zzzsq1), AIShedule_cqwu (cqwu-ehall, AGPL-3.0), WakeUpSchedule (Daydream357, MIT), shike-android (sw7943604-del), shiguang_Tester (XingHeYuZhuan, MIT), dutsso (yuanyuanzijin), pub-docs (zfman, Qingguo API docs), eduData-GoBack (huhu415)、SCAU-Grad-Automatically-Fill-Evaluation-Form-JS (jiefing, Gwork-family control naming corroboration), NUISTTable (zyc-816); four-school cross-verification: dream2333/NWUPL-Pure-EMS, linling-zy/kust-schedule, 3056810551/nuit-class-schedule.</string>
     <string name="about_license_detail">License &amp; Acknowledgements</string>
-    <string name="license_page_title">License &amp; Acknowledgements</string>
-    <string name="license_gpl_section">License</string>
-    <string name="license_gpl_body">This app is a modified build of Sleepy, an open-source, local-first class schedule app, released under the GNU General Public License v3.0.\n\nYou may freely use, modify and redistribute it (including redistributing this APK), provided you also release the source under GPL v3.0 and keep the original author credits.\n\nOriginal copyright belongs to the Sleepy authors; all modifications in this build are likewise licensed under GPL v3.0.</string>
+    <string name="license_page_title">License &amp; credits</string>
+    <string name="license_gpl_section">Classy · GNU GPL v3</string>
+    <string name="license_gpl_body">Classy includes modifications to Sleepy by lingion and is licensed under the GNU General Public License, version 3. Authors and contributors retain their respective rights.\n\nYou may use, study and modify this software. When distributing it, follow the licence requirements for notices, licensing and access to corresponding source. Third-party works retain their own terms.</string>
     <string name="license_attribution_section">Academic System Acknowledgements</string>
-    <string name="license_attribution_note">Parts of the academic-system import adapters reference public implementations from the following open-source projects, with thanks to all.</string>
+    <string name="license_attribution_note">Thank you to everyone who helped document academic systems. These credits include protocol research and cross-checks. See the source notes above for code and data used.</string>
     <string name="license_foundational_section">Cross-university foundational projects</string>
     <string name="license_perschool_section">Per-school acknowledgements</string>
     <string name="license_contributor_section">Contributors</string>
+    <string name="update_verification_error">The download does not match the expected app, signature or version. Installation was blocked. Download it again.</string>
+    <string name="update_channel">Update channel</string>
+    <string name="update_stable">Stable</string>
+    <string name="update_preview">Preview</string>
+    <string name="update_read_notes">What’s new in this version</string>
     <string name="about_update_check">Check for updates automatically</string>
     <string name="about_update_check_detail">Checks GitHub Releases on app start; a banner appears on the About page when a new version is found</string>
     <!-- UI-19b control gallery (internal page) -->
@@ -581,9 +646,11 @@ Per-school attribution (one card per school, expand to see details) — Hefei Un
     <!-- UI-20a reset settings -->
     <string name="settings_reset_group">Reset</string>
     <string name="theme_mode_row">Light / dark</string>
-    <string name="settings_reset_all">Reset to defaults</string>
-    <string name="settings_reset_all_sub">Restore display, appearance and reminder settings to factory defaults</string>
-    <string name="settings_reset_confirm_title">Reset to defaults?</string>
+    <string name="settings_reset_feedback_refresh">Reset haptics and refresh rate</string>
+    <string name="settings_reset_language">Switch to Simplified Chinese</string>
+    <string name="settings_reset_all">Reset all settings</string>
+    <string name="settings_reset_all_sub">Keeps your timetables and courses</string>
+    <string name="settings_reset_confirm_title">Reset all settings?</string>
     <string name="settings_reset_confirm_body">All settings will return to factory defaults, including timetable display (scale, corners, conflict style), appearance and theme, reminder times, holiday greying, navigation and start page.
 
 Your timetables, custom themes and holiday-transfer mappings are kept.</string>
@@ -597,18 +664,16 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="about_section_voice">A word from the developer</string>
     <string name="about_section_developer">Developer</string>
     <string name="about_section_project">Project</string>
-    <string name="about_section_credits">Special thanks</string>
+    <string name="about_section_credits">Where we started</string>
     <string name="about_section_update">Updates</string>
     <string name="about_dev_tagline">Developer of Classy Timetable</string>
     <string name="about_version_line">v%1$s · build %2$d</string>
     <string name="about_repo">Source code</string>
     <string name="about_repo_pending">Coming soon</string>
     <string name="about_repo_pending_detail">The link will appear here once the repository is up</string>
-    <string name="about_license_row_detail">GPL-3.0 · a fork of sleepy</string>
-    <string name="about_issue">Feedback</string>
-    <string name="about_issue_detail">Open an issue on GitHub</string>
+    <string name="about_license_row_detail">GPL v3, third-party notices and offline texts</string>
     <string name="about_update_available">Version %1$s is available — tap to view</string>
-    <string name="about_license_title">Open Source License</string>
+    <string name="about_license_title">Open source licences and credits</string>
     <string name="about_title">About</string>
     <string name="about_update">Check for Updates</string>
     <string name="about_update_checking">Checking for updates…</string>
@@ -621,19 +686,21 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="export_copied_hint">Choose how to share</string>
     <string name="export_course_count">%1$d scheduled sessions</string>
     <string name="export_failed">Export failed, please retry</string>
-    <string name="export_ics_subtitle">Standard iCalendar format, importable to system calendar / Google / Apple Calendar</string>
-    <string name="export_ics_title">ICS Calendar</string>
-    <string name="export_json_subtitle">Full schedule structure, directly importable by WakeUp and similar apps</string>
-    <string name="export_json_title">WakeUp-compatible JSON</string>
+    <string name="export_ics_subtitle">iCalendar (.ics)</string>
+    <string name="export_ics_title">Export calendar events</string>
+    <string name="export_json_subtitle">JSON file</string>
+    <string name="export_json_title">For WakeUp import</string>
+    <string name="export_option_classy_title">Transfer this timetable</string>
+    <string name="export_option_classy_subtitle">Classy import file (.txt)</string>
     <string name="export_no_table">No schedule available to export</string>
     <string name="export_pick_table">Choose a timetable to export</string>
     <string name="export_current_table_badge">Current timetable</string>
     <string name="export_saved_to">Saved to Download/Classy/%1$s</string>
     <string name="export_share_chooser">Share Schedule</string>
-    <string name="export_share_subtitle">Share the schedule as text</string>
+    <string name="export_share_subtitle">Shares without creating a file</string>
     <string name="export_share_failed">Could not open sharing. Retry or choose another format.</string>
     <string name="export_saved_share_failed">Saved to Download/Classy/%1$s, but sharing could not open.</string>
-    <string name="export_share_title">Share as Text</string>
+    <string name="export_share_title">Timetable import text</string>
     <string name="export_start_date">Term starts %1$s</string>
     <string name="export_section_formats">Export formats</string>
     <string name="export_section_source">Source</string>
@@ -659,11 +726,11 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="notif_before_class_text">Next class: %1$s at %2$s in %3$s</string>
     <string name="notif_before_class_text_with_teacher">Next class: %1$s at %2$s in %3$s, Teacher: %4$s</string>
     <string name="notif_before_class_title">Class Reminder</string>
-    <string name="notif_channel_before_class">Before-class Reminder</string>
+    <string name="notif_channel_before_class">Before-class reminders</string>
     <string name="notif_channel_before_class_desc">Notifies you about the next class before each one starts</string>
     <string name="notif_channel_daily">Daily Schedule Reminder</string>
     <string name="notif_channel_daily_desc">Pushes a same-day or next-day course summary at a specified time</string>
-    <string name="notif_channel_fluid">Fluid Cloud / Super Island</string>
+    <string name="notif_channel_fluid">Course live cards</string>
     <string name="notif_channel_fluid_desc">Shows an expandable real-time course card before class</string>
     <string name="notif_daily_text_first">First class: %1$s at %2$s in %3$s</string>
     <string name="notif_daily_text_no_course">Take a break and enjoy the day!</string>
@@ -707,7 +774,7 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="reminder_preview_teacher">, Teacher: %1$s</string>
     <string name="reminder_daily_preview_dynamic">Example: %1$s — %2$d classes. First class: %3$s at %4$s in %5$s%6$s</string>
     <string name="reminder_daily_preview_dynamic_no_course">Example: %1$s — no classes.</string>
-    <string name="reminder_daily_sub">Set daily course summaries: today\’s and tomorrow-evening preview</string>
+    <string name="reminder_daily_sub">Daily summaries for today and previews of tomorrow</string>
     <string name="reminder_daily_time_label">Today summary time</string>
     <string name="reminder_daily_title">Daily Reminder</string>
     <string name="reminder_tomorrow_time_label">Tomorrow preview time</string>
@@ -751,10 +818,9 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="settings_vert_punct_sub">Use vertical punctuation to make vertical course names easier to read</string>
     <string name="settings_widget">Widget settings</string>
     <string name="settings_widget_colorless">Uniform widget course colors</string>
-    <string name="settings_widget_colorless_sub">Applies to widgets only; custom course colors are kept</string>
+    <string name="settings_widget_colorless_sub">Widgets only. Keeps custom course colors.</string>
     <string name="settings_course_colorless">Uniform course background</string>
-    <string name="settings_course_colorless_sub">Applies to in-app timetables only; custom course colors are kept</string>
-    <string name="settings_widget_separator">Week-widget separator</string>
+    <string name="settings_course_colorless_sub">In-app timetables only. Keeps custom course colors.</string>
     <string name="settings_holiday_holiday">Gray out public holidays</string>
     <string name="settings_holiday_holiday_sub">Dim classes on holiday dates; does not cancel classes or reminders</string>
     <string name="settings_holiday_entry_sub">Set holidays and move classes to another date</string>
@@ -772,6 +838,7 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="holiday_workday_badge">Workday</string>
     <string name="settings_holiday_title">Holiday make-up schedule</string>
     <string name="holiday_makeup_title">Make-up classes</string>
+    <string name="holiday_makeup_timetable">Timetable for make-up classes</string>
     <string name="holiday_makeup_subtitle">Expand a holiday and choose when to make up each day’s classes. Set each timetable separately.</string>
     <string name="holiday_makeup_unset">No make-up class</string>
     <string name="holiday_transfer_pick_other">Other date…</string>
@@ -798,10 +865,12 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="holiday_restore">Restore</string>
     <string name="holiday_delete_range">Delete</string>
     <string name="holiday_type_holiday">Public holiday</string>
+    <string name="holiday_rule_type">Date type</string>
+    <string name="course_recurrence">Repeat</string>
+    <string name="period_edit_method">Time setup</string>
     <string name="holiday_type_workday">Make-up workday</string>
     <string name="holiday_custom_badge">Custom</string>
     <string name="holiday_add_entry">Add custom dates</string>
-    <string name="settings_widget_separator_sub">Show dividers between courses in weekly widgets</string>
     <!-- i18n: hardcoded string extraction -->
     <string name="edit_period_input">Input</string>
     <string name="edit_period_duration_label">Per-period duration</string>
@@ -831,14 +900,11 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="schedule_jump_week">Jump to week</string>
     <string name="schedule_empty_name">Schedule \"%1$s\" is still empty</string>
     <string name="schedule_empty_name_hint">Add courses to this schedule, or import a new one</string>
-    <string name="course_count_format">%1$d courses</string>
-    <string name="today_suffix"> · Today</string>
-    <string name="no_course_today"> · No class</string>
     <string name="default_course_name">Course</string>
     <string name="default_room">Location</string>
     <string name="error_unknown">Unknown error</string>
     <!-- issue#23 / manual-course "irregular" toggle (2026-09-06) -->
-    <string name="irregular_options_section">Advanced options</string>
+    <string name="irregular_options_section">Irregular class options</string>
     <string name="irregular_options_section_sub">Set classes before or after regular periods, or at custom times</string>
     <string name="irregular_time_format">Irregular start/end time should be HH:mm format</string>
     <string name="irregular_time_order">Irregular start time must be before end time</string>
@@ -863,6 +929,10 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="period_tables_title">Bell schedule</string>
     <string name="period_table_bound_count">Bound to %1$d timetable(s)</string>
     <string name="period_table_new">New bell schedule</string>
+    <string name="period_tables_empty">No bell schedules yet</string>
+    <string name="period_table_edit">Edit bell schedule</string>
+    <string name="period_table_lesson_times">Class times</string>
+    <string name="period_table_actions">More options for %1$s</string>
     <string name="period_table_copy">Duplicate bell schedule</string>
     <string name="period_table_share_sheet_title">Share bell schedule</string>
     <string name="period_table_share_native_title">Classy native format</string>
@@ -893,11 +963,11 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="import_draft_restore">Restore draft</string>
     <string name="import_draft_delete">Delete draft</string>
     <string name="import_draft_saved_at">Saved %1$s</string>
-    <string name="jw_import_exit_title">Exit import?</string>
-    <string name="jw_import_exit_message">This import is not finished. You can keep a draft and continue later.</string>
+    <string name="jw_import_exit_title">Keep this progress?</string>
+    <string name="jw_import_exit_message">Keep the captured courses to continue later, or delete this import.</string>
     <string name="jw_import_exit_continue">Continue</string>
-    <string name="jw_import_exit_keep_draft">Keep draft</string>
-    <string name="jw_import_exit_delete_draft">Delete draft</string>
+    <string name="jw_import_exit_keep_draft">Keep</string>
+    <string name="jw_import_exit_delete_draft">Delete</string>
     <string name="import_three_layers_dropped">Courses on these dates overlap more than two layers and were skipped: %1$s</string>
     <string name="import_three_layers_kept">Notice: %1$s has courses overlapping more than two layers; they were kept (the schedule does not support column display)</string>
     <string name="conflict_default_top_title">Choose default pinned course</string>
@@ -930,18 +1000,18 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
         <item>Enjoy it!</item>
     </string-array>
     <string name="about_update_notice">I started Classy to meet my own timetable needs, and I hope it makes your day a little easier too. I work on it in my spare time, so updates may be irregular. Thank you for your patience and support.</string>
-    <string name="about_sleepy_subtitle">Upstream project · original author lingion</string>
-    <string name="about_sleepy_footnote">sleepy is a minimal, local-first timetable app that is still actively maintained - many features here rest on its solid foundation. Please give the original author your support!</string>
+    <string name="about_sleepy_subtitle">lingion and the Sleepy contributors</string>
+    <string name="about_sleepy_footnote">Classy began with Sleepy by lingion. Thank you to lingion and everyone who worked on its timetable, academic system integrations and parsers. Classy’s maintainers and community now guide its design, roadmap and releases.</string>
     <string name="about_nevoit_subtitle">Glasense design system</string>
     <string name="about_kyant_subtitle">shapes · backdrop open-source libraries</string>
-    <string name="about_credits_footnote">The visual language of the new interface comes from the open-source work of the two people above (both Apache-2.0): the Glasense design system, from Nevoit\’s Cresto and Pear Wall, supplies the typography and list system; Kyant0\’s shapes / backdrop provide the shapes and glass effects. The full list, and the credits for the academic-system adapters, are in Open-source licences.</string>
+    <string name="about_credits_footnote">Thanks to Nevodev (Nevoit) for Cresto and Pear Wall, and to Kyant0 for shapes and backdrop. See Open source licences and credits for code, data and school integrations.</string>
     <string name="jw_diag_no_capture">No capture yet</string>
     <string name="jw_diag_no_school">No school selected</string>
     <string name="jw_hint_campus_only">The timetable system of this school is reachable only from inside the campus network. Off campus, connect to the campus network or a VPN first.</string>
     <string name="jw_hint_qz_unstable">If loading takes too long, sign in again or try another network</string>
     <string name="school_match_count">%1$d matches</string>
     <string name="school_custom_entry">Custom system</string>
-    <string name="license_attribution_origin_note">The entries below are third-party credits and technical notes kept in their original wording (Chinese / English) so they line up one by one with the upstream records.</string>
+    <string name="license_attribution_origin_note">Expand for the full list. The groups below retain the original credits and technical notes.</string>
     <string name="license_contributor_jim139129">Multiple PRs merged and continuous issue feedback - all commits and discussions at github.com/jim139129</string>
     <string name="license_contributor_YYiChen">Merged PR #43 (adaptive timetable height) and PR #48 (preview of tomorrow the night before) - all commits and discussions at github.com/YYiChen</string>
     <string name="license_contributor_LzBsA">Merged PR #30 (Yanshan University graduate platform, boya_pp protocol support; contributor-preserving merge) - all commits and discussions at github.com/LzBsA</string>
@@ -960,12 +1030,11 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="jw_draft_save_failed">Could not save draft. Please try again.</string>
     <string name="settings_widget_refresh_error">Refresh failed. Please try again.</string>
     <string name="settings_widget_refresh_requested">Widget refresh requested</string>
-    <string name="settings_course_neutral">Neutral background</string>
+    <string name="settings_course_neutral">Uniform background</string>
     <string name="settings_course_palette_hint">Individually assigned course colors are kept.</string>
     <string name="settings_grid_size">Grid size</string>
     <string name="settings_grid_size_auto">Fit screen</string>
     <string name="settings_grid_size_manual">Manual</string>
-    <string name="settings_grid_size_hint">You can also resize rows with two fingers on the timetable. Tap the checkmark to save.</string>
     <string name="settings_home_title">Settings</string>
     <string name="manage_more_title">More options</string>
     <string name="overview_current_courses">Courses in this timetable</string>
@@ -991,7 +1060,7 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="holiday_transfer_help_title">How make-up classes work</string>
     <string name="holiday_transfer_help">Unset days keep their usual weekday schedule. A make-up date can have one assignment; a new one replaces the previous assignment.</string>
     <string name="routine_special_hint">Your special times are kept. Use detailed editing to adjust them.</string>
-    <string name="routine_auto_hint">Set the class duration and each session start time to arrange periods automatically.</string>
+    <string name="routine_auto_hint">Set lesson duration and each block’s start time to generate period times.</string>
     <string name="routine_sections_hint">Sessions start independently. Changing morning periods will not delay the afternoon.</string>
     <string name="routine_exceptions_hint">Adjust only exceptions. A zero-minute break joins consecutive classes; breaks between sessions are calculated automatically.</string>
     <string name="routine_generated_hint">These times were generated automatically. Check them against your school schedule before saving.</string>
@@ -1000,12 +1069,15 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="course_move_undo_hint">Only this slot changes. You can undo it at the top of the timetable after saving.</string>
     <string name="widget_placed_title">Widgets on your home screen</string>
     <string name="widget_placed_hint">Select a widget to choose its timetable</string>
+    <string name="widget_content_section">Displayed content</string>
+    <string name="widget_course_style_section">Course appearance</string>
     <string name="widget_shared_title">Shared display settings</string>
     <string name="widget_shared_hint">These settings are shared by all widgets</string>
     <string name="widget_alias_hint">Courses without an alias keep their original name</string>
     <string name="widget_single_hint">Change the timetable for this widget only</string>
     <string name="widget_refresh_section">Refresh</string>
     <string name="widget_manual_help">Hold an empty area of your home screen, open Widgets, search for Classy, then hold and drag a widget onto the home screen. On vivo, search in Atomic Widgets. Some OPPO, OnePlus or realme phones place Plugins at the bottom of Cards. If needed, copy diagnostics for feedback; timetable content is not included.</string>
+    <string name="glass_sample_entry">Liquid glass lab (test)</string>
     <string name="unsaved_title">Discard unsaved changes?</string>
     <string name="unsaved_body">Leaving will discard your unsaved changes.</string>
     <string name="unsaved_discard">Discard changes</string>
@@ -1029,10 +1101,13 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="editor_save_before_export">Save your changes before copying or sharing.</string>
     <string name="period_table_import_new_count">New from this import · %1$d periods/day</string>
     <string name="import_routine_title">Class times</string>
+    <string name="import_routine_current">Use current timetable class times</string>
+    <string name="import_routine_default">Use default class times</string>
     <string name="import_routine_local">Use times from this import</string>
     <string name="import_routine_incomplete">Some times are missing. Tap to set them.</string>
     <string name="export_source_load_failed">Could not load this timetable. Please retry.</string>
     <string name="period_table_save">Save period schedule</string>
+    <string name="period_table_schedule_request">Save or discard your changes to open Schedule. Keep editing to cancel the jump.</string>
     <string name="schedule_actions">Timetable actions</string>
     <string name="schedule_refresh_school">Update from school</string>
     <string name="jw_refresh_preserve">Only course arrangements change. Your routine, semester dates and timetable settings stay unchanged.</string>
@@ -1059,7 +1134,7 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="jw_refresh_done">Schedule checked with your school. Routine unchanged.</string>
     <string name="import_draft_delete_confirm">This import draft cannot be recovered after deletion. Imported timetables are unaffected.</string>
     <string name="schedule_usage_title">Using your timetable</string>
-    <string name="schedule_usage_body">Tap the timetable name to switch timetables, or the week to jump to another week.\n\nIn the grid, tap an empty cell to add a course. Hold a course to move it.\n\nUse the top-right menu to change views, refresh from school or share. You can reopen these tips there.</string>
+    <string name="schedule_usage_body">Today shows your day, Schedule shows your week, and Me holds resources and settings.\n\nTap the week to select a week; switch timetables in the top-right More menu.\n\nImport a timetable from Me → Timetable resources; refresh from school in More when supported. Find courses, routines, timetables, export and drafts in Me → Timetable resources.\n\nTap an empty grid cell to add a course; hold a course to move it. More also holds Manage this timetable, views and sharing.</string>
     <string name="schedule_usage_done">Got it</string>
     <string name="background_adjust">Adjust background</string>
     <string name="background_preview">Preview</string>
@@ -1075,7 +1150,6 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="about_brand_description">Classy brand card</string>
     <string name="about_brand_tagline">Your classes, beautifully in order.</string>
     <string name="about_brand_hint">Press the card to feel it tilt</string>
-    <string name="about_brand_action">Play light effect</string>
     <string name="about_letter_title">A letter from the developer</string>
     <string name="about_letter_hint">A few words, just for you.</string>
     <string name="about_letter_open">Open letter</string>
@@ -1093,7 +1167,7 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="conflict_choose_visible">Choose an overlapping course to view</string>
     <string name="conflict_switch_visible">Switch the visible course</string>
     <string name="widget_show_table_name">Show schedule name</string>
-    <string name="semester_schedule_title">Semester schedule</string>
+    <string name="semester_schedule_title">Semester timetable</string>
     <string name="semester_schedule_search">Search courses or teachers</string>
     <string name="semester_schedule_count">%1$d sessions</string>
     <string name="semester_schedule_empty">No scheduled sessions found</string>
@@ -1112,7 +1186,116 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="semester_regular_pattern">Usually: %1$s</string>
     <string name="semester_outside_term">Includes classes moved beyond the term; see calendar</string>
     <string name="course_title_position">Course title position</string>
-    <string name="widget_course_title_position">Weekly widget title position</string>
     <string name="course_title_top">Top</string>
     <string name="course_title_center">Center</string>
+    <string name="manage_group_tables_time">Schedules &amp; times</string>
+    <string name="manage_table_summary">%1$s · %2$d weeks · %3$d arrangements</string>
+    <string name="mine_group_personal">Personalize</string>
+    <string name="mine_update_available">Update available</string>
+
+    <string name="week_today">Today</string>
+    <string name="week_tomorrow">Tomorrow</string>
+    <string name="week_periods">Periods %1$s</string>
+    <string name="week_gap_minutes">%1$d min free</string>
+    <string name="week_gap_hours">%1$d hr free</string>
+    <string name="week_gap_hours_minutes">%1$d hr %2$d min free</string>
+    <string name="settings_haptics">Haptic feedback</string>
+    <string name="settings_restore_group">Restore defaults</string>
+    <string name="settings_sample_preview">Example preview</string>
+    <string name="settings_course_colors">Course colors</string>
+    <string name="settings_color_preset">Preset</string>
+    <string name="course_preset_soft">Soft</string>
+    <string name="course_preset_vivid">Vivid</string>
+    <string name="course_preset_mono">Mono</string>
+    <string name="course_preset_theme">Theme</string>
+    <string name="settings_color_depth">Depth</string>
+    <string name="settings_color_richness">Chroma</string>
+    <string name="settings_color_uniform">Uniform tone</string>
+    <string name="settings_advanced">Advanced</string>
+    <string name="settings_navigation_position">Navigation position</string>
+    <string name="settings_navigation_left">Left</string>
+    <string name="settings_navigation_right">Right</string>
+    <string name="settings_navigation_position_hint">Tablet side rail only; the bottom bar on narrow screens stays in place</string>
+    <string name="settings_navigation_show_add">Show add button</string>
+    <string name="settings_navigation_show_add_hint">Only affects the bottom bar on narrow screens</string>
+    <string name="settings_font_size">Font size</string>
+    <string name="settings_font_custom">Custom</string>
+    <string name="course_color_hex">Hex color</string>
+    <string name="course_color_source_warning">This source color needs a brightness adjustment for readable text. Course previews already apply readability protection.</string>
+    <string name="course_color_repair">Repair source brightness</string>
+    <string name="settings_frosted_finish">Frosted finish</string>
+    <string name="frosted_white_fog">White fog</string>
+    <string name="frosted_enhanced">Enhanced</string>
+    <string name="weekend_always">Always show</string>
+    <string name="weekend_when_scheduled">When scheduled</string>
+    <string name="weekend_hidden">Hide</string>
+    <string name="conflict_course_unit">courses</string>
+    <string name="settings_collapse_completed">Collapse finished classes</string>
+    <string name="settings_collapse_completed_hint">Collapse classes in Today, week lists and list widgets when they end</string>
+    <string name="completed_courses_view">%1$d finished · View all</string>
+    <string name="completed_courses_collapse">%1$d finished · Collapse</string>
+    <string name="completed_courses_all_done">Today’s classes have finished</string>
+    <string name="settings_scene_accent">Accent</string>
+    <string name="scene_accent_theme">Theme</string>
+    <string name="scene_accent_ink">Ink</string>
+    <string name="scene_accent_mixed">Mixed</string>
+    <string name="settings_completed_grid">Finished classes in grid</string>
+    <string name="settings_completed_grid_hint">Hidden classes stay tappable at their original positions</string>
+    <string-array name="completed_grid_modes"><item>Off (gray)</item><item>Hide</item></string-array>
+    <string name="semester_week_column">Course / week</string>
+    <string name="semester_current_week">This week</string>
+    <string name="semester_tab_grid">Timetable</string>
+    <string name="semester_tab_courses">Courses</string>
+    <string name="semester_summary_before">Not started · %1$d weeks</string>
+    <string name="semester_summary_after">Semester ended · %1$d weeks</string>
+    <string name="semester_summary_current">Week %1$d · %2$d weeks</string>
+    <string name="semester_summary_lessons">%1$d completed · %2$d remaining</string>
+    <string name="semester_outside_count">Includes %1$d meetings moved outside the semester</string>
+    <string name="semester_outside_short">Outside semester</string>
+    <string name="semester_all_weeks">All</string>
+    <string name="semester_week_ranges">Weeks %1$s</string>
+    <string name="semester_odd_weeks">Odd weeks</string>
+    <string name="semester_even_weeks">Even weeks</string>
+    <string name="semester_not_this_week">Not this week</string>
+    <string name="semester_course_counts">%1$d of %2$d completed</string>
+    <string name="semester_course_finished">Completed</string>
+    <string name="semester_course_remaining">%1$d remaining · Ends week %2$d</string>
+    <string name="semester_remaining_big">%1$d remaining</string>
+    <string name="semester_unknown_time">%1$d class sessions have no end time and are not counted as completed</string>
+    <string name="semester_view_calendar">View calendar</string>
+    <string name="theme_name_classic">Classic</string>
+    <string name="settings_reduce_transparency">Reduce transparency</string>
+    <string name="settings_reduce_transparency_desc">Use opaque controls and course cards. Background photos stay unchanged.</string>
+    <string name="settings_reduce_transparency_active">Reduce transparency is on</string>
+    <plurals name="import_course_count">
+        <item quantity="one">%1$d course</item>
+        <item quantity="other">%1$d courses</item>
+    </plurals>
+    <plurals name="jw_import_success">
+        <item quantity="one">Successfully imported %1$d course</item>
+        <item quantity="other">Successfully imported %1$d courses</item>
+    </plurals>
+    <string name="tc_import_current_week">With this date, today is week %1$d. Check this before importing.</string>
+    <string name="tc_table_name_required">Enter a timetable name</string>
+    <string name="tc_import_retry">Retry</string>
+    <string name="tc_import_resume">Continue previous import</string>
+    <string name="tc_import_jw_help">Sign in to your school to import courses</string>
+    <string name="tc_import_paste_help">Classy, CSV and other timetable text</string>
+    <string name="tc_import_file_help">JSON, text, CSV and other timetable files</string>
+    <string name="tc_import_submit">Import</string>
+    <string name="course_time_remaining">%1$d minutes left</string>
+    <string name="course_field_progress">Progress</string>
+    <string name="reminder_keep_one_method">Keep at least one method on. To stop reminders, turn off Before class.</string>
+    <string name="today_tomorrow_first">Tomorrow %1$s %2$s</string>
+    <string name="schedule_empty_period_range">Periods %1$s–%2$s · free from %3$s</string>
+    <string name="theme_name_indigo">Indigo</string>
+    <string name="theme_name_purple">Purple</string>
+    <string name="theme_name_red">Red</string>
+    <string name="theme_name_orange">Orange</string>
+    <string name="theme_name_yellow">Yellow</string>
+    <string name="theme_name_teal">Teal</string>
+    <string name="external_import_error_multiple">Share one timetable file or text at a time.</string>
+    <string name="external_import_retry_read">Retry reading</string>
+    <string name="about_summary">Classy is an independently maintained, open-source timetable app. See where your next class meets and what has changed.</string>
+    <string name="license_documents">Read offline</string>
 </resources>

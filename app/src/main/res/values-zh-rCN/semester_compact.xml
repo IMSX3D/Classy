@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="semester_odd_weeks_compact">单周</string>
+    <string name="semester_even_weeks_compact">双周</string>
+    <string name="semester_week_ranges_compact">%1$s周</string>
+</resources>

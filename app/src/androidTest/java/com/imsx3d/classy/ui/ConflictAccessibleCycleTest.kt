@@ -3,11 +3,8 @@ package com.imsx3d.classy.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -24,11 +21,17 @@ import org.junit.Test
 
 @OptIn(ExperimentalTestApi::class)
 class ConflictAccessibleCycleTest {
-    @get:Rule val compose = createComposeRule()
+    private val compose = createComposeRule()
+    @get:Rule val rules:org.junit.rules.TestRule=org.junit.rules.RuleChain.outerRule(ClassyForegroundRule()).around(compose)
     @Test fun fourLayersVisitEveryCourseAndWrap() = exercise(4,false)
     @Test fun fiveLayersVisitEveryCourseAndWrap() = exercise(5,false)
-    @Test fun labelledPickerSupportsKeyboardAndExposesSelection() = exercise(4,true)
-    private fun exercise(count: Int, keyboard: Boolean) {
+    @Test fun fourLayerPickerExposesTouchSelectionAndCancelsWithoutWriting() = exercise(4,true)
+    @Test fun fiveLayerPickerExposesTouchSelectionAndCancelsWithoutWriting() = exercise(5,true)
+    @Test fun retainedFourLayersVisitEveryCourseAndWrap() = exercise(4,false,true)
+    @Test fun retainedFiveLayersVisitEveryCourseAndWrap() = exercise(5,false,true)
+    @Test fun retainedFourLayerPickerExposesTouchSelectionAndCancelsWithoutWriting() = exercise(4,true,true)
+    @Test fun retainedFiveLayerPickerExposesTouchSelectionAndCancelsWithoutWriting() = exercise(5,true,true)
+    private fun exercise(count: Int, picker: Boolean,retained: Boolean=false) {
         val rows=(1..count).map { CourseEntity(id=it.toLong(),tableId=95000,groupId="cycle-$it",
             courseName="Layer $it",day=1,startNode=1,step=2,startWeek=1,endWeek=16,color="#AACCEE") }
         val slots=(1..4).map { n -> val start=LocalTime.of(7+n,0)
@@ -36,18 +39,20 @@ class ConflictAccessibleCycleTest {
         var step by mutableIntStateOf(0)
         val opened=mutableListOf<Long>()
         var writes=0
-        lateinit var inputMode: androidx.compose.ui.input.InputModeManager
         compose.setContent { SleepyThemeProvider {
-            inputMode=androidx.compose.ui.platform.LocalInputModeManager.current
-            Box(Modifier.padding(20.dp)) {
+            val page=remember {CourseGridPage()}
+            val worker=rememberGridPageTextCache()
+            CompositionLocalProvider(LocalCourseGridPage provides if(retained) page else null,LocalGridPageTextCache provides worker) {
+            Box(Modifier.padding(20.dp).then(if(retained) Modifier.courseGridPage(page) {0} else Modifier)) {
                 ConflictClusterCard(ConflictCluster(1,rows),"rail",null,{ writes++ },{ opened.add(it.id) },
                     colW=120.dp,rowH=64.dp,maxNode=4,timeW=0.dp,gapW=0.dp,gapH=4.dp,
                     timeSlots=slots,isGrey=false,rotationStep=step,onRotate={step++},
                     onPickFromBadge={step=it},modifier=Modifier.testTag("cycle"))
             }
+            }
         } }
         val node=compose.onNodeWithTag("cycle")
-        if (!keyboard) {
+        if (!picker) {
             repeat(count) {
                 node.performTouchInput { click(center) }
                 node.performTouchInput { click(Offset(width-8f,height-8f)) }
@@ -59,28 +64,45 @@ class ConflictAccessibleCycleTest {
                 assertEquals(count,step);assertEquals(0,writes)
             }
         } else {
-            compose.runOnIdle { inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
-            val context=InstrumentationRegistry.getInstrumentation().targetContext
-            val badge=compose.onNodeWithContentDescription(context.getString(R.string.conflict_choose_visible))
-            compose.runOnIdle { inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
-            badge.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
-            badge.assertIsFocused().performKeyInput { pressKey(Key.Enter) }
-            val first=compose.onNode(hasText("Layer 1") and isSelectable())
-            first.assertIsSelected()
-            val last=compose.onNode(hasText("Layer 4") and isSelectable())
-            last.assertIsNotSelected()
-            last.performKeyInput { pressKey(Key.Tab) }
-            last.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
-            last.assertIsFocused().assertHeightIsAtLeast(48.dp)
-            val evidence=java.io.File(context.getExternalFilesDir(null), "picker-keyboard-focus.png")
-            evidence.outputStream().use { last.captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
-            last.performKeyInput { pressKey(Key.Enter) }
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val badge = compose.onNodeWithContentDescription(context.getString(R.string.conflict_choose_visible))
+            val pickerTitle = compose.onNodeWithText(context.getString(R.string.import_conflicts))
+            val rowAction = isSelectable() and hasClickAction()
+            val pickerRows = compose.onAllNodes(hasText("Layer ", substring = true) and rowAction)
+            fun row(number: Int) = compose.onNode(hasText("Layer $number") and rowAction)
+            fun openPicker(selected: Int) {
+                badge.assertIsDisplayed().performTouchInput { click() }
+                compose.waitForIdle()
+                pickerTitle.assertIsDisplayed()
+                pickerRows.assertCountEquals(count)
+                for (number in 1..count) {
+                    val item = row(number).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+                    if (number == selected) item.assertIsSelected() else item.assertIsNotSelected()
+                }
+            }
+            fun assertClosed() {
+                compose.waitForIdle()
+                pickerTitle.assertDoesNotExist()
+                pickerRows.assertCountEquals(0)
+                badge.assertIsDisplayed()
+            }
+
+            openPicker(selected = 1)
+            androidx.test.espresso.Espresso.pressBackUnconditionally()
+            assertClosed()
+            compose.runOnIdle { assertEquals(0, step); assertTrue(opened.isEmpty()); assertEquals(0, writes) }
+
+            openPicker(selected = 1)
+            row(count).performTouchInput { click() }
+            assertClosed()
+            compose.runOnIdle { assertEquals(count - 1, step); assertTrue(opened.isEmpty()); assertEquals(0, writes) }
             node.performTouchInput { click(center) }
-            compose.runOnIdle { assertEquals(listOf(4L),opened);assertEquals(0,writes) }
-            compose.runOnIdle { inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
-            badge.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
-            badge.performKeyInput { pressKey(Key.Enter) }
-            compose.onNode(hasText("Layer 4") and isSelectable()).assertIsSelected()
+            compose.runOnIdle { assertEquals(listOf(count.toLong()), opened); assertEquals(0, writes) }
+
+            openPicker(selected = count)
+            androidx.test.espresso.Espresso.pressBackUnconditionally()
+            assertClosed()
+            compose.runOnIdle { assertEquals(count - 1, step); assertEquals(listOf(count.toLong()), opened); assertEquals(0, writes) }
         }
     }
 }

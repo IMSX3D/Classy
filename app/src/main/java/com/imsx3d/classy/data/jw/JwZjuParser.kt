@@ -8,18 +8,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/**
- * 浙江大学正方新版 UGR 本研课表 JSON 解析器。
- *
- * 数据源: zdbk.zju.edu.cn /classroom-web/classroom/searchTimetable 返回 kbList 数组。
- * 字段集: {xkkh, xqj, dsz, djj, skcd, kcb, xxq} — kcb 是 "课名<br>周次串<br>老师<br>教室"
- *         形式拼接的 HTML 片段, dsz="0"单/"1"双/"2"每周, djj=起始节, skcd=节次长度。
- *
- * 上游协议形态参考: Xecades/zju-ical-py (LGPL-2.1) course/ugrs_course.py
- * (https://github.com/Xecades/zju-ical-py/blob/master/course/ugrs_course.py)
- * 解析逻辑代码自写, 仅复用字段映射 (xkkh/xqj/dsz/djj/skcd/kcb/xxq) 与 kcb
- * 拆分方式 (zwf 截断 + <br> 分段)。
- */
 class JwZjuParser(source: String) : JwParser(source) {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -66,15 +54,6 @@ class JwZjuParser(source: String) : JwParser(source) {
         return out
     }
 
-    /**
-     * 解析 "周次串" 字段。形态样例:
-     *   "1-16周"         → [(1, 16)]
-     *   "2-15周(单)"     → [(2, 15)]
-     *   "1-16周(双)"     → [(1, 16)]
-     *   "2,4,6,8,10,12,14,16周" → [(2,2),(4,4),...,(16,16)]
-     *   "1-8周,10-16周"  → [(1,8),(10,16)]
-     * 周数串必带"周"后缀, 端点本身已定型, 不动调整 (单/双周端点修正交 generateCourseList 负责)。
-     */
     internal fun parseWeekSegments(s: String): List<Pair<Int, Int>> {
         if (s.isBlank()) return emptyList()
         val clean = s.replace("周", "").replace("(单)", "").replace("(双)", "").trim()

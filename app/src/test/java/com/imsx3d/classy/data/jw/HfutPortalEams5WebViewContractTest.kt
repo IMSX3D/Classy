@@ -4,11 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * issue #25 WebView contract test: locks the portal-host guard in EAMS5_FETCH_JS
- * and the cross-language studentId regex invariant.
- * Pattern: JwNeuWebViewContractTest - read source text, lock both-side contract.
- */
 class HfutPortalEams5WebViewContractTest {
 
     private fun loadSourceFile(path: String): String {
@@ -19,7 +14,6 @@ class HfutPortalEams5WebViewContractTest {
         error("source file $path should exist")
     }
 
-    /** Extract the EAMS5_FETCH_JS string literal (not the AHU variant). */
     private fun extractEams5FetchJs(src: String): String {
         val marker = "private const val EAMS5_FETCH_JS = \"\"\""
         val start = src.indexOf(marker)
@@ -33,7 +27,6 @@ class HfutPortalEams5WebViewContractTest {
     private fun webViewSource(): String =
         loadSourceFile("com/imsx3d/classy/ui/screen/imports/JwWebViewLoginScreen.kt")
 
-    /** Extract the JVM EAMS5_STUDENT_ID_REGEX raw string content from Eams5PathPrefix.kt. */
     private fun loadJvmStudentIdRegex(): String {
         val src = loadSourceFile("com/imsx3d/classy/data/jw/Eams5PathPrefix.kt")
         val marker = "EAMS5_STUDENT_ID_REGEX: Regex = Regex(\"\"\""
@@ -45,7 +38,6 @@ class HfutPortalEams5WebViewContractTest {
         return src.substring(bodyStart, bodyEnd)
     }
 
-    // -------- Test 1: portal host rejection (Fix C target) --------
 
     @Test
     fun `EAMS5_FETCH_JS rejects portal host one dot hfut`() {
@@ -65,7 +57,6 @@ class HfutPortalEams5WebViewContractTest {
         )
     }
 
-    // -------- Test 2: existing host guards must not regress --------
 
     @Test
     fun `EAMS5_FETCH_JS keeps existing host guards`() {
@@ -84,9 +75,7 @@ class HfutPortalEams5WebViewContractTest {
         )
     }
 
-    // -------- Test 3: cross-language regex invariant --------
 
-    /** issue #46: JS 链第 3.5 段必须存在 — layout 抓取 + courseUnitList 并入 payload + periods 预填 */
     @Test
     fun `EAMS5_FETCH_JS fetches timetable layout and merges courseUnitList`() {
         val js = extractEams5FetchJs(webViewSource())

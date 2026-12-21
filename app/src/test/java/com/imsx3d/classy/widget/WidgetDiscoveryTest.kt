@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WidgetDiscoveryTest {
-    private val expected = setOf("Today", "TwoDay", "WeekGrid")
+    private val expected = setOf("Today", "TwoDay")
     @Test fun `query failure is unknown not missing`() {
         assertEquals(WidgetDiscoveryState.UNKNOWN, classifyWidgetDiscovery(expected, null))
     }
@@ -14,10 +14,10 @@ class WidgetDiscoveryTest {
     }
     @Test fun `equal count with different providers is not a successful registration`() {
         assertEquals(WidgetDiscoveryState.MISSING,
-            classifyWidgetDiscovery(expected, setOf("Today", "TwoDay", "OldGrid")))
+            classifyWidgetDiscovery(expected, setOf("Today", "OldGrid")))
     }
     @Test fun `registration is checked by identity not order`() {
         assertEquals(WidgetDiscoveryState.REGISTERED,
-            classifyWidgetDiscovery(expected, setOf("WeekGrid", "TwoDay", "Today")))
+            classifyWidgetDiscovery(expected, setOf("TwoDay", "Today")))
     }
 }

@@ -139,4 +139,25 @@ class JwRefreshRepositoryTest {
         catch (_: IllegalArgumentException) { }
         assertTrue(db.courseDao().getByTable(id).isEmpty())
     }
+
+    @Test fun partialReplacementCannotLoseMeetingsAndApplyingAllKeepsRenamedTable() = runBlocking {
+        val id = db.timeTableDao().insert(table.copy(name = "Renamed"))
+        val first = repo.prepareJwRefresh(id, listOf(course(id).copy(endWeek = 2), course(id).copy(startWeek = 3)), school)
+        repo.applyJwRefresh(first, first.additions.map { it.key }.toSet(), emptySet())
+        val before = db.courseDao().getByTable(id)
+        val incoming = listOf(course(id))
+        val next = repo.prepareJwRefresh(id, incoming, school)
+        assertEquals("Renamed", next.table.name)
+        assertEquals(before, db.courseDao().getByTable(id))
+        val ids = next.removals.map { it.course.id }.toSet()
+        val keys = next.additions.map { it.key }.toSet()
+        try { repo.applyJwRefresh(next, emptySet(), ids); fail("lost replacement") }
+        catch (_: IllegalStateException) { }
+        assertEquals(before, db.courseDao().getByTable(id))
+        repo.applyJwRefresh(next, keys, ids)
+        assertEquals("Renamed", db.timeTableDao().getById(id)!!.name)
+        assertEquals(1, db.courseDao().getByTable(id).size)
+        val repeated = repo.prepareJwRefresh(id, incoming, school)
+        assertTrue(repeated.removals.isEmpty() && repeated.additions.isEmpty())
+    }
 }

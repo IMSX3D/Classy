@@ -2,33 +2,29 @@ package com.imsx3d.classy.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.toArgb
 import com.imsx3d.classy.ui.screen.widget.WidgetEditScreen
 import com.imsx3d.classy.ui.theme.SleepyThemeProvider
+import com.imsx3d.classy.ui.theme.rememberDefaultUiPalette
 import com.imsx3d.classy.util.AppPrefs
+import com.imsx3d.classy.util.LocaleHelper
 
-/**
- * Launcher entry point for configuring an individual widget.
- *
- * Two paths:
- * - First add (no binding for [appWidgetId]): writes a sentinel binding
- *   (0L = "follow default") and finishes OK. No UI, no DB query, no
- *   main-thread blocking — keeps third-party launchers (lawnchair, OEM
- *   forks, "Launcher" apps) happy even when their configure flow is flaky.
- *   Receivers already fall back via resolveBoundTable(0)=null →
- *   resolveCurrentTable(), so the sentinel is functionally identical to
- *   "no binding" at render time.
- * - Re-edit (binding exists): shows [WidgetEditScreen] so the user can pick
- *   a different table.
- */
 class WidgetConfigureActivity : ComponentActivity() {
     private var showsEditor = false
     private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrapDefault(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,14 +40,6 @@ class WidgetConfigureActivity : ComponentActivity() {
             return
         }
 
-        // First-add path: write sentinel binding (follow default) and
-        // finish OK. Pure SharedPreferences write — no DB, no runBlocking.
-        // Defer finish 600ms: OPPO ColorOS launcher 启动 configure 是异步的
-        // (bind 已建 binding, result 回调后补)。decorView.post 一帧即 finish
-        // 时 result 可能在 OPPO 的 add 流程处理前送达 → add 被回滚 →
-        // "拖到桌面上直接就没了" (2026-09-10 真机报告) + 模拟器 id=6 僵尸
-        // binding 复现 (binding 在但 launcher 树从未 apply RemoteViews)。
-        // 600ms 给足 launcher 侧 result 处理的裕量, 用户不可感知 (无 UI)。
         val existingBinding = WidgetBindingStore.get(this, appWidgetId)
         if (WidgetConfigureCore.isFirstAdd(existingBinding)) {
             WidgetBindingStore.put(this, appWidgetId, WidgetConfigureCore.FIRST_ADD_BINDING)
@@ -62,7 +50,6 @@ class WidgetConfigureActivity : ComponentActivity() {
             return
         }
 
-        // Re-edit path: show the table picker. First-add remains a non-visual launcher handshake.
         showsEditor = true
         com.imsx3d.classy.ui.nav.TaskActivityTransitions.install(this)
         Log.i(TAG, "re-edit: existing binding=$existingBinding, showing edit screen")
@@ -77,6 +64,18 @@ class WidgetConfigureActivity : ComponentActivity() {
             val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
             val dark = AppPrefs.isDarkMode(this@WidgetConfigureActivity, systemDark)
             SleepyThemeProvider(darkTheme = dark, themeKey = themeKey) {
+                val editorCanvas = rememberDefaultUiPalette(forScheduleDisplay = true)?.surfaces?.base
+                DisposableEffect(editorCanvas) {
+                    val originalBackground = window.decorView.background
+                    if (editorCanvas != null) {
+                        window.setBackgroundDrawable(ColorDrawable(editorCanvas.toArgb()))
+                    }
+                    onDispose {
+                        if (editorCanvas != null && !isFinishing && !isChangingConfigurations) {
+                            window.setBackgroundDrawable(originalBackground)
+                        }
+                    }
+                }
                 WidgetEditScreen(
                     widgetId = appWidgetId,
                     onBack = { finishWithResult(Activity.RESULT_OK) }

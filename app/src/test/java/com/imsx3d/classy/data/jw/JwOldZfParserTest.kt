@@ -5,27 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
-/**
- * JwOldZfParser 单测 — issue #5（临沂大学，正方教务，个人课表页无法抓取）
- *
- * 根因：sleepy 移植时把 TYPE_ZF/TYPE_ZF_1 错接到 JwNewZfParser（只认新版），
- * 老版正方（default2.aspx 时代，xskbcx.aspx 个人课表页）的表格结构
- * （id="Table1" + <a>课程名<br>属性<br>{第N-M周}<br>老师<br>教室</a>）
- * 没有任何解析器能识别 → 永远报"解析结果为空"。
- *
- * 修复：忠实移植上游 dIT8Zv/WakeupSchedule_BUPT (Apache-2.0) ZhengFangParser。
- *
- * T1 新增 14 用例按缺口编号命名:
- *   G1 (N-M节覆盖startNode) / G2 (COURSE_PROPERTY 23 项) / G3 (hasTypeFlag 复位) /
- *   G4 (末尾 token 越界) / G5 (blacktab 兜底) / G6 (合并行头) / G7 (周天别名) /
- *   G12 (result[1]=step 移植漏行, endNode 恒错) / composite (G1+G2+G6 复合)
- * 既有 9 用例(issue #5 回归)保留在文件后半。
- *
- * 纯 JVM，不依赖 Android。
- */
 class JwOldZfParserTest {
 
-    // ───────────── G2: COURSE_PROPERTY 补齐 23 项 ─────────────
 
     @Test
     fun `G2 通识必修 属性行 5 字段走 5 行分支`() {
@@ -84,17 +65,14 @@ class JwOldZfParserTest {
         assertEquals("张老师", byName["大学英语"]!!.teacher)
         assertEquals("赵老师", byName["程序设计"]!!.teacher)
         assertEquals("王老师", byName["高等数学"]!!.teacher)
-        assertEquals(1, byName["高等数学"]!!.type)   // |单周
+        assertEquals(1, byName["高等数学"]!!.type)
         assertEquals("陈老师", byName["体育"]!!.teacher)
         assertEquals("体育馆", byName["体育"]!!.room)
     }
 
-    // ───────────── G1: (N-M节) 写回 startNode ─────────────
 
     @Test
     fun `G1 行头第3节时 0102节 覆盖 startNode 为 1`() {
-        // 行头给 node=3, 时间串 (01-02节) 应把 startNode 拉回 1、step=2 → endNode=2。
-        // 修复前: startNode 保持 3 → endNode=4 (错)。行头与时间串起点必须不同才能区分红绿。
         val html = """
             <html><body><table id="Table1">
               <tr><td>第3节</td><td>
@@ -108,12 +86,9 @@ class JwOldZfParserTest {
         assertEquals(2, courses[0].endNode)
     }
 
-    // ───────────── G3: hasTypeFlag 复位 ─────────────
 
     @Test
     fun `G3 type1 hasTypeFlag 每门课后复位 同格第二门课名不误取`() {
-        // 第一门带 '通识必修' 属性 token → 第一门 name=split[0]; 复位后第二门(无属性)
-        // name=split[preIndex-1]='大学英语'。修复前第二门 name 错取 'A101'(split[preIndex-2])。
         val html = """
             <html><body><table id="Table1">
               <tr><td>第1节</td>
@@ -131,12 +106,9 @@ class JwOldZfParserTest {
         assertEquals("B202", courses[1].room)
     }
 
-    // ───────────── G4: 时间 token 为末尾 token 不越界 ─────────────
 
     @Test
     fun `G4 type1 时间 token 是最后 token 不抛 IOOBE teacher room 留空`() {
-        // split=[高等数学, {第1-16周}]: i=1=preIndex → 末尾分支 (i-preIndex)==0 走 else
-        // 原版取 split[2] → IndexOutOfBoundsException; 修复后 teacher/room 留空。
         val html = """
             <html><body><table id="Table1">
               <tr><td>第1节</td><td>高等数学 {第1-16周}</td></tr>
@@ -157,9 +129,6 @@ class JwOldZfParserTest {
 
     @Test
     fun `G4 type1 逗号合并行头加末尾时间 token 对抗组合不崩`() {
-        // 来自 jw_fixtures/adversarial/merged-rows/zf_1_rowspan_style_grid_crash.html 语义:
-        // 行1 '第1,2节' 合并行头 + '高等数学 {第1-16周}' 末尾时间 token;
-        // 行2 '第三节' 正常行头 + 完整 [名,时间,老师,教室] token 流。
         val html = """
             <html><body><table id="Table1">
               <tr><td>第1,2节</td><td>高等数学 {第1-16周}</td><td>&nbsp;</td><td>&nbsp;</td></tr>
@@ -170,11 +139,11 @@ class JwOldZfParserTest {
             val courses = JwOldZfParser(html, 1).generateCourseList()
             assertEquals(2, courses.size)
             val math = courses.first { it.name == "高等数学" }
-            assertEquals(1, math.startNode)   // '第1,2节' 首段
+            assertEquals(1, math.startNode)
             assertEquals("", math.teacher)
             assertEquals("", math.room)
             val eng = courses.first { it.name == "大学英语" }
-            assertEquals(3, eng.startNode)    // '第三节' 行头
+            assertEquals(3, eng.startNode)
             assertEquals("张老师", eng.teacher)
             assertEquals("B-205", eng.room)
         } catch (e: IndexOutOfBoundsException) {
@@ -182,7 +151,6 @@ class JwOldZfParserTest {
         }
     }
 
-    // ───────────── G5: 表格选择器兜底 ─────────────
 
     @Test
     fun `G5 class blacktab 表格可被解析`() {
@@ -214,12 +182,9 @@ class JwOldZfParserTest {
         assertEquals("高数", courses[0].name)
     }
 
-    // ───────────── G6: 合并节次行头 ─────────────
 
     @Test
     fun `G6 数字合并行头 第3-4节 按首段3解析 不递增 countDay`() {
-        // 修复前: '第3-4节' 返回 -1 → 当课程格 countDay++ → 该行起 day 整体 +1,
-        // 且 node 沿用上一行(1) → 大学英语 startNode=1/endNode=2 (错)。
         val html = """
             <html><body><table id="Table1">
               <tr>
@@ -248,20 +213,17 @@ class JwOldZfParserTest {
         val courses = JwOldZfParser(html).generateCourseList()
         assertEquals(3, courses.size)
         val eng = courses.first { it.name == "大学英语" }
-        assertEquals(3, eng.startNode)   // 合并行头首段 3, 修复前为 1
+        assertEquals(3, eng.startNode)
         assertEquals(4, eng.endNode)
-        assertEquals(2, eng.type)        // |双周
-        // 大学物理: timeInfo 无 花括号 无 周X 前缀 → day 走 cDay 兜底, cDay 不因合并行头错位
+        assertEquals(2, eng.type)
         val phys = courses.first { it.name == "大学物理" }
         assertEquals(5, phys.startNode)
-        assertEquals(1, phys.startWeek)  // 无 {第N-M周} → 默认 1
-        assertEquals(20, phys.endWeek)   // 默认 20
+        assertEquals(1, phys.startWeek)
+        assertEquals(20, phys.endWeek)
     }
 
     @Test
     fun `G6 中文区间行头 第一节-第二节 按首段一解析`() {
-        // '第一节-第二节' 剥首尾后是 '一节-第二', 首段须剥 第/节 才能查 CN_NUM。
-        // 修复前: 两行 node 均 -1 → startNode=-1, toCourseEntities coerceAtLeast(1) 压成第1节。
         val html = """
             <html><body><table id="Table1">
               <tr><td colspan="2">时间</td><td>星期一</td><td>星期二</td></tr>
@@ -287,16 +249,12 @@ class JwOldZfParserTest {
         val phys = courses.first { it.name == "大学物理" }
         assertEquals(3, phys.startNode)
         assertEquals(4, phys.endNode)
-        assertEquals(1, phys.type)   // |单周
+        assertEquals(1, phys.type)
     }
 
-    // ───────────── G7: 周天别名 ─────────────
 
     @Test
     fun `G7 周天 被识别为 day7`() {
-        // 行头须用 第10节: startNode 只来自行头(或 (N-M节) 覆盖), timeInfo 里的
-        // '第10节' 字样不参与 startNode 解析(它只走 contains→step=1 路径)。
-        // 修复前 CHINESE_WEEK_LIST 无 '周天' → day 落 cDay 网格列号(本例=1, 错)。
         val html = """
             <html><body><table id="Table1">
               <tr><td>第10节</td><td>
@@ -308,17 +266,14 @@ class JwOldZfParserTest {
         assertEquals(1, courses.size)
         assertEquals(7, courses[0].day)
         assertEquals(10, courses[0].startNode)
-        assertEquals(10, courses[0].endNode)   // contains("第10节") → step=1
+        assertEquals(10, courses[0].endNode)
         assertEquals(17, courses[0].startWeek)
         assertEquals(17, courses[0].endWeek)
     }
 
-    // ───────────── G12: result[1] = step 移植漏行 ─────────────
 
     @Test
     fun `G12 逗号连堂 endNode 等于 startNode 加 step 减一`() {
-        // 缺 result[1]=step 时 time[1] 恒 0 → endNode = startNode - 1 < startNode。
-        // "第1,2节" 逗号规则算出 step=2, 必须写入返回值, 否则 "周一第1,2节" 变单节。
         val html = """
             <html><body><table id="Table1">
               <tr><td>第1节</td><td>
@@ -334,7 +289,6 @@ class JwOldZfParserTest {
 
     @Test
     fun `G12 无节次信息的默认 step 为 1`() {
-        // timeInfo 只有周次无节次串: step 走 fallback=1, endNode==startNode。
         val html = """
             <html><body><table id="Table1">
               <tr><td>第5节</td><td>
@@ -348,11 +302,9 @@ class JwOldZfParserTest {
         assertEquals("默认 step=1 → endNode==startNode", 5, courses[0].endNode)
     }
 
-    // ───────────── 复合: G1+G2+G6 ─────────────
 
     @Test
     fun `composite 属性词加节点覆盖加双课同格`() {
-        // 语义来自 jw_fixtures/zf-old-variants/course_property_with_node_override.html(缩减版)
         val html = """
             <html><body><table id="Table1">
               <tr><td colspan="2">时间</td><td>星期一</td><td>星期二</td></tr>
@@ -374,9 +326,9 @@ class JwOldZfParserTest {
         val math = courses.first { it.name == "高等数学" }
         assertEquals("张老师", math.teacher)
         assertEquals("A101", math.room)
-        assertEquals(2, math.endNode)     // (01-02节) step=2
+        assertEquals(2, math.endNode)
         val pe = courses.first { it.name == "体育" }
-        assertEquals("", pe.teacher)      // 属性 4 行分支无老师
+        assertEquals("", pe.teacher)
         assertEquals("操场", pe.room)
         val eng = courses.first { it.name == "大学英语" }
         assertEquals(3, eng.startNode)
@@ -384,15 +336,7 @@ class JwOldZfParserTest {
         assertEquals(1, eng.type)
     }
 
-    // ───────────── 以下为既有 issue #5 回归用例(原样保留) ─────────────
 
-    /**
-     * 老版正方个人课表页（xskbcx.aspx）典型结构：
-     *   - 外层表格 id="Table1"
-     *   - 节次行头："第1节"（中文数字变体"第一节"也在真实页面出现）
-     *   - 课程单元格：<a ...>课程名<br>周次信息<br>老师<br>教室</a>（<br><br> 分隔多门）
-     *   - 周次格式：{第1-16周} / {第2-16周}（花括号）
-     */
     private val mockOldZfHtml = """
 <html><head><title>学生个人课表</title></head><body>
 <form name="Form1">
@@ -472,7 +416,6 @@ class JwOldZfParserTest {
 
     @Test
     fun `day falls back to grid column when week string lacks weekday`() {
-        // 老版正方课表单元格里通常不带"周一"，day 由 Table1 列位置决定
         val courses = JwOldZfParser(mockOldZfHtml).generateCourseList()
         val math = courses.first { it.name == "高等数学" }
         assertEquals("第1行第1列 → 周一", 1, math.day)
@@ -504,24 +447,17 @@ class JwOldZfParserTest {
 
     @Test
     fun `tryAllParsers now covers old zf`() {
-        // 回归：自定义 URL 场景 type=null 走 tryAllParsers，老正方页面必须能被兜底解析
         val courses = JwImportViewModel.tryAllParsersForTest(mockOldZfHtml)
         assertTrue("tryAllParsers 应能解析老版正方页面（issue #5 兜底断言）", courses.isNotEmpty())
     }
 
     @Test
     fun `old zf urls are detected by fingerprint`() {
-        // issue #5：手输地址后协议猜不出 → 无法抓取。老正方/强智指纹必须命中
-        val vm = JwImportViewModel(JwImportViewModelTestApp())
-        assertEquals("zf", vm.detectProtocolFromUrl("http://202.199.155.33/default2.aspx"))
-        assertEquals("zf", vm.detectProtocolFromUrl("https://jwgl.example.edu.cn/xskbcx.aspx"))
-        assertEquals("qz", vm.detectProtocolFromUrl("http://jwxt.lyu.edu.cn/jxd/"))
-        assertEquals("qz", vm.detectProtocolFromUrl("http://jwxt.ahut.edu.cn/jsxsd/"))
-        // 原有规则不回归
-        assertEquals("zf_new", vm.detectProtocolFromUrl("http://jwglxt.buct.edu.cn/"))
-        assertEquals("wisedu", vm.detectProtocolFromUrl("https://jwgl.hrbeu.edu.cn/jwapp/sys/wdkb/*default/index.do"))
+        assertEquals("zf", JwImportViewModel.inferProtocolFromUrl("http://202.199.155.33/default2.aspx"))
+        assertEquals("zf", JwImportViewModel.inferProtocolFromUrl("https://jwgl.example.edu.cn/xskbcx.aspx"))
+        assertEquals("qz", JwImportViewModel.inferProtocolFromUrl("http://jwxt.lyu.edu.cn/jxd/"))
+        assertEquals("qz", JwImportViewModel.inferProtocolFromUrl("http://jwxt.ahut.edu.cn/jsxsd/"))
+        assertEquals("zf_new", JwImportViewModel.inferProtocolFromUrl("http://jwglxt.buct.edu.cn/"))
+        assertEquals("wisedu", JwImportViewModel.inferProtocolFromUrl("https://jwgl.hrbeu.edu.cn/jwapp/sys/wdkb/*default/index.do"))
     }
 }
-
-/** 纯 JVM 测试用空 Application（detectProtocolFromUrl 不触碰 Context） */
-private class JwImportViewModelTestApp : android.app.Application()

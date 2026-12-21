@@ -18,17 +18,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 data class ScheduleState(
     val holidaySnapshot: com.imsx3d.classy.util.ScheduleHolidaySnapshot = com.imsx3d.classy.util.ScheduleHolidaySnapshot(),
-    /** Tables, courses and the initial week must be ready before mounting the pager. */
     val loading: Boolean = true,
     val tables: List<TimeTableEntity> = emptyList(),
     val selectedTableId: Long? = null,
@@ -36,17 +35,16 @@ data class ScheduleState(
     val currentWeek: Int = 1,
     val selectedWeek: Int = 1,
     val weekDisplayContext: WeekDisplayContext? = null,
-    /** true = 用户手动选周；false = 跟随自动展示周。 */
+    val weekDisplayTableId: Long? = null,
+    val weekDisplayStartDate: String? = null,
+    val weekDisplayMaxWeek: Int? = null,
     val weekSelectionManual: Boolean = false,
-    /** false=首次加载(本周), true=用户/系统已选定周 — 课程变更时 selectedWeek 不再被重置 */
     val initialWeekSettled: Boolean = false,
     val nodesPerDay: Int = 12,
     val selectedCourseId: Long? = null,
     val showCourseDialog: Boolean = false,
     val error: String? = null,
-    /** issue#40: 当前表绑定的独立时间节次表(null=未绑定/悬空, 渲染回退旧兼容列) */
     val effectivePeriodTable: com.imsx3d.classy.data.entity.PeriodTableEntity? = null,
-    /** issue#44: 当前表的调休映射; 切换课表/写盘后由 VM 刷新 */
     val transfers: List<HolidayTransferEntry> = emptyList()
 ) {
     val currentWeekCourses: List<CourseEntity>
@@ -58,17 +56,45 @@ data class ScheduleState(
                 if (tj == null) list else list.map { c -> c.normalizeNode(tj) }
             }
 
-    /** 原始行(库内数据, timeJson 兼容列可能过期) */
     val currentTable: TimeTableEntity?
         get() = tables.find { it.id == selectedTableId }
 
-    /** issue#40: 水合后的当前表 — 节次时间域一律从这里读, 不得直接读 currentTable.timeJson */
     val effectiveCurrentTable: TimeTableEntity?
         get() = currentTable?.hydratedWith(effectivePeriodTable)
 
-    /** 兼容星期查询；完整取课使用 CourseDateResolver，以保留来源周次。0 表示源日已调走。 */
     fun transferDayFor(date: LocalDate): Int =
         com.imsx3d.classy.util.HolidayRangeOps.HolidayTransferOps.effectiveDayOfWeek(date, transfers)
+
+    fun currentWeekForDisplay(table: TimeTableEntity, today: LocalDate = LocalDate.now()): Int? {
+        val context = matchingWeekDisplayContext(table, today) ?: return null
+        val parsedStart = parseDisplayStartDate(table) ?: return null
+        val actualWeek = java.time.temporal.ChronoUnit.DAYS.between(
+            DateUtils.mondayOf(parsedStart), today
+        ).div(7).toInt() + 1
+        if (context.semesterStatus != DateUtils.SemesterStatus.IN_RANGE ||
+            actualWeek !in 1..table.maxWeek || context.actualWeek != actualWeek) return null
+        return actualWeek
+    }
+
+    fun startDateForDisplay(table: TimeTableEntity, today: LocalDate = LocalDate.now()): String? {
+        val parsedStart = parseDisplayStartDate(table) ?: return null
+        if (table.id == selectedTableId && matchingWeekDisplayContext(table, today) == null) return null
+        return parsedStart.toString()
+    }
+
+    private fun matchingWeekDisplayContext(table: TimeTableEntity, today: LocalDate): WeekDisplayContext? {
+        val context = weekDisplayContext ?: return null
+        val parsedStart = parseDisplayStartDate(table) ?: return null
+        if (loading || selectedTableId != table.id || weekDisplayTableId != table.id ||
+            weekDisplayStartDate != table.startDate || weekDisplayMaxWeek != table.maxWeek ||
+            table.maxWeek < 1 || context.today != today
+        ) return null
+        val actualWeek = DateUtils.currentWeek(table.startDate, today).coerceIn(1, table.maxWeek)
+        return context.takeIf { it.actualWeek == actualWeek }
+    }
+
+    private fun parseDisplayStartDate(table: TimeTableEntity): LocalDate? =
+        runCatching { LocalDate.parse(table.startDate, DateTimeFormatter.ISO_LOCAL_DATE) }.getOrNull()
 }
 
 class ScheduleViewModel(
@@ -78,8 +104,6 @@ class ScheduleViewModel(
     private val _state = MutableStateFlow(ScheduleState())
     val state: StateFlow<ScheduleState> = _state.asStateFlow()
 
-    /** issue#40: 全部独立时间节次表(管理页列表) */
-    // null means the database has not emitted yet; an empty list means genuinely empty.
     val periodTablesSnapshot = repo.observeAllPeriodTables()
         .map<List<com.imsx3d.classy.data.entity.PeriodTableEntity>, List<com.imsx3d.classy.data.entity.PeriodTableEntity>?> { it }
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), null)
@@ -88,15 +112,10 @@ class ScheduleViewModel(
         .map { it.orEmpty() }
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** Whether the user has explicitly selected a table (vs auto-picking default on load) */
     private var manualSelectDone = false
 
-    /**
-     * 当前在 observe 课程的协程。切换表时必须先 cancel 上一个，
-     * 否则多个协程同时往 state.courses 写，后启动的会被后 emit 的旧协程覆盖，
-     * 导致"显示成另一张表"的 bug。
-     */
     private var coursesJob: Job? = null
+    private var coursesLoadGeneration = 0L
 
     init {
         loadTables()
@@ -120,8 +139,7 @@ class ScheduleViewModel(
                 .collect { tables ->
                     if (tables.isEmpty()) {
                         coursesJob?.cancel()
-                        // 没有课表就老实空着，不强行造占位表。
-                        // selectedTableId = null，UI 走空态。
+                        coursesLoadGeneration++
                         _state.update {
                             it.copy(
                                 loading = false,
@@ -132,6 +150,9 @@ class ScheduleViewModel(
                                 initialWeekSettled = false,
                                 selectedTableId = null,
                                 weekDisplayContext = null,
+                                weekDisplayTableId = null,
+                                weekDisplayStartDate = null,
+                                weekDisplayMaxWeek = null,
                                 weekSelectionManual = false
                             )
                         }
@@ -156,13 +177,10 @@ class ScheduleViewModel(
     }
 
     private fun loadCourses(tableId: Long) {
-        // 取消旧协程，避免多个 observeCourses 同时写 state.courses 互相覆盖
         coursesJob?.cancel()
-        // issue#44: 拉一次该表调休映射; 设置页改完走 refreshTransfer 主动刷
+        val generation = ++coursesLoadGeneration
         _state.update { it.copy(transfers = AppPrefs.getHolidayTransfers(SleepyApp.get(), tableId)) }
         coursesJob = viewModelScope.launch {
-            // issue#40: 课程流与绑定时间节次表流合并 — 时间节次表改动会 emit 新值,
-            // 所有绑定课表立即按新作息解释节次(设计 §5.2 立即全部同步), 课程行不重算
             combine(
                 repo.observeCourses(tableId),
                 repo.observeEffectivePeriodTable(tableId)
@@ -174,9 +192,10 @@ class ScheduleViewModel(
                             SleepyApp.get(), raw?.startDate.orEmpty(), raw?.maxWeek ?: 20)
                     }
                     _state.update { st ->
-                        if (st.selectedTableId != tableId) return@update st
+                        if (!com.imsx3d.classy.util.TableLoadGuard.accepts(
+                                st.selectedTableId, tableId, generation, coursesLoadGeneration
+                            )) return@update st
                         val rawTable = st.tables.find { it.id == tableId }
-                        // 水合: 绑定存在时 nodesPerDay/timeJson/smartConfigJson 以时间节次表为准
                         val table = rawTable?.hydratedWith(periodTable)
                         val displayContext = table?.let {
                             WeekDisplayResolver.resolve(
@@ -185,19 +204,11 @@ class ScheduleViewModel(
                                 now = LocalDateTime.now(),
                                 courses = courses,
                                 timeJson = it.timeJson,
-                                // 2026-09-27 用户决定：**「最近有课日」只在小组件生效**，
-                                // App 内不再自动跳到最近有课那天 —— 用户原话"用在 app 内效果不是很好、
-                                // 不够简洁美观"。设置项（通用→小组件）保留，只喂组件。
-                                // 传 false 时 resolve 的 targetDate=today / targetWeek=actualWeek / status=NORMAL，
-                                // 于是首屏稳定落在真实周，顶栏也不再出现那行状态副文案。
                                 enabled = false,
                 transfers = com.imsx3d.classy.util.AppPrefs.getHolidayTransfers(com.imsx3d.classy.SleepyApp.get(), it.id)
                             )
                         }
                         val week = displayContext?.actualWeek ?: 1
-                        // v7.10.16s: 只更新真实周(currentWeek, 供"回到本周"), 不再重置 selectedWeek —
-                        // 用户在第 x 周编辑/删课, 保存回来仍停在 x 周(此前被拽回真实周=跳回第一周体验)。
-                        // 首次加载(initial=true)仍落真实周, 保持原行为
                         st.copy(
                             holidaySnapshot = holidays,
                             loading = false,
@@ -209,32 +220,20 @@ class ScheduleViewModel(
                                 else -> st.selectedWeek
                             },
                             weekDisplayContext = displayContext,
+                            weekDisplayTableId = tableId.takeIf { displayContext != null },
+                            weekDisplayStartDate = table?.startDate.takeIf { displayContext != null },
+                            weekDisplayMaxWeek = table?.maxWeek.takeIf { displayContext != null },
                             initialWeekSettled = true,
                             nodesPerDay = table?.nodesPerDay ?: 12,
                             effectivePeriodTable = periodTable
                         )
                     }
-                    // Observing data is not a mutation. Repository.onDataChanged owns
-                    // refresh after writes; Application owns process-start recovery.
-                    // Refreshing here duplicated both paths and competed with first layout.
                 }
         }
     }
 
     fun selectTable(id: Long) {
-        manualSelectDone = true
-        // 切表 = 新学期语境, 周选择回到该表真实周(initialWeekSettled 复位, loadCourses 重新落周)
-        _state.update {
-            it.copy(
-                loading = true,
-                selectedTableId = id,
-                initialWeekSettled = false,
-                weekSelectionManual = false,
-                weekDisplayContext = null
-            )
-        }
-        loadCourses(id)
-        // 切表后同步数据库 isDefault，使小组件严格跟随 App 当前选中表（widget 按默认表解析）
+        updateSelectedTable(id)
         viewModelScope.launch {
             try {
                 repo.setDefault(id)
@@ -245,12 +244,23 @@ class ScheduleViewModel(
         }
     }
 
-    /**
-     * v7.10.15 创建课表副本 — 全量复制表配置+课程, 新副本不接管默认表也不切选中,
-     * 命名沿用导入路径的去重规则(原名+"2"/"3"...)。
-     * 建表+插课由 atomicEdit 在同一事务完成，撤回一次整步回退。
-     * (此前两步写两次覆盖快照, 撤回只删掉课程行留下空表壳)。
-     */
+    private fun updateSelectedTable(id: Long) {
+        manualSelectDone = true
+        _state.update {
+            it.copy(
+                loading = true,
+                selectedTableId = id,
+                initialWeekSettled = false,
+                weekSelectionManual = false,
+                weekDisplayContext = null,
+                weekDisplayTableId = null,
+                weekDisplayStartDate = null,
+                weekDisplayMaxWeek = null
+            )
+        }
+        loadCourses(id)
+    }
+
     fun duplicateTable(id: Long) {
         viewModelScope.launch { awaitDuplicateTable(id) }
     }
@@ -265,15 +275,13 @@ class ScheduleViewModel(
         repo.atomicEdit {
             val newId = repo.insertTable(
                 source.copy(id = 0, name = name, isDefault = false, createdAt = System.currentTimeMillis(),
-                    jwSourceJson = "") // A duplicate gets new row IDs; associate its source on first refresh.
+                    jwSourceJson = "")
             )
             if (courses.isNotEmpty()) {
-                // groupId 整组映射到新 UUID — 同一门课的节次共享新组 ID, 副本内仍可整组编辑
                 val groupMap = courses.associate { it.groupId to java.util.UUID.randomUUID().toString() }
                 repo.insertCourses(courses.map { it.copy(id = 0, groupId = groupMap[it.groupId] ?: it.groupId, tableId = newId) })
             }
         }
-        // Copy already committed: a launcher refresh failure must not invite another copy.
         try {
             com.imsx3d.classy.widget.WidgetUpdater.notifyDataChanged(com.imsx3d.classy.SleepyApp.get())
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -282,11 +290,6 @@ class ScheduleViewModel(
 
     }
 
-    /** Create a new empty table with auto-generated name.
-     *  @param commitSelection if true (default), immediately switches the selected table
-     *         to the new one. If false, the table is inserted but selection is not changed —
-     *         useful when the caller plans to either roll back the new table or commit the
-     *         selection later. */
     suspend fun createEmptyTable(commitSelection: Boolean = true): Long {
         val existingNames = _state.value.tables.map { it.name }
         var index = _state.value.tables.size + 1
@@ -294,7 +297,6 @@ class ScheduleViewModel(
         while (name in existingNames) { index++; name = com.imsx3d.classy.SleepyApp.get().getString(R.string.default_table_with_num, index) }
         val now = LocalDate.now()
         val lastWeekMonday = now.with(java.time.DayOfWeek.MONDAY).minusWeeks(1)
-        // 没有任何表时，新表自动 isDefault = true，避免出现"无默认表"
         val isFirstTable = _state.value.tables.isEmpty()
         val table = TimeTableEntity(
             name = name,
@@ -303,20 +305,18 @@ class ScheduleViewModel(
         )
         val id = repo.insertTable(table)
         if (isFirstTable) {
-            // 数据库侧 isDefault 唯一性保证（其他表如有 isDefault 会自动清掉）
             repo.setDefault(id)
         }
         if (commitSelection) {
-            // 创建后立刻把 state 切到新表，并加载新课程。
-            // 否则 loadTables 协程 observeAllTables emit 会因为 manualSelectDone=true + selectedTableId!=null
-            // 继续保留旧表选择，导致 UI 显示"默认课表"而非用户新建的课表。
             manualSelectDone = true
-            _state.update { it.copy(selectedTableId = id) }
+            _state.update {
+                it.copy(selectedTableId = id, loading = true, initialWeekSettled = false,
+                    weekSelectionManual = false, weekDisplayContext = null, weekDisplayTableId = null,
+                    weekDisplayStartDate = null, weekDisplayMaxWeek = null)
+            }
             loadCourses(id)
         } else {
-            // 不切选中：仅通知 widget 刷新（observeAllTables 会带回新表，但不切 selectedTableId）
         }
-        // 通知 widget
         try {
             com.imsx3d.classy.widget.WidgetUpdater.notifyDataChanged(
                 com.imsx3d.classy.SleepyApp.get()
@@ -325,7 +325,6 @@ class ScheduleViewModel(
         return id
     }
 
-    /** issue#40: 修改共享时间节次表内容 — 全部绑定课表立即生效, 课程行零改动 */
     fun updatePeriodTableContent(table: com.imsx3d.classy.data.entity.PeriodTableEntity) {
         viewModelScope.launch {
             repo.savePeriodTable(table)
@@ -335,26 +334,29 @@ class ScheduleViewModel(
     suspend fun awaitUpdatePeriodTableContent(table: com.imsx3d.classy.data.entity.PeriodTableEntity) =
         repo.savePeriodTable(table)
 
-    suspend fun saveTableEditor(draft: TimeTableEntity, targetPeriodId: Long?) =
+    suspend fun saveTableEditor(draft: TimeTableEntity, targetPeriodId: Long?) {
         repo.saveTableEditor(draft, targetPeriodId)
+        runCatching { java.time.LocalDate.parse(draft.startDate).toEpochDay() }.getOrNull()?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.let {
+            com.imsx3d.classy.diagnostics.Diagnostics.record(com.imsx3d.classy.diagnostics.DiagnosticEvent.SETTING,
+                com.imsx3d.classy.diagnostics.DiagnosticField.SETTING to "semester_start",
+                com.imsx3d.classy.diagnostics.DiagnosticField.VALUE to it.toInt())
+        }
+        com.imsx3d.classy.diagnostics.Diagnostics.record(com.imsx3d.classy.diagnostics.DiagnosticEvent.SETTING,
+            com.imsx3d.classy.diagnostics.DiagnosticField.SETTING to "semester_weeks",
+            com.imsx3d.classy.diagnostics.DiagnosticField.VALUE to draft.maxWeek)
+    }
 
     suspend fun awaitDeleteTable(id: Long) {
         repo.deleteTable(id)
         manualSelectDone = false
     }
 
-    /** issue#40: 换绑课程表的时间节次表(只写 periodTableId, 课程行零改动) */
     fun bindPeriodTable(timeTableId: Long, periodTableId: Long?) {
         viewModelScope.launch { repo.bindPeriodTable(timeTableId, periodTableId) }
     }
 
-    /** issue#40: 复制时间节次表, 返回新副本 id (-1 = 源不存在) */
     suspend fun copyPeriodTable(sourceId: Long): Long = repo.copyPeriodTable(sourceId)
 
-    /**
-     * v1.0.56 T8: 复制作息表预填名 — 原名参与全局唯一名顺延(原名2/3/4…),
-     * 原名本身不占位(复制期间源表仍在, 建议名永远 ≠ 源名, 无需排除源自身)。
-     */
     suspend fun suggestPeriodTableCopyName(sourceId: Long): String? {
         val src = repo.getAllPeriodTables().firstOrNull { it.id == sourceId } ?: return null
         val courseNames = repo.getAllTables().map { it.name }
@@ -364,10 +366,6 @@ class ScheduleViewModel(
         )
     }
 
-    /**
-     * v1.0.56 T8: 按用户确认的名字建副本(编辑弹窗确认后才落库)。
-     * 返回新副本 id; 名字为空回退源名。撞名由调用方先查(guard 已在 repo 层无, UI 层实时标错)。
-     */
     suspend fun copyPeriodTableAs(sourceId: Long, newName: String): Long {
         val src = repo.getPeriodTable(sourceId) ?: return -1L
         val courseNames = repo.getAllTables().map { it.name }
@@ -379,22 +377,14 @@ class ScheduleViewModel(
         return repo.copyPeriodTableAs(sourceId, newName.ifBlank { src.name })
     }
 
-    /** issue#40: 全库课程(保存预览用) — 预览须覆盖所有绑定表的课, state.courses 只装当前选中表 */
     suspend fun getAllCourses(): List<com.imsx3d.classy.data.entity.CourseEntity> = repo.getAllCourses()
 
-    /** issue#40: 删除时间节次表(被引用时 false, UI 提示先改绑) */
     suspend fun deletePeriodTable(id: Long): Boolean = repo.deletePeriodTable(id)
 
-    /**
-     * issue#40: 丢弃一个从未保存过的新建时间节次表(创建即落库的残留清理)。
-     * 与课表侧 [discardNewTable] 同语义 — 用户在编辑页点了返回(=放弃), 该空行
-     * 不应遗留在管理页列表里。丢弃不走删除守卫(刚建的表不可能有绑定)。
-     */
-    fun discardNewPeriodTable(id: Long) {
-        viewModelScope.launch { repo.deletePeriodTable(id) }
+    suspend fun discardNewPeriodTable(id: Long) {
+        check(repo.deletePeriodTable(id))
     }
 
-    /** issue#40: 新建空白时间节次表 */
     suspend fun insertPeriodTable(
         name: String,
         timeJson: String = com.imsx3d.classy.util.TimeTableUtils.DEFAULT_TIME_JSON,
@@ -407,10 +397,6 @@ class ScheduleViewModel(
         )
     )
 
-    /**
-     * v1.0.56 T7: 新建作息表(自动唯一命名) — 全局唯一名(课表∪作息表)顺延,
-     * 空 name 走默认名「新建作息表」参与顺延。新建入口(管理页卡/管理页按钮)统一走这里。
-     */
     suspend fun insertPeriodTableWithUniqueName(
         name: String,
         defaultName: String,
@@ -426,17 +412,14 @@ class ScheduleViewModel(
         return insertPeriodTable(unique, timeJson, nodesPerDay, smartConfigJson)
     }
 
-    /** v1.0.56 T9: 全局唯一名预填用 — 一次性取全部课表名 */
     suspend fun getAllTableNamesOnce(): List<String> = repo.getAllTables().map { it.name }
 
-    /** v1.0.56 T9: 全局唯一名预填用 — 一次性取全部作息表名 */
     suspend fun getAllPeriodTableNamesOnce(): List<String> = repo.getAllPeriodTables().map { it.name }
 
     fun updateTable(table: TimeTableEntity) {
         viewModelScope.launch { repo.updateTable(table) }
     }
 
-    /** issue#28 P3: 保存课表编辑 — timeJson 变更时课程节次按绝对时间自适应 */
     fun updateTableRemappingCourses(table: TimeTableEntity) {
         viewModelScope.launch { repo.updateTableRemappingCourses(table) }
     }
@@ -448,26 +431,21 @@ class ScheduleViewModel(
         }
     }
 
-    /** Discard a newly-created table that was never saved by the user.
-     *  Deletes the table and reverts selection to the previous default table. */
-    fun discardNewTable(newId: Long, fallbackId: Long?) {
-        viewModelScope.launch {
+    suspend fun discardNewTable(newId: Long, fallbackId: Long?) {
+        val targetId = repo.atomicEdit {
             repo.deleteTable(newId)
-            // The observeAllTables flow will re-emit; ensure selectedTableId falls back
-            // to the previous default table (or first remaining table).
-            manualSelectDone = false
-            val remaining = repo.observeAllTables().first().filter { it.id != newId }
-            val targetId = fallbackId?.takeIf { id -> remaining.any { it.id == id } }
-                ?: remaining.find { it.isDefault }?.id
-                ?: remaining.firstOrNull()?.id
-            if (targetId != null) {
-                selectTable(targetId)
-            }
+            val remaining = repo.getAllTables()
+            val target = remaining.find { it.id == fallbackId }
+                ?: remaining.find { it.isDefault }
+                ?: remaining.firstOrNull()
+            if (target != null && !target.isDefault) repo.setDefault(target.id)
+            target?.id
         }
+        if (targetId == null) manualSelectDone = false
+        else if (_state.value.selectedTableId != targetId) updateSelectedTable(targetId)
     }
 
     fun changeWeek(week: Int) {
-        // 防呆: 下限 1, 上限 maxWeek — 之前只有下限, 右箭头可以无限翻出学期范围外
         val maxWeek = _state.value.currentTable?.maxWeek ?: 20
         if (week < 1 || week > maxWeek) return
         _state.update { it.copy(selectedWeek = week, weekSelectionManual = true) }
@@ -482,7 +460,6 @@ class ScheduleViewModel(
             now = LocalDateTime.now(),
             courses = current.courses,
             timeJson = table.timeJson,
-            // 同 recalculateWeekDisplay 上方的说明：App 内不做「最近有课日」自动跳转，只喂小组件。
             enabled = false,
                 transfers = com.imsx3d.classy.util.AppPrefs.getHolidayTransfers(com.imsx3d.classy.SleepyApp.get(), table.id)
         )
@@ -491,28 +468,23 @@ class ScheduleViewModel(
             it.copy(
                 currentWeek = context.actualWeek,
                 weekDisplayContext = context,
+                weekDisplayTableId = table.id,
+                weekDisplayStartDate = table.startDate,
+                weekDisplayMaxWeek = table.maxWeek,
                 selectedWeek = selected
             )
         }
     }
 
-    /**
-     * v7.10.16 撤回最近一次数据改动(导入/加课/编辑/删课/删表/建表...)。
-     * 返回 false = 没有可撤回的操作(调用方 toast 提示)。
-     */
     suspend fun undoLastChange(): Boolean {
         val ok = repo.restoreLastSnapshot()
-        if (ok) manualSelectDone = false   // 恢复后选中态交回 default 表
+        if (ok) manualSelectDone = false
         return ok
     }
 
-    /**
-     * 取消最近一次撤回(单级 redo)。
-     * 返回 false = 没有可取消的撤回(调用方 toast 提示)。
-     */
     suspend fun redoLastUndo(): Boolean {
         val ok = repo.redoLastUndo()
-        if (ok) manualSelectDone = false   // 恢复后选中态交回 default 表(与 undo 同语义)
+        if (ok) manualSelectDone = false
         return ok
     }
 
@@ -524,10 +496,6 @@ class ScheduleViewModel(
         _state.update { it.copy(showCourseDialog = false) }
     }
 
-    /**
-     * issue#44: 设置页保存调休映射后, 通知 VM 重新拉当前表的映射。
-     * 现有 courses 列表不需重查, 只需刷新 dayFor() 的真源, 一次 reload 即生效。
-     */
     fun refreshTransfer() {
         val id = _state.value.selectedTableId ?: return
         _state.update { it.copy(transfers = AppPrefs.getHolidayTransfers(SleepyApp.get(), id)) }
@@ -546,7 +514,7 @@ class ScheduleViewModel(
     fun addEmptyCourse() {
         viewModelScope.launch {
             val tableId = _state.value.selectedTableId
-                ?: createEmptyTable()  // 没课表就先生成一张，再加课
+                ?: createEmptyTable()
             val empty = CourseEntity(
                 groupId = java.util.UUID.randomUUID().toString(),
                 tableId = tableId,

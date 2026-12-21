@@ -1,11 +1,11 @@
 package com.imsx3d.classy.util
 
-/**
- * 远端 release 信息(纯数据,不含 Android 依赖,可单测)。
- *
- * [isUpdateAvailable] 由 [parseReleaseJson] 根据版本比较 + force flag 算出。
- * 调用方(UpdateManager)据它决定弹窗 vs Toast。
- */
+internal data class ApkIdentity(val packageName: String, val version: String, val code: Long, val signers: Set<String>) {
+    fun isUpgradeOf(installed: ApkIdentity, expectedVersion: String): Boolean =
+        packageName == installed.packageName && signers.isNotEmpty() && signers == installed.signers &&
+            code > installed.code && version == expectedVersion && VersionUtils.compare(version, installed.version) > 0
+}
+
 data class UpdateInfo(
     val version: String,
     val changelog: String,
@@ -20,50 +20,71 @@ fun isValidDownloadUrl(url: String): Boolean = runCatching {
     uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null
 }.getOrDefault(false)
 
-private const val FORCE_FLAG = "SLEEPY_FORCE_UPDATE=true"
+enum class UpdateChannel {
+    Stable, Preview;
 
-/** 镜像下载前缀 — 目录结构与 github.com 1:1, 直接字符串替换即可改写。
- *
- *  仓库路径 (owner/name) 一律取自 [AppIdentity.REPO_SLUG]，与 UpdateManager 同源 ——
- *  换仓库时只改 AppIdentity 一处，不会出现"信息源换了、下载改写还认着旧路径"的错配。 */
+    companion object {
+        fun defaultFor(version: String) = if ("-preview." in version) Preview else Stable
+    }
+}
+
+private val releaseTag = Regex("""v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-preview\.[1-9][0-9]*)?""")
+
+private fun UpdateChannel.accepts(tag: String, prerelease: Boolean): Boolean {
+    if (!releaseTag.matches(tag)) return false
+    val preview = "-preview." in tag
+    return if (preview) this == UpdateChannel.Preview else !prerelease
+}
+
 private const val MIRROR_HOST = "https://gh.qdp.qzz.io"
 private const val GITHUB_DOWNLOAD_HOST = "https://github.com"
 private const val DOWNLOAD_PATH = "releases/download/"
 
-/**
- * 解析 GitHub releases/latest 的 JSON 为 [UpdateInfo](纯函数,无 IO)。
- *
- * [abi] 形如 "arm64-v8a" / "armeabi-v7a" / "x86_64",用于挑对应 asset。
- * 找不到对应 asset 时 downloadUrl 返回空串，canDownload=false，界面只提供发布页。
- *
- * 镜像改写(2026-09-05 用户报障): api.github.com 可达 ≠ github.com 资产可达 —
- * 信息拉到了、下载 15s 超时。browser_download_url 指向 github.com 的,
- * 一律改写到镜像 (目录 1:1), 下载失败时由 [toDirectGithubUrl] 还原直连兜底。
- */
-fun parseReleaseJson(json: String, currentVersion: String, abi: String): UpdateInfo {
-    val release = org.json.JSONObject(json)
-    val version = release.optString("tag_name").removePrefix("v")
-    val body = release.optString("body")
-    val assetName = "app-$abi-release.apk"
-    val downloadUrl = release.optJSONArray("assets")?.let { assets ->
-        (0 until assets.length()).map { assets.getJSONObject(it) }
-            .firstOrNull { it.optString("name") == assetName }
-            ?.optString("browser_download_url")?.takeIf(::isValidDownloadUrl)
-            ?.toMirrorDownloadUrl()
-    } ?: ""
-    val force = body.contains(FORCE_FLAG)
-    val isUpdateAvailable = force ||
-        VersionUtils.compare(version.ifBlank { "0" }, currentVersion) > 0
-    return UpdateInfo(version, body, downloadUrl, isUpdateAvailable)
+internal fun selectRelease(
+    releases: Sequence<org.json.JSONObject>, currentVersion: String, abi: String, channel: UpdateChannel
+): UpdateInfo {
+    val release = releases.filter {
+        !it.optBoolean("draft") && channel.accepts(it.optString("tag_name"), it.optBoolean("prerelease"))
+    }.maxWithOrNull { a, b -> VersionUtils.compare(a.getString("tag_name"), b.getString("tag_name")) }
+        ?: return UpdateInfo(currentVersion, "", "", false)
+    val version = release.getString("tag_name").removePrefix("v")
+    val assets = release.optJSONArray("assets")
+    val url = assets?.let {
+        (0 until it.length()).asSequence().mapNotNull(it::optJSONObject)
+            .firstOrNull { asset -> asset.optString("name") == "app-$abi-release.apk" }
+            ?.optString("browser_download_url")?.takeIf(::isValidDownloadUrl)?.toMirrorDownloadUrl()
+    }
+    return UpdateInfo(version, if (release.isNull("body")) "" else release.getString("body"), url.orEmpty(),
+        VersionUtils.compare(version, currentVersion) > 0)
 }
 
-/** github.com 下载地址 → 镜像地址; 非本仓库下载路径原样返回。 */
+internal fun mirrorUpdate(html: String, current: String, abi: String, channel: UpdateChannel): UpdateInfo {
+    val doc = org.jsoup.Jsoup.parse(html, GITHUB_DOWNLOAD_HOST)
+    val prefix = "/${AppIdentity.REPO_SLUG}/releases/tag/"
+    val entries = doc.select("section").ifEmpty { listOf(doc) }
+    val candidates = entries.mapNotNull { section ->
+        val link = section.selectFirst("a[href^=$prefix]") ?: return@mapNotNull null
+        val tag = link.attr("href").removePrefix(prefix)
+        val labels = section.select(".Label").eachText()
+        if (labels.any { it.equals("Draft", true) } ||
+            !channel.accepts(tag, labels.any { it.equals("Pre-release", true) })) return@mapNotNull null
+        tag to section
+    }
+    require(doc.selectFirst("a[href^=$prefix]") != null)
+    val (tag, section) = candidates.maxWithOrNull { a, b -> VersionUtils.compare(a.first, b.first) }
+        ?: return UpdateInfo(current, "", "", false)
+    val path = "/${AppIdentity.REPO_SLUG}/${DOWNLOAD_PATH}$tag/app-$abi-release.apk"
+    val url = section.select("a[href]").firstOrNull { it.attr("href") in listOf(path,
+        GITHUB_DOWNLOAD_HOST + path, MIRROR_HOST + path) }?.absUrl("href").orEmpty().toMirrorDownloadUrl()
+    val version = tag.removePrefix("v")
+    return UpdateInfo(version, parseMirrorPage(section.html()), url, VersionUtils.compare(version, current) > 0)
+}
+
 private fun String.toMirrorDownloadUrl(): String =
     if (startsWith("$GITHUB_DOWNLOAD_HOST/${AppIdentity.REPO_SLUG}/$DOWNLOAD_PATH"))
         replacePrefix(GITHUB_DOWNLOAD_HOST, MIRROR_HOST)
     else this
 
-/** 镜像下载地址 → github.com 直连(下载失败的回退); 其余原样返回。 */
 fun toDirectGithubUrl(url: String): String = when {
     url.startsWith("$MIRROR_HOST/${AppIdentity.REPO_SLUG}/$DOWNLOAD_PATH") ->
         url.replacePrefix(MIRROR_HOST, GITHUB_DOWNLOAD_HOST)
@@ -73,18 +94,7 @@ fun toDirectGithubUrl(url: String): String = when {
 private fun String.replacePrefix(prefix: String, replacement: String): String =
     replacement + substring(prefix.length)
 
-/**
- * 从镜像 release 页 HTML 提取 changelog,转成 Markdown。
- *
- * GitHub release 页把正文放在 <div class="markdown-body ..."> 里(渲染后的 HTML)。
- * 取第一个 markdown-body 块,做块级/行内两级转换回 Markdown。
- * 找不到块(页面 404/结构变化)返回空串,调用方回退到"看不到更新内容"而不是崩。
- *
- * 已知局限:markdown-body 内嵌套 <div>(如 <details>)会在第一个 </div> 被截断。
- * 纯文本+列表的 release notes(本项目的情况)不受影响。
- */
-fun parseMirrorPage(pageHtml: String, tag: String): String {
-    // 只认含 markdown-body 的 div 开标签(GitHub 固定写法,前面可能带 data-* 属性)
+fun parseMirrorPage(pageHtml: String): String {
     val open = Regex("""<div\b[^>]*class="[^"]*markdown-body[^"]*"[^>]*>""")
         .find(pageHtml) ?: return ""
     val rest = pageHtml.substring(open.range.last + 1)
@@ -93,10 +103,8 @@ fun parseMirrorPage(pageHtml: String, tag: String): String {
     return htmlToMarkdown(rest.substring(0, close)).trim()
 }
 
-/** 块级 + 行内两级 HTML→Markdown。只覆盖 GitHub release notes 用到的标签。 */
 private fun htmlToMarkdown(html: String): String {
     var s = html
-    // 块级:标题、列表项、段落 → 前缀 + 换行
     s = Regex("""<h([1-6])[^>]*>(.*?)</h\1>""", RegexOption.DOT_MATCHES_ALL).replace(s) { m ->
         val hashes = "#".repeat(m.groupValues[1].toInt())
         "\n\n$hashes ${m.groupValues[2].trim()}\n\n"
@@ -108,7 +116,6 @@ private fun htmlToMarkdown(html: String): String {
     s = Regex("""<p[^>]*>(.*?)</p>""", RegexOption.DOT_MATCHES_ALL).replace(s) { m ->
         "\n\n${m.groupValues[1].trim()}\n\n"
     }
-    // 行内:加粗、斜体、代码、链接(链接必须在其它行内标签之后,避免 href 里的 ** 被误转)
     s = Regex("""<(strong|b)[^>]*>(.*?)</\1>""", RegexOption.DOT_MATCHES_ALL).replace(s) { m ->
         "**${m.groupValues[2].trim()}**"
     }
@@ -121,10 +128,8 @@ private fun htmlToMarkdown(html: String): String {
     s = Regex("""<a\b[^>]*href="([^"]*)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).replace(s) { m ->
         "[${m.groupValues[2].trim()}](${m.groupValues[1]})"
     }
-    // 剥掉剩余任何标签(div/span/hr/br/img/svg...),保留文本
     s = Regex("""<[^>]+>""").replace(s, "")
     s = decodeEntities(s)
-    // 压掉多余空行(转换产生的 \n\n\n... 收敛到最多两个)
     return s.replace(Regex("""\n{3,}"""), "\n\n")
 }
 

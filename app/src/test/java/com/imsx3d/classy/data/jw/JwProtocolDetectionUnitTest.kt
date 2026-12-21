@@ -6,19 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * T6 关键边界直断言(独立文件,便于 gradle 单跑)
- */
 class JwProtocolDetectionUnitTest {
 
-    // ============ URL 层边界 ============
 
     @Test
     fun `URL 含 qz 子串但 jwglxt 路径命中时不误判强智`() {
-        // qzu.example.edu.cn 是"泉州/黔南/庆阳"等高校常用子域,不能因 qz 误判
         assertEquals(JwProtocol.TYPE_ZF_NEW,
             JwImportViewModel.detectProtocolFromUrlForTest("https://qzu.example.edu.cn/jwglxt/xtgl/login_slogin.html"))
-        // 更极端: qz + jsxsd 同时存在,jwglxt 优先(jwglxt 在 when 链前段)
         assertEquals(JwProtocol.TYPE_ZF_NEW,
             JwImportViewModel.detectProtocolForTest(html = "", url = "https://qz.example.edu.cn/jwglxt/"))
     }
@@ -32,15 +26,12 @@ class JwProtocolDetectionUnitTest {
 
     @Test
     fun `byxt BUAA 新本研教务路由到 NEU 协议族`() {
-        // 2026-09-19: byxt.buaa.edu.cn = 金智 jwapp homeapp (9 仓 cross-verified),
-        // 协议与东北大学同族; 旧 jwxt.buaa.edu.cn iEAS 走 ②b 不受影响
         assertEquals(JwProtocol.TYPE_NEU,
             JwImportViewModel.detectProtocolFromUrlForTest(
                 "https://byxt.buaa.edu.cn/jwapp/sys/homeapp/index.do"))
         assertEquals(JwProtocol.TYPE_NEU,
             JwImportViewModel.detectProtocolFromUrlForTest(
                 "https://byxt.buaa.edu.cn/jwapp/sys/homeapp/home/index.html"))
-        // 不带 /jwapp/ 路径的裸入口也命中 (host 锚点)
         assertEquals(JwProtocol.TYPE_NEU,
             JwImportViewModel.detectProtocolFromUrlForTest("https://byxt.buaa.edu.cn/"))
     }
@@ -72,7 +63,6 @@ class JwProtocolDetectionUnitTest {
 
     @Test
     fun `裸 urp host 不再钉死 URP_NEW`() {
-        // 修复前: u.contains("urp") → URP_NEW。修复后: null(让 HTML/tryAllParsers 接管)
         assertNull(JwImportViewModel.detectProtocolFromUrlForTest("https://urp.cqupt.edu.cn/courseTable/show"))
         assertNull(JwImportViewModel.detectProtocolFromUrlForTest("https://urpjw.example.edu.cn/some/path"))
     }
@@ -81,7 +71,6 @@ class JwProtocolDetectionUnitTest {
     fun `xkAction_do 命中老 URP`() {
         assertEquals(JwProtocol.TYPE_URP,
             JwImportViewModel.detectProtocolFromUrlForTest("https://222.194.15.1/xkAction.do?actionType=6"))
-        // 大小写归一化
         assertEquals(JwProtocol.TYPE_URP,
             JwImportViewModel.detectProtocolFromUrlForTest("https://BKJW.EXAMPLE.EDU.CN/XKACTION.DO"))
     }
@@ -123,17 +112,14 @@ class JwProtocolDetectionUnitTest {
 
     @Test
     fun `纯域名不含路径的学校 URL 多数返回 null`() {
-        // 这些必须返回 null 走 HTML/tryAllParsers 兜底,不能凭空猜协议
         assertNull(JwImportViewModel.detectProtocolFromUrlForTest("http://jwgl.sdust.edu.cn/"))
         assertNull(JwImportViewModel.detectProtocolFromUrlForTest("https://jwc.lyu.edu.cn/"))
     }
 
-    // ============ HTML 层边界 ============
 
     @Test
     fun `BNUZ 登录页 __VIEWSTATE 不被老正方误吸`() {
         val html = File("src/test/resources/jw_fixtures/detection-pages/bnuz-es-login.html").readText()
-        // bnuz 登录页 form action="default.aspx" + __VIEWSTATE + 无 default2.aspx
         assertEquals(JwProtocol.TYPE_BNUZ,
             JwImportViewModel.detectProtocolFromHtmlForTest(html))
     }
@@ -147,8 +133,6 @@ class JwProtocolDetectionUnitTest {
 
     @Test
     fun `BNUZ + default2 同页不被误判`() {
-        // 混合页: __VIEWSTATE + action="default.aspx" + default2.aspx 提示
-        // 走 zf(因为 default2.aspx 是老正方专属)
         val html = """<html><head><title>欢迎使用正方教务管理系统</title></head>
             <body><form action="default.aspx"><input name="__VIEWSTATE"/></form>
             <!-- deprecated: default2.aspx --></body></html>"""
@@ -164,10 +148,8 @@ class JwProtocolDetectionUnitTest {
             <input type="hidden" name="__VIEWSTATE" value="..."/></head>
             <body>正方软件股份有限公司 版本 V-8.0.0</body></html>
         """.trimIndent()
-        // URL 明确 jwglxt → zf_new 优先,不查 HTML 的 __VIEWSTATE
         assertEquals(JwProtocol.TYPE_ZF_NEW,
             JwImportViewModel.detectProtocolForTest(html, "https://example.edu.cn/jwglxt/xtgl/login_slogin.html"))
-        // URL 是老正方 → zf 优先,不查 HTML 的 zftal-ui
         assertEquals(JwProtocol.TYPE_ZF,
             JwImportViewModel.detectProtocolForTest(html, "https://jw.example.edu.cn/xskbcx.aspx"))
     }
@@ -192,7 +174,6 @@ class JwProtocolDetectionUnitTest {
             "https://cas.example.edu.cn/authserver/login?service=foo"))
     }
 
-    // ============ 诊断 API ============
 
     @Test
     fun `hitFeatures 返回所有命中的指纹`() {

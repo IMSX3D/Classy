@@ -7,48 +7,143 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.util.AtomicFile
+import com.imsx3d.classy.ui.classy.background.ImageBackgroundPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.RandomAccessFile
+import java.util.UUID
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.ensureActive
 
-/** A bounded private copy: no retained provider permission, remote URL or full-size decode. */
 object ScheduleBackgroundStore {
     private val mutex = Mutex()
+    internal val updateLock = Any()
+    private var committedPendingCleanup = false
+    internal var recoveryFactory: (Context) -> BackgroundImportRecovery = { BackgroundImportRecovery(it) }
     val revision = MutableStateFlow(0L)
     fun file(context: Context) = File(context.filesDir, "schedule-background.jpg")
 
-    suspend fun import(context: Context, uri: Uri) = withContext(Dispatchers.IO) {
+    private val studioImageName = Regex("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\.jpg")
+    private fun studioImages(context: Context) = File(context.filesDir, "studio-images")
+    internal fun hasStudioImages(context: Context) = studioImages(context).isDirectory
+
+    internal fun resolveImage(context: Context, reference: String?): File? = when {
+        reference == file(context).name -> file(context)
+        reference != null && studioImageName.matches(reference) -> File(studioImages(context), reference)
+        else -> null
+    }?.takeIf { it.isFile && it.length() > 0L }
+
+    internal fun pruneStudioImages(context: Context, retained: Set<String>) = synchronized(updateLock) {
+        val directory = studioImages(context)
+        directory.listFiles()?.forEach { file ->
+            if (file.name !in retained && (studioImageName.matches(file.name) ||
+                    file.name.startsWith(".pending-") && file.name.endsWith(".tmp"))) file.delete()
+        }
+        directory.delete()
+        Unit
+    }
+
+    internal suspend fun <T> stageStudioImage(context: Context, uri: Uri, publish: (String) -> T): T = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val source = File.createTempFile("wallpaper-", ".source", context.cacheDir)
-            var decoded: Bitmap? = null
-            var oriented: Bitmap? = null
-            try {
-                context.contentResolver.openInputStream(uri).use { input ->
-                    requireNotNull(input)
-                    source.outputStream().use { output ->
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 20 * 1024 * 1024) { "image too large" }
-                            output.write(buffer, 0, count)
+            withPreparedImage(context, uri) { bitmap ->
+                synchronized(updateLock) {
+                    val directory = studioImages(context)
+                    check(directory.isDirectory || directory.mkdir())
+                    val reference = "${UUID.randomUUID()}.jpg"
+                    val target = File(directory, reference)
+                    val pending = File.createTempFile(".pending-", ".tmp", directory)
+                    try {
+                        writeImage(bitmap, pending)
+                        check(!target.exists() && pending.renameTo(target)) { "Could not stage image" }
+                        publish(reference)
+                    } finally {
+                        pending.delete()
+                    }
+                }
+            }
+        }
+    }
+
+    internal fun recover(context: Context) = synchronized(updateLock) {
+        val alreadyPublished = committedPendingCleanup
+        val complete = recoveryFactory(context).recover(preferCommitted = alreadyPublished)
+        if (complete && !alreadyPublished) revision.value++
+        if (alreadyPublished) committedPendingCleanup = false
+    }
+
+    enum class ImportResult { Imported, ImportedPendingCleanup }
+
+    suspend fun import(context: Context, uri: Uri): ImportResult = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            recover(context)
+            withPreparedImage(context, uri) { result ->
+                synchronized(updateLock) {
+                    recover(context)
+                    val recovery = recoveryFactory(context)
+                    val plan = ImageBackgroundPreferences.prepareImport(context, file(context).name)
+                    try {
+                        writeImage(result, recovery.candidate)
+                        recovery.replace(plan)
+                        committedPendingCleanup = true
+                        revision.value++
+                        try {
+                            recovery.finish()
+                            committedPendingCleanup = false
+                            ImportResult.Imported
+                        } catch (_: Exception) {
+                            ImportResult.ImportedPendingCleanup
                         }
+                    } catch (failure: Exception) {
+                        runCatching { recovery.cleanIfUnregistered() }.exceptionOrNull()?.let(failure::addSuppressed)
+                        throw failure
+                    }
+                }
+            }
+        }
+    }
+
+    private fun writeImage(bitmap: Bitmap, file: File) {
+        file.outputStream().use { stream ->
+            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream))
+            stream.fd.sync()
+        }
+    }
+
+    private suspend fun <T> withPreparedImage(context: Context, uri: Uri, use: (Bitmap) -> T): T {
+        val temporary = File.createTempFile("wallpaper-", ".source", context.cacheDir)
+        var decoded: Bitmap? = null
+        var oriented: Bitmap? = null
+        try {
+            return RandomAccessFile(temporary, "rw").use { source ->
+                check(temporary.delete())
+                requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 20 * 1024 * 1024) { "image too large" }
+                        source.write(buffer, 0, count)
                     }
                 }
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(source.path, bounds)
+                source.seek(0L)
+                BitmapFactory.decodeFileDescriptor(source.fd, null, bounds)
                 require(bounds.outWidth > 0 && bounds.outHeight > 0) { "invalid image" }
                 var sample = 1
                 while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
-                val bitmap = requireNotNull(BitmapFactory.decodeFile(source.path,
+                source.seek(0L)
+                val bitmap = requireNotNull(BitmapFactory.decodeFileDescriptor(source.fd, null,
                     BitmapFactory.Options().apply { inSampleSize = sample }))
                 decoded = bitmap
-                val exif = runCatching { ExifInterface(source.path).getAttributeInt(
+                source.seek(0L)
+                val exif = runCatching { ExifInterface(source.fd).getAttributeInt(
                     ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }.getOrDefault(1)
                 val matrix = Matrix().apply {
                     when (exif) {
@@ -63,22 +158,23 @@ object ScheduleBackgroundStore {
                 }
                 val result = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
                 oriented = result
-                val atomic = AtomicFile(file(context))
-                val stream = atomic.startWrite()
-                try {
-                    check(result.compress(Bitmap.CompressFormat.JPEG, 90, stream))
-                    atomic.finishWrite(stream)
-                } catch (e: Exception) { atomic.failWrite(stream); throw e }
-                revision.value++
-            } finally {
-                if (oriented !== decoded) oriented?.recycle()
-                decoded?.recycle()
-                source.delete()
+                coroutineContext.ensureActive()
+                use(result)
             }
+        } finally {
+            if (oriented !== decoded) oriented?.recycle()
+            decoded?.recycle()
+            temporary.delete()
         }
     }
 
     suspend fun clear(context: Context) = withContext(Dispatchers.IO) {
-        mutex.withLock { AtomicFile(file(context)).delete(); revision.value++ }
+        mutex.withLock {
+            synchronized(updateLock) {
+                recover(context)
+                AtomicFile(file(context)).delete()
+                revision.value++
+            }
+        }
     }
 }

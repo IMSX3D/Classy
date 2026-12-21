@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="u13_cancel">取消</string>
+    <string name="u13_back">返回</string>
+    <string name="u13_save">保存</string>
+    <string name="u13_done">完成</string>
+    <string name="u13_retry">重试</string>
+    <string name="u13_working">处理中…</string>
+    <string name="u13_failed">没能完成，再试一次</string>
+    <string name="u13_interrupted">操作已中断，请核对结果后重试</string>
+    <string name="u13_discard_title">放弃修改？</string>
+    <string name="u13_discard">放弃修改</string>
+    <string name="u13_content_detent">按内容</string>
+</resources>

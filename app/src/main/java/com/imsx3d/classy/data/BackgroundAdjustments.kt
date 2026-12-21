@@ -2,7 +2,6 @@ package com.imsx3d.classy.data
 
 import android.content.Context
 
-/** Values affect the wallpaper layer only. Older installs retain their original appearance. */
 data class BackgroundAdjustments(
     val visibility: Float = .18f,
     val softness: Float = 0f,
@@ -21,12 +20,14 @@ data class BackgroundAdjustments(
             return BackgroundAdjustments(p.getFloat("visibility", .18f), p.getFloat("softness", 0f),
                 p.getFloat("saturation", 1f), p.getFloat("horizontal", .5f), p.getFloat("vertical", .5f)).bounded()
         }
-        fun save(context: Context, value: BackgroundAdjustments) {
+        fun save(context: Context, value: BackgroundAdjustments) = synchronized(ScheduleBackgroundStore.updateLock) {
+            ScheduleBackgroundStore.recover(context)
             val v = value.bounded()
             prefs(context).edit().putFloat("visibility", v.visibility).putFloat("softness", v.softness)
                 .putFloat("saturation", v.saturation).putFloat("horizontal", v.horizontal)
                 .putFloat("vertical", v.vertical).apply()
             ScheduleBackgroundStore.revision.value++
+            Unit
         }
     }
 }

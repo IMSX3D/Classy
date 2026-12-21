@@ -8,12 +8,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * issue#23 非常规校验 / 保存路径契约:
- *  - validateCourseDraft 是私有函数,真实拦截由 UI 在 save 前执行
- *  - 此处聚焦可在 JVM 单测直接验证的「保存时串接 insertEdgeNode」契约 —
- *    这是边缘节次真正落到 timeJson 的唯一路径,必须有回归测试守护
- */
 class IrregularValidationTest {
 
     private fun dummyTable(timeJson: String = TimeTableUtils.DEFAULT_TIME_JSON) =

@@ -21,12 +21,10 @@ class JwParserFixtureTest {
         val id: String,
         val source: String,
         val factory: (String) -> JwParser,
-        /** expected 课程数 (防手抄漂移的自洽闸用; 真九字段断言仍读 expected.json) */
         val expectedCount: Int,
     )
 
     private val caseTable: List<Case> = listOf(
-        // ---- 老正方 (zf / zf_1) ----
         Case("zf-old-standard",  "zf-old-table1/standard_single_course.html",                 ::JwOldZfParser, 2),
         Case("zf-old-multi",     "zf-old-table1/standard_multi_course.html",                  ::JwOldZfParser, 5),
         Case("zf-old-property",  "zf-old-table1/property_row_extended.html",                  ::JwOldZfParser, 4),
@@ -35,10 +33,9 @@ class JwParserFixtureTest {
         Case("zf-old-node-override", "zf-old-variants/course_property_with_node_override.html", ::JwOldZfParser, 3),
         Case("zf-old-blacktab",  "zf-old-variants/blacktab_merged_node_header.html",          ::JwOldZfParser, 3),
         Case("zf-old-zf1", "zf-old-variants/zf_1_space_separated.html",
-             factory = { JwOldZfParser(it, 1) }, expectedCount = 3),  // zf_1 必须 type=1
+             factory = { JwOldZfParser(it, 1) }, expectedCount = 3),
         Case("zf-old-empty",     "zf-old-table1/empty_table.html",                            ::JwOldZfParser, 0),
         Case("zf-old-login",     "zf-old-table1/login_page.html",                             ::JwOldZfParser, 0),
-        // ---- 新版正方 (zf_new) ----
         Case("zf-new-kblist-range",  "zf-new-kblist/kblist_range_sections.json",              ::JwNewZfParser, 5),
         Case("zf-new-kblist-sd",     "zf-new-kblist/kblist_single_double_weeks.json",         ::JwNewZfParser, 2),
         Case("zf-new-kblist-bitmap", "zf-new-kblist/kblist_bitmap_and_extremes.json",         ::JwNewZfParser, 3),
@@ -52,8 +49,7 @@ class JwParserFixtureTest {
         Case("zf-new-grid-empty",    "zf-new-html/grid_empty_semester.html",                  ::JwNewZfParser, 0),
         Case("zf-new-grid-missing",  "zf-new-html/grid_missing_fields.html",                  ::JwNewZfParser, 0),
         Case("zf-new-login",         "zf-new-html/login_page.html",                           ::JwNewZfParser, 0),
-        // ---- 强智全家 (qz / qz_crazy / qz_br / qz_with_node / qz_old) ----
-        Case("qz-base-teacher",      "qz-base-crazy/edge_teacher_attr.html",                  ::JwQzCrazyParser, 2),  // fixture _doc: 适用 JwQzCrazyParser
+        Case("qz-base-teacher",      "qz-base-crazy/edge_teacher_attr.html",                  ::JwQzCrazyParser, 2),
         Case("qz-crazy-normal",      "qz-base-crazy/normal_grid.html",                        ::JwQzCrazyParser, 7),
         Case("qz-crazy-nohdr",       "qz-base-crazy/normal_grid_no_header.html",              ::JwQzCrazyParser, 4),
         Case("qz-crazy-comma",       "qz-base-crazy/edge_comma_weeks.html",                   ::JwQzCrazyParser, 9),
@@ -66,7 +62,6 @@ class JwParserFixtureTest {
         Case("qz-old-normal",        "qz-old/timetable_kbtable_normal.html",                  ::JwOldQzParser, 5),
         Case("qz-old-hidden",        "qz-old/timetable_kbtable_hidden.html",                  ::JwOldQzParser, 1),
         Case("qz-old-empty",         "qz-old/timetable_kbtable_empty.html",                   ::JwOldQzParser, 0),
-        // ---- 青果/乘方 (cf) ----
         Case("cf-typical",  "cf-chengfang/typical_two_courses.html",     ::JwChengFangParser, 2),
         Case("cf-sd",       "cf-chengfang/single_double_weeks.html",     ::JwChengFangParser, 2),
         Case("cf-multi",    "cf-chengfang/multi_segment_weeks.html",     ::JwChengFangParser, 4),
@@ -74,7 +69,6 @@ class JwParserFixtureTest {
         Case("cf-missing",  "cf-chengfang/missing_fields.html",          ::JwChengFangParser, 3),
         Case("cf-empty",    "cf-chengfang/empty_timetable.html",         ::JwChengFangParser, 0),
         Case("cf-login",    "cf-chengfang/login_page_no_kbxx.html",      ::JwChengFangParser, 0),
-        // ---- 北大 (pku) / 北师珠 (bnuz) ----
         Case("pku-normal",  "pku-bnuz/pku_normal.html",             ::JwPekingParser, 3),
         Case("pku-sd",      "pku-bnuz/pku_single_double_week.html", ::JwPekingParser, 2),
         Case("pku-missing", "pku-bnuz/pku_missing_fields.html",     ::JwPekingParser, 2),
@@ -84,17 +78,14 @@ class JwParserFixtureTest {
         Case("bnuz-missing", "pku-bnuz/bnuz_missing_fields.html",   ::JwBnuzParser, 1),
         Case("bnuz-empty",   "pku-bnuz/bnuz_empty.html",            ::JwBnuzParser, 0),
         Case("bnuz-login",   "pku-bnuz/bnuz_login.html",            ::JwBnuzParser, 0),
-        // ---- 湖南科技大学 (hnust) ----
         Case("hnust-hidden", "hnust-urp/hnust_kbtable_hidden_div.html", ::JwHnustParser, 6),
         Case("hnust-empty",  "hnust-urp/hnust_empty_kbtable.html",      ::JwHnustParser, 0),
         Case("hnust-login",  "hnust-urp/hnust_login_page.html",         ::JwHnustParser, 0),
-        // ---- URP (urp) / URP Nova (urp_new) ----
         Case("urp-displaytag", "hnust-urp/urp_displayTag_table.html",           ::JwUrpParser, 4),
         Case("urp-striped",    "hnust-urp/urp_striped_table_trimmed_cols.html", ::JwUrpParser, 2),
         Case("urp-grid",       "hnust-urp/urp_grid_day_node_td_id.html",        ::JwUrpParser, 6),
         Case("urp-empty",      "hnust-urp/urp_grid_empty.html",                 ::JwUrpParser, 0),
         Case("urp-new-courses","detection-pages/urp-new-schedule-courses.html", ::JwNewUrpParser, 3),
-        // ---- 金智 (wisedu) ----
         Case("wisedu-normal",  "wisedu-json/xskcb_normal.json",       ::JwWiseduParser, 5),
         Case("wisedu-missing", "wisedu-json/xskcb_missing_fields.json", ::JwWiseduParser, 3),
         Case("wisedu-empty",   "wisedu-json/xskcb_empty_rows.json",   ::JwWiseduParser, 0),
@@ -146,7 +137,6 @@ class JwParserFixtureTest {
 
     @Test
     fun `expectedCount annotation matches expected json`() {
-        // 防 caseTable 手抄漂移: 表内 expectedCount 必须等于 expected.json 实际条数
         for (c in caseTable) {
             val n = expectedCourses(res(expectedPath(c.source))).size
             assertEquals("${c.id} expectedCount 注记与 expected.json 不符", c.expectedCount, n)
@@ -155,7 +145,6 @@ class JwParserFixtureTest {
 
     @Test
     fun `qz missing kbtable throws recognizable parse exception`() {
-        // T8 契约: #kbtable 不存在 → JwParseException (message 非空, 不再静默空成功)。
         val missing = listOf(
             "qz-base-crazy/missing_kbtable.html",
             "qz-base-crazy/no_kbtable_login.html",
@@ -168,20 +157,17 @@ class JwParserFixtureTest {
                 if (isQzStrictMode()) {
                     fail("QZ 缺表样本 $path 应抛 JwParseException (T8 契约)")
                 }
-                // 兼容模式 (isQzStrictMode()==false): 只要求不产课程
             } catch (e: RuntimeException) {
-                // 期望路径: JwParseException 是 RuntimeException 子类; message 必须可读
                 assertTrue("$path 异常 message 不应为空", !e.message.isNullOrBlank())
             }
         }
     }
 
-    /** T8 严格缺表契约是否已启用: 用"缺表样本抛异常/空列表"的当前行为探测, 不硬编码实现细节 */
     private fun isQzStrictMode(): Boolean = try {
         JwQzParser(res("qz-base-crazy/missing_kbtable.html")).generateCourseList()
-        false // 返回了 → 仍是静默空表模式
+        false
     } catch (e: RuntimeException) {
-        true  // 抛了 → 严格模式
+        true
     }
 
     @Test
@@ -234,7 +220,6 @@ class JwParserFixtureTest {
         assertTrue("caseTable 缺空/边界样本", caseTable.any { it.id in emptyIds && it.expectedCount == 0 })
     }
 
-    // ---------- helpers ----------
     private fun resOrNull(relPath: String): String? =
         JwParserFixtureTest::class.java.classLoader?.getResourceAsStream("jw_fixtures/$relPath")
             ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
@@ -242,11 +227,10 @@ class JwParserFixtureTest {
     private fun res(relPath: String): String =
         requireNotNull(resOrNull(relPath)) { "missing fixture jw_fixtures/$relPath" }
 
-    /** 兼容三种命名: X.expected.json (html/json 去扩展名) 与 wisedu-json 的 X.json.expected.json */
     private fun expectedPath(sourceRel: String): String {
         val dir = sourceRel.substringBeforeLast('/')
         val base = sourceRel.substringAfterLast('/')
-        val stem = base.substringBeforeLast('.')   // X.html / X.json → X
+        val stem = base.substringBeforeLast('.')
         val candidates = listOf(
             "$dir/$stem.expected.json",
             "$dir/$base.expected.json",
@@ -277,7 +261,6 @@ class JwParserFixtureTest {
         }
     }
 
-    /** expected 行 (不用 JwCourse 直接比, 避免依赖其默认值语义) */
     private data class ExpectedCourse(
         val name: String, val day: Int, val startNode: Int, val endNode: Int,
         val startWeek: Int, val endWeek: Int, val type: Int,

@@ -6,9 +6,21 @@
     <string name="reminder_exact_needed">未允许准时提醒，通知可能延迟。请开启“闹钟和提醒”权限。</string>
     <string name="reminder_allow_exact">允许准时提醒</string>
     <string name="reminder_quiet_mode">系统勿扰已开启，提醒可能没有声音或横幅。</string>
-    <string name="reminder_background_vivo">退出后收不到提醒？请在“电量 → 后台耗电管理”中选择“允许后台耗电”，并在系统中允许自启动。</string>
+    <string name="reminder_background_vivo">退出 Classy 后，系统可能暂停提醒。请到「电量 → 后台耗电管理」选择「允许后台耗电」。请保留 Classy 的最近任务卡片，划掉后可能收不到提醒。</string>
     <string name="reminder_background_help">退出后收不到提醒？请在系统中允许 Classy 后台运行和自启动。不同手机的设置名称可能不同。</string>
     <string name="reminder_background_settings">后台运行设置</string>
     <string name="reminder_promotion_blocked">系统尚未允许突出显示实时通知，当前会显示普通课程卡片。开启后能否进入原子岛等区域，仍由手机系统决定。</string>
     <string name="reminder_promotion_settings">实时通知设置</string>
+    <string name="reminder_background_notice_title">后台提醒需要设置</string>
+    <string name="reminder_go_settings">去设置</string>
+    <string name="reminder_already_configured">我已设置</string>
+    <string name="reminder_understood">知道了</string>
+    <string name="reminder_missed_title">有一条提醒未按时到达</string>
+    <string name="reminder_missed_today">今天</string>
+    <string name="reminder_missed_before_class">课前提醒</string>
+    <string name="reminder_missed_daily">今日摘要</string>
+    <string name="reminder_missed_tomorrow">明日预告</string>
+    <string name="reminder_missed_description">%1$s %2$s 的%3$s未按时到达，可能受系统后台管理影响。</string>
+    <string name="reminder_missed_vivo_help">请到「电量 → 后台耗电管理」选择「允许后台耗电」。请保留 Classy 的最近任务卡片，划掉后可能收不到提醒。</string>
+    <string name="reminder_missed_generic_help">请在系统设置中允许 Classy 后台运行。不同手机的设置名称可能不同。</string>
 </resources>

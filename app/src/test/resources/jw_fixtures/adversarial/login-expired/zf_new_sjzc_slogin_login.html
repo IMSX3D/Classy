@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- SAMPLE: zf_new 会话过期/未登录页. 依据 /tmp/jw_research.json 实测特征手写(2026-08): 
+<!-- SAMPLE: zf_new 会话过期/未登录页. 协议样例 实测特征手写(2026-08): 
      jwgl.sjzc.edu.cn/jwglxt/xtgl/login_slogin.html 同款结构: title=教学管理信息服务平台, 
      引用 zftal-ui-v5-1.0.2, 表单含 csrftoken+yhm+mm(RSA), kaptcha 验证码, 
      页脚 "正方软件股份有限公司 版本V-8.0.0", "统一身份认证登录"+"微信扫码" 按钮 -->
@@ -18,7 +18,7 @@
   <div class="zftal_login_panel">
     <div class="zftal_login_title">教学管理信息服务平台</div>
     <form id="frm_login" method="post" action="/jwglxt/xtgl/login_slogin.html">
-      <input type="hidden" id="csrftoken" name="csrftoken" value="8a2f4c1e9b0d3a5f7c2e">
+      <input type="hidden" id="csrftoken" name="csrftoken" value="SYNTHETIC_csrftoken_FIXTURE">
       <div class="zftal_form_item"><input type="text" id="yhm" name="yhm" placeholder="请输入账号"></div>
       <div class="zftal_form_item"><input type="password" id="mm" name="mm" placeholder="请输入密码"></div>
       <div class="zftal_form_item">

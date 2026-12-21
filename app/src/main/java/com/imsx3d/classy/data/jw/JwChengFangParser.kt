@@ -1,23 +1,8 @@
+// Classy adaptation of WakeUp / dIT8Zv/WakeupSchedule_BUPT (Apache-2.0), Copyright YZune(杨增). See PARSERS_NOTICE.json.
 package com.imsx3d.classy.data.jw
 
 import org.json.JSONArray
 
-/**
- * 青果/乘方教务（CF）解析器 — T3。
- *
- * 协议：JwProtocol.TYPE_CF = "cf"
- * 上游：dIT8Zv/WakeupSchedule_BUPT (Apache-2.0) ChengFangParser.kt
- *   https://github.com/dIT8Zv/WakeupSchedule_BUPT/blob/master/app/src/main/java/com/suda/yzune/wakeupschedule/schedule_import/parser/ChengFangParser.kt
- *
- * 页面结构：HTML 内嵌 `var kbxx = [{kcmc,teaxms,jxcdmcs,xq,jcdm2,zcs},...]`（通常跨多行 script）。
- * 字段语义（全 String）：
- *   kcmc=课名  teaxms=教师（整体保留不拆分）  jxcdmcs=教室
- *   xq=星期(1-7 数字串)  jcdm2=节次代码("1,2"/"05,06"/"11")  zcs=周次("1,3,5")
- *
- * 对上游的有意偏离（fixture 实证）：
- *   ① substringBefore(';') → 括号配对提取（教室值内含分号/转义引号时不截断）
- *   ② zcs toInt() → toIntOrNull()（空周次跳过该条而非 NumberFormatException）
- */
 class JwChengFangParser(source: String) : JwParser(source) {
 
     override fun generateCourseList(): List<JwCourse> {
@@ -61,10 +46,6 @@ class JwChengFangParser(source: String) : JwParser(source) {
     }
 
     companion object {
-        /**
-         * 从 HTML 里抠 `var kbxx = [...]`。
-         * 字符串感知的括号配对，找不到标记 / 找不到 '[' / 括号不平衡 → null。
-         */
         fun extractKbxxJsonForTest(html: String): String? = extractKbxxJson(html)
 
         private fun extractKbxxJson(html: String): String? {
@@ -127,7 +108,6 @@ class JwChengFangParser(source: String) : JwParser(source) {
         }
     }
 
-    /** T8: var kbxx + CF 字段四件套 = 100; 仅 var kbxx = 70 */
     override fun confidence(): Int {
         if (!source.contains("var kbxx")) return 0
         val hasFields = source.contains("kcmc") && (source.contains("teaxms") ||

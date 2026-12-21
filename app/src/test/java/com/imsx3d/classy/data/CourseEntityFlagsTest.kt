@@ -7,7 +7,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** issue#23 逐卡重构: 行级非常规标志 — 默认值 / copy 保真 / 迁移语义契约 */
 class CourseEntityFlagsTest {
 
     private fun course(
@@ -37,7 +36,6 @@ class CourseEntityFlagsTest {
         assertFalse(c.isIrregularNode)
         assertFalse(c.isIrregularTime)
         assertFalse(c.ownTime)
-        // issue#26: alias 默认值是空串 — 显示按 settings 走,空 = 原名, 行为不变
         assertEquals("", c.alias)
     }
 
@@ -59,16 +57,12 @@ class CourseEntityFlagsTest {
 
     @Test
     fun ownTime_与_isIrregularTime_同值契约() {
-        // MIGRATION_4_5: UPDATE courses SET isIrregularTime=1 WHERE ownTime=1
-        // 保存路径契约: ownTime = isIrregularTime 永远同值(§5)
         val migrated = course(ownTime = true, isIrregularTime = true)
         assertEquals(migrated.ownTime, migrated.isIrregularTime)
     }
 
     @Test
     fun 非常规节次卡_normalizeNode_禁止时间重映射() {
-        // issue#23: 边缘槽位卡的网格位置 = 槽位编号本身 (selectedEdgeNode), step 锁 1;
-        // 即便覆盖时间恰好匹配标准节次窗口, 也不得被 timeToNode 重映射走
         val c = course(
             ownTime = true,
             isIrregularNode = true,

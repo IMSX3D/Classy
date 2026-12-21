@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="u13_cancel">Cancel</string>
+    <string name="u13_back">Back</string>
+    <string name="u13_save">Save</string>
+    <string name="u13_done">Done</string>
+    <string name="u13_retry">Retry</string>
+    <string name="u13_working">Working…</string>
+    <string name="u13_failed">Could not complete the action. Try again.</string>
+    <string name="u13_interrupted">The action was interrupted. Check the result before retrying.</string>
+    <string name="u13_discard_title">Discard changes?</string>
+    <string name="u13_discard">Discard changes</string>
+    <string name="u13_content_detent">Fit content</string>
+</resources>

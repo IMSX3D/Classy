@@ -15,10 +15,8 @@ class JwQzWithNodeParserTest {
     fun `parses space branch - section comes from title text not grid position`() {
         val html = loadFixture("timetable_qzbr_withnode_space.html")
         val courses = JwQzWithNodeParser(html).generateCourseList()
-        // expected.json: courseCount=6
         assertEquals(6, courses.size)
 
-        // 高等数学 周三 1-2节 (单周) — 与所在大格一致, 但 type=1 来自 (单周) 后缀
         val highMath = courses.first { it.name == "高等数学" }
         assertEquals(3, highMath.day)
         assertEquals(1, highMath.startNode)
@@ -32,16 +30,13 @@ class JwQzWithNodeParserTest {
     fun `parses split title branch - independent title week and title node`() {
         val html = loadFixture("timetable_qzbr_withnode_split_title.html")
         val courses = JwQzWithNodeParser(html).generateCourseList()
-        // expected.json: courseCount=5, 含 5-15,17 拆 2 条
         assertEquals(5, courses.size)
 
-        // 周三 1-2节 高等数学 (单周)
         val highMath = courses.first { it.name == "高等数学" }
         assertEquals(3, highMath.day)
         assertEquals(1, highMath.startNode)
         assertEquals(1, highMath.type)
 
-        // 大学物理 周一 5-6节 5-15,17 多段
         val physics = courses.filter { it.name == "大学物理" }
         assertEquals(2, physics.size)
         assertEquals(5, physics[0].startNode)

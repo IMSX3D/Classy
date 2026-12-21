@@ -40,7 +40,6 @@ class JwWakeUpCompatParserTest {
 
     @Test
     fun `cumtb unknown lesson falls back to placeholder not dropped`() {
-        // WakeUp oo000o.java:45 — lessonList 缺失的 lessonId → "未知", 行不丢
         val source = """
             {"result":{"lessonList":[],"scheduleList":[{"lessonId":99,"personName":"王老师","weekday":2,"weekIndex":3,"startTime":1400,"endTime":1535,"room":{"nameZh":"教1-102"}}]}}
         """.trimIndent()
@@ -130,7 +129,6 @@ class JwWakeUpCompatParserTest {
 
         assertTrue(courses.isNotEmpty())
         assertEquals("高等代数", courses[0].name)
-        // 跨仓 4 源一致 (WakeUp o0000OO0/CourseHelper Swift/shiguang HUNNU+UESTC): index 首因子 0-based, day=D+1
         assertEquals(4, courses[0].day)
         assertEquals(3, courses[0].startNode)
         assertEquals("博学楼A-302", courses[0].room)
@@ -190,7 +188,6 @@ class JwWakeUpCompatParserTest {
 
     @Test
     fun `suda rowspan cell extends end node`() {
-        // WakeUp dex L00e9 rowspan 折叠: 连堂课单元格占 2 节
         val source = """
             <html><body><table id="MainWork_DataGrid1">
             <tr align="center"><td>星期一</td><td>星期二</td></tr>
@@ -225,8 +222,6 @@ class JwWakeUpCompatParserTest {
 
     @Test
     fun `xju dgData html routes through registry fallback to xju parser`() {
-        // 自定义 URL 场景: detectProtocol URL/HTML 两层都无 xju_post 锚点,
-        // type=null → selectBest 全候选裁决必须落到 JwXjuParser (sundayFirst 翻转 day)
         val source = """
             <html><head><title>学生课表查询</title></head><body>
             <table id="ctl00_contentParent_dgData" border="1">
@@ -241,7 +236,6 @@ class JwWakeUpCompatParserTest {
         val best = attempts.filter { it.courseCount == courses.size }.maxByOrNull { it.confidence }
         assertEquals("xju_post", best?.type)
         assertEquals("高等数学", courses[0].name)
-        // sundayFirst: 周日列在周一前, 课程在"星期一"列(col=2) → 翻转 col2→day1... 实际 Sunday-first TABLE: col1=周日→day7
         assertEquals(1, courses[0].day)
     }
 }

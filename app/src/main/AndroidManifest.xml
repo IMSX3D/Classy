@@ -4,6 +4,7 @@
 
     <!-- Permissions: 仅课程表所需 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
@@ -63,6 +64,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".diagnostics.DiagnosticsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="uiMode" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -120,6 +123,28 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- One schedule per Android share. File/text parsing still requires preview and confirmation. -->
+        <activity-alias
+            android:name=".ShareScheduleAlias"
+            android:targetActivity=".ui.screen.imports.ImportReceiverActivity"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="text/html" />
+                <data android:mimeType="application/xhtml+xml" />
+                <data android:mimeType="text/calendar" />
+                <data android:mimeType="text/x-vcalendar" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="application/xml" />
+            </intent-filter>
+        </activity-alias>
+
         <receiver android:name=".widget.TodaySmallWidgetReceiver" android:exported="true" android:label="@string/widget_today_small_label">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_small_widget_info" />
@@ -158,18 +183,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/twoday_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.WeekGridWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_week_grid_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/week_grid_widget_info" />
         </receiver>
 
 
@@ -220,9 +233,6 @@
             android:label="教务直连导入"
             android:theme="@style/Theme.Sleepy" />
 
-        <!-- WeekGridWidget 预览 Activity (debug only, 用于在 emulator 截图验证) -->
-
-
         <!-- Native launcher entry for editing an existing widget.
              taskAffinity="" (2026-09-10): launcher 经 ProxyActivityStarter 启动 configure,
              缺省 affinity=applicationId 使 ActivityStarter 找不到可并入的 task 时
@@ -236,14 +246,6 @@
             android:label="@string/app_name"
             android:theme="@style/Theme.Sleepy"
             android:taskAffinity=""
-            android:excludeFromRecents="true" />
-
-        <!-- Pin widget to home (adb automation) -->
-        <activity
-            android:name=".widget.PinWidgetActivity"
-            android:exported="true"
-            android:label="Pin Widget"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" />
 
         <!-- Fluid cloud foreground service carrier -->
@@ -266,14 +268,7 @@
             android:exported="true"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 
-        <!-- 网格组件（真实布局版）行工厂 -->
-        <service
-            android:name=".widget.WeekGridRowService"
-            android:exported="true"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-
-
-
+        <receiver android:name=".widget.CompletedWidgetCoursesReceiver" android:exported="false" />
     </application>
 
 </manifest>

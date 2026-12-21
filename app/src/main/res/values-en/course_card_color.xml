@@ -1,0 +1,10 @@
+<resources>
+    <string name="course_card_color_placement">Color on course cards</string>
+    <string name="course_card_color_none">No course color</string>
+    <string name="course_card_color_stripe">Edge stripe only</string>
+    <string name="course_card_color_background">Colored background</string>
+    <string name="course_card_background_style">Background style</string>
+    <string name="course_card_background_soft">Soft fill</string>
+    <string name="course_card_background_vivid">Vivid fill</string>
+    <string name="course_card_background_glossy">Glossy fill</string>
+</resources>

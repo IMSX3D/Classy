@@ -7,7 +7,6 @@ import com.imsx3d.classy.util.TimeTableUtils
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Configuration restoration only: partial input is never validated, normalized or saved to DB. */
 internal fun <T> draftListSaver(encode: (T) -> JSONObject, decode: (JSONObject) -> T) =
     Saver<SnapshotStateList<T>, String>(
         save = { rows -> JSONArray().apply { rows.forEach { put(encode(it)) } }.toString() },
@@ -35,6 +34,7 @@ internal val MeetingBlocksSaver = draftListSaver<MeetingBlockDraft>(
         put("note", b.noteState)
         put("color", b.colorState)
         put("colorMode", b.colorModeState)
+        put("colorRenderVersion", b.colorRenderVersion)
         put("days", JSONArray(b.days.toList()))
         put("sourceIds", JSONArray(b.sourceIds))
         put("durationText", b.durationText)
@@ -64,6 +64,7 @@ internal val MeetingBlocksSaver = draftListSaver<MeetingBlockDraft>(
         },
         sourceIds = o.getJSONArray("sourceIds").let { ids -> List(ids.length()) { ids.getLong(it) } }
     ).also {
+        it.colorRenderVersion = o.optString("colorRenderVersion", "legacy")
         it.durationText = o.getString("durationText")
         it.irregularOptionsExpanded = o.getBoolean("irregularOptionsExpanded")
         it.clamped = o.getBoolean("clamped")
@@ -82,7 +83,6 @@ internal val EdgeEditsSaver = draftListSaver<EdgeSlotEdit>(
     decode = { EdgeSlotEdit(it.getInt("node"), it.getString("start"), it.getString("end")) }
 )
 
-/** Compare editable data, not disclosure/validation UI state. No writes or normalization. */
 internal fun courseDraftFingerprint(
     name: String, alias: String, startWeek: Int, endWeek: Int,
     blocks: List<MeetingBlockDraft>, inserts: List<PendingEdgeInsert>, edits: List<EdgeSlotEdit>
@@ -92,7 +92,7 @@ internal fun courseDraftFingerprint(
         put(JSONArray(listOf(b.startNode, b.step, b.startTime, b.endTime,
             b.isIrregularNode, b.selectedEdgeNode, b.isIrregularTime,
             b.startWeek, b.endWeek, b.weekType, b.roomState, b.teacherState,
-            b.noteState, b.colorState, b.colorModeState, b.durationText,
+            b.noteState, b.colorState, b.colorModeState, b.colorRenderVersion, b.durationText,
             JSONArray(b.days.sorted()))))
     } })
     put(JSONArray().apply { inserts.forEach { put(JSONArray(listOf(it.edgeClass.name, it.node, it.start, it.end, it.ownerBlockId))) } })

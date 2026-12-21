@@ -7,7 +7,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Parser for NUIT Wisedu course objects and their classDateAndPlace strings. */
 class JwNuitParser(source: String) : JwParser(source) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val dayMap = mapOf("一" to 1, "二" to 2, "三" to 3, "四" to 4, "五" to 5, "六" to 6, "日" to 7)

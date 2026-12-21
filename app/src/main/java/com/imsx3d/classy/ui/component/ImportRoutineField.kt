@@ -15,7 +15,6 @@ import com.imsx3d.classy.data.entity.SmartPeriodConfig
 import com.imsx3d.classy.ui.theme.noRippleClickable
 import com.imsx3d.classy.util.TimeTableUtils
 
-/** A summary opens a separate routine draft; only Done changes the import review. */
 @Composable
 fun ImportRoutineField(
     rows: List<TimeTableUtils.TimeSlotRow>,
@@ -26,23 +25,19 @@ fun ImportRoutineField(
     selectedPeriodTableId: Long?,
     onSelectPeriodTable: (Long?) -> Unit,
     enabled: Boolean = true,
+    usesDefaultRoutine: Boolean = false,
+    usesCurrentRoutine: Boolean = false,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     val selected = periodTableOptions.find { it.id == selectedPeriodTableId }
-    Column(Modifier.fillMaxWidth().settingsCard(MaterialTheme.colorScheme.surfaceContainer)
-        .noRippleClickable { if (enabled) open = true }.padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.import_routine_title), Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium)
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
-        }
-        Spacer(Modifier.height(8.dp))
-        SupportingText(if (selected != null && selected.id > 0) selected.name
-            else stringResource(R.string.import_routine_local))
-        SupportingText(stringResource(R.string.period_table_nodes_count, selected?.nodesPerDay ?: rows.size))
-        if ((selectedPeriodTableId == null || selectedPeriodTableId <= 0) && rows.any { it.start.isBlank() || it.end.isBlank() })
-            SupportingText(stringResource(R.string.import_routine_incomplete))
-    }
+    val incomplete = (selectedPeriodTableId == null || selectedPeriodTableId <= 0) && rows.any { it.start.isBlank() || it.end.isBlank() }
+    ClassyFormRow(label = stringResource(R.string.import_routine_title),
+        value = selected?.takeIf { it.id > 0 }?.name ?: stringResource(R.string.period_table_nodes_count, rows.size),
+        supporting = if (incomplete) stringResource(R.string.import_routine_incomplete) else stringResource(when {
+            usesDefaultRoutine -> R.string.import_routine_default
+            usesCurrentRoutine -> R.string.import_routine_current
+            else -> R.string.import_routine_local
+        }), enabled = enabled, onClick = { open = true })
     if (open) {
         val draftRows = rememberSaveable(saver = PeriodRowsSaver) {
             mutableStateListOf<TimeTableUtils.TimeSlotRow>().apply { addAll(rows) }

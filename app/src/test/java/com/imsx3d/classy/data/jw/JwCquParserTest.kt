@@ -5,28 +5,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * JwCquParser 单元测试 — 重庆大学 my.cqu.edu.cn my-table-detail JSON。
- *
- * 数据：src/test/resources/my_table_cqu.json（按 my-table-detail 真实响应形状构造的样张）。
- * 不依赖 Android Context / 数据库 / 模拟器，纯 JVM 跑。
- *
- * 字段契约（my-table-detail classTimetableVOList 行）：
- *   courseName → name
- *   instructorName "张三-数学与统计学院" → teacher 取首个 '-' 前段
- *   position ?: roomName → room
- *   weekDay → day
- *   periodFormat "3-4" / "5" → startNode/endNode（单值时起止相同）
- *   teachingWeek "1111…0" bitmap → 周次段（复用 SKZC 同一套压缩规则）
- *   wholeWeekOccupy=true → 整周课（实习/军训），照常输出节次段
- *
- * 预期（已用 Python 对同份数据交叉验证）：
- *   - 6 行 → 6 个 JwCourse（大学物理双周 bitmap 压缩成 1 个 type=2 段，不拆行）
- *   - 高等数学Ⅰ-1：周1 1-2节 1-17周(每周)
- *   - 大学物理：周3 3-4节 双周(type=2, 2/4/…/16 压缩成 2-16)
- *   - 体育（三）：周5 6-7节 7-24周
- *   - 金工实习：wholeWeekOccupy=true 照常出 17-20 周 1 节段
- */
 class JwCquParserTest {
 
     private fun loadJson(): String {
@@ -46,7 +24,7 @@ class JwCquParserTest {
     @Test
     fun `field mapping - 高等数学`() {
         val math = parse().first { it.name == "高等数学Ⅰ-1" }
-        assertEquals("张三", math.teacher)               // instructorName 首个 '-' 前段
+        assertEquals("张三", math.teacher)
         assertEquals("A区第一教学楼101", math.room)
         assertEquals(1, math.day)
         assertEquals(1, math.startNode)

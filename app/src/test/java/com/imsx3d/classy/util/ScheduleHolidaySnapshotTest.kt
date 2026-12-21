@@ -27,4 +27,13 @@ class ScheduleHolidaySnapshotTest {
         assertFalse(ScheduleHolidaySnapshot(greyWeekend = false).grey(sunday, emptyList()))
         assertNull(ScheduleHolidaySnapshot().marker(sunday))
     }
+
+    @Test fun holidayCourseLabelExcludesMakeupWorkdaysAndOrdinaryWeekends() {
+        val monday = sunday.plusDays(1)
+        val snapshot = ScheduleHolidaySnapshot(holidays = setOf(sunday,monday), workdays = setOf(monday))
+        assertEquals(setOf(sunday), snapshot.courseHolidays(emptyList()))
+        assertTrue(snapshot.courseHolidays(listOf(HolidayTransferEntry(sunday.minusDays(3),sunday,"makeup"))).isEmpty())
+        assertTrue(ScheduleHolidaySnapshot().courseHolidays(emptyList()).isEmpty())
+        assertEquals("休", snapshot.marker(sunday))
+    }
 }

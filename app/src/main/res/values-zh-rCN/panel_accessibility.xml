@@ -1,0 +1,5 @@
+<resources>
+    <string name="panel_handle">调节面板</string>
+    <string name="panel_change_detent">切换面板高度</string>
+    <string-array name="panel_detents"><item>收起</item><item>中档</item><item>展开</item></string-array>
+</resources>

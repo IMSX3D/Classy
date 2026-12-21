@@ -1,0 +1,7 @@
+<resources>
+    <string name="mine_schedule_data">Timetable resources</string>
+    <string name="nav_import_new">Import new timetable</string>
+    <string name="schedule_manage_this">Manage this timetable</string>
+    <string name="nav_add">Add</string>
+    <string name="guide_navigation">Today shows your day, Schedule shows your week, and Me holds resources and settings. Tap an empty timetable cell or ··· → Add a course to add a class. Find timetable imports, routines and import drafts in Me → Timetable resources.</string>
+</resources>

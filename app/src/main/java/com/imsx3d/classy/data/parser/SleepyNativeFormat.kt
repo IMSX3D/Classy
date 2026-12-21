@@ -5,15 +5,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.zip.CRC32
 
-/**
- * classy-v1 原生格式 — 纯函数层(上游规范文档 sleepy-v1-终稿规范.md §2/§3/§5/§6.1；本版本仅换掉对外字样)。
- *
- * 行式竖线分列: magic 行 `#classy-v1`（读取端同时接受旧的 `#sleepy-v1`） + T(表) / N(作息) / Nd(预设) / C(课程, 恒10列, 可选第11列=课程别名 issue#26) / z(校验) 行。
- * 本对象只放无状态的常量与纯函数; 解析见 [SleepyNativeParser], 导出见 [SleepyNativeExporter]。
- */
 object SleepyNativeFormat {
 
-    // ---- magic 识别 (§6.1) ----
 
     /**
      * 行首锚定: ≤4 字符引用/空白前缀 + 1-2 个井号(半/全角) + sleepy + 可选拼缝 + v + 数字。
@@ -25,10 +18,8 @@ object SleepyNativeFormat {
         RegexOption.IGNORE_CASE
     )
 
-    /** magic 必须位于前 32 个非空行之一(微信长转发头) */
     private const val MAGIC_WINDOW = 32
 
-    /** 识别 classy-v* / sleepy-v* 家族。返回版本号(1=本格式), 未命中 -1。作用于归一后的 trimmed 文本。 */
     fun detectVersion(trimmed: String): Int {
         var seen = 0
         for (line in trimmed.lineSequence()) {
@@ -42,22 +33,16 @@ object SleepyNativeFormat {
         return -1
     }
 
-    // ---- 写出用的标识 (读取端见 ScheduleParser: 兼容 classy / sleepy 两族) ----
 
-    /** 首行 magic —— 全库唯一来源, 导出端 [SleepyNativeExporter] 只引用它 */
     const val MAGIC = "#classy-v1"
 
-    /** 分享文本包裹标识(微信/QQ 转发时的隔离标记) */
     const val BEGIN_MARKER = "<<<CLASSY-BEGIN>>>"
     const val END_MARKER = "<<<CLASSY-END>>>"
 
-    /** 分享文本抬头: 课表分享 / 作息表分享 */
     const val SHARE_HEADER_COURSE = "【来自 Classy 课表】\n课程分享：\n\n"
     const val SHARE_HEADER_PERIOD = "【来自 Classy 课表】\n作息分享：\n\n"
 
-    // ---- 转义 (§3.3) ----
 
-    /** 导出端转义 8 字符: \ | " \n \t < { ( */
     fun escape(s: String): String {
         if (s.none { it in RESERVED }) return s
         val sb = StringBuilder(s.length + 8)
@@ -75,7 +60,6 @@ object SleepyNativeFormat {
         return sb.toString()
     }
 
-    /** 导入端: \n→换行 \t→制表; 其余 \x → 字面 x; 尾部孤立 \ → 字面 \ */
     fun unescape(s: String): String {
         if ('\\' !in s) return s
         val sb = StringBuilder(s.length)
@@ -99,7 +83,6 @@ object SleepyNativeFormat {
 
     private val RESERVED = charArrayOf('\\', '|', '"', '\n', '\t', '<', '{', '(')
 
-    // ---- 调色板 (§3.2, 9 色冻结 8 位规范形) ----
 
     const val AUTO_COLOR = "#FF6750A4"
 
@@ -112,7 +95,6 @@ object SleepyNativeFormat {
     private val PALETTE_BY_VALUE: Map<String, Int> =
         PALETTE.entries.associate { (k, v) -> v.uppercase() to k }
 
-    /** 导出: 课程色 → token。自动色哨兵→空; 调色板命中→索引; FF alpha 其他→#RRGGBB; 非 FF→#AARRGGBB; 垃圾→空 */
     fun colorToToken(color: String): String {
         val norm = normalizeColor(color) ?: return ""
         if (norm == AUTO_COLOR.uppercase()) return ""
@@ -120,7 +102,6 @@ object SleepyNativeFormat {
         return if (norm.startsWith("#FF")) "#${norm.substring(3)}" else norm
     }
 
-    /** 导入: token → 课程色。索引→规范形; #6 位→补 FF; #9 位→原样; 空/非法→自动色 */
     fun colorFromToken(token: String): String {
         val t = token.trim()
         if (t.isEmpty()) return AUTO_COLOR
@@ -136,7 +117,6 @@ object SleepyNativeFormat {
         return AUTO_COLOR
     }
 
-    /** 归一为 8 位 #AARRGGBB 大写; 非法 → null */
     private fun normalizeColor(color: String): String? {
         val t = color.trim().uppercase()
         if (!t.startsWith("#")) return null
@@ -149,9 +129,7 @@ object SleepyNativeFormat {
         }
     }
 
-    // ---- lenient 基元解析 (§2 文法, §7 容错) ----
 
-    /** `H:mm` / `HH:mm` / 全角冒号 → LocalTime; 越界/非法 → null */
     fun parseClock(s: String): LocalTime? {
         val t = s.trim().replace('：', ':')
         val m = Regex("""^(\d{1,2}):(\d{2})$""").find(t) ?: return null
@@ -160,7 +138,6 @@ object SleepyNativeFormat {
         return runCatching { LocalTime.of(h, min) }.getOrNull()
     }
 
-    /** `YYYY-MM-DD`(/ . 或紧凑) → 归一到所在周一的 `YYYY-MM-DD`; 非法 → null */
     fun parseDate(s: String): String? {
         val t = s.trim()
         val m = Regex("""^(\d{4})[-/.]?(\d{1,2})[-/.]?(\d{1,2})$""").find(t) ?: return null
@@ -170,7 +147,6 @@ object SleepyNativeFormat {
         return d.with(DayOfWeek.MONDAY).toString()
     }
 
-    /** `S` / `S-E` → (startNode, endNode); 形状非法 → null */
     fun parseNodeSpan(s: String): Pair<Int, Int>? {
         val t = s.trim()
         if (t.isEmpty()) return null
@@ -186,20 +162,17 @@ object SleepyNativeFormat {
         }
     }
 
-    /** 周次五形态 + 容忍后缀 → WeekSpec; 形状非法 → null。反写区间 (E<S) 交调用方钳制。 */
     data class WeekSpec(val start: Int, val end: Int, val type: Int)
 
     fun parseWeekSpec(s: String): WeekSpec? {
         val t = s.trim()
         if (t.isEmpty()) return null
-        // 未知后缀判定: 形如 数字+区间+单字符后缀但后缀不在词表 → null(形状非法, 上报)
         val m = Regex("""^(\d+)(?:([-~–—〜至])(\d+))?(单|双|定|散|奇|偶|o|odd|e|even)?$""").find(t)
             ?: return null
         val start = m.groupValues[1].toIntOrNull() ?: return null
         val end = m.groupValues[3]?.toIntOrNull() ?: start
-        // groupValues 对未参与组返回 ""(非 null), 须用 groups[..] 判参与
         val type = when (m.groupValues[4]) {
-            "", null -> if (m.groups[3] == null) 3 else 0  // 裸单数字=只上这周; 区间无后缀=每周
+            "", null -> if (m.groups[3] == null) 3 else 0
             "单", "奇", "o", "odd" -> 1
             "双", "偶", "e", "even" -> 2
             "定", "散" -> 3
@@ -208,9 +181,7 @@ object SleepyNativeFormat {
         return WeekSpec(start, end, type)
     }
 
-    // region 周次导出(§4 规范形)
 
-    /** (S,E,type) → 规范形 token。type 0 恒带横线(8-8); type 3 恒带后缀(单值写 S定)。 */
     fun weekSpecToToken(startWeek: Int, endWeek: Int, type: Int): String {
         val range = "$startWeek-$endWeek"
         return when (type) {
@@ -221,31 +192,24 @@ object SleepyNativeFormat {
         }
     }
 
-    // endregion
 
-    // ---- 星期 (§3.1 day 列) ----
 
     private val DAY_NAMES = mapOf(
         "一" to 1, "二" to 2, "三" to 3, "四" to 4,
         "五" to 5, "六" to 6, "日" to 7, "天" to 7
     )
 
-    /** `1..7` / `周X` / `星期X` / `礼拜X` / 裸`三`; 非法形状 → null。越界单数字(0/8/9)交调用方钳制。 */
     fun parseDay(s: String): Int? {
         val t = s.trim()
         if (t.isEmpty()) return null
-        // §2 文法 day = DIGIT{1}|周X…: 形状层只认单数字, 多位(13/2026)属形状非法
         if (t.length == 1 && t[0].isDigit()) return t[0] - '0'
         val stripped = t.removePrefix("礼拜").removePrefix("星期").removePrefix("周")
         DAY_NAMES[stripped]?.let { return it }
-        // 周X/星期X 后跟单数字 (§2: ...|"天"|DIGIT{1})
         if (stripped.length == 1 && stripped[0].isDigit()) return stripped[0] - '0'
         return null
     }
 
-    // ---- Nd 冻结预设 (§5; 规范常量而非应用当前默认) ----
 
-    /** (start, end) 对, 节号 = 下标 + 1。与 TimeTableUtils.DEFAULT_TIME_JSON 逐值一致(测试锁定)。 */
     val ND_PRESET: List<Pair<LocalTime, LocalTime>> = listOf(
         LocalTime.of(8, 0) to LocalTime.of(8, 45),
         LocalTime.of(8, 55) to LocalTime.of(9, 40),
@@ -261,7 +225,6 @@ object SleepyNativeFormat {
         LocalTime.of(21, 45) to LocalTime.of(22, 30)
     )
 
-    /** 作息逐值等于冻结预设? (导出端决定写 Nd 还是逐节 N 行) */
     fun matchesNdPreset(timeJson: String): Boolean {
         val nodes = com.imsx3d.classy.util.TimeTableUtils.parseNodes(timeJson)
         if (nodes.size != ND_PRESET.size) return false
@@ -279,10 +242,8 @@ object SleepyNativeFormat {
         return true
     }
 
-    /** HH:mm */
     fun fmtTime(t: LocalTime): String = String.format("%02d:%02d", t.hour, t.minute)
 
-    // ---- crc32 (§8.1-3, 8 位小写 hex) ----
 
     fun crc32(bytes: ByteArray): String {
         val c = CRC32()

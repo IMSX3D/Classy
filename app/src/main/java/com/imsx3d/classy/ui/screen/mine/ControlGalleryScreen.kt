@@ -1,5 +1,6 @@
 package com.imsx3d.classy.ui.screen.mine
 
+import com.imsx3d.classy.ui.classy.ClassyShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
@@ -38,18 +38,11 @@ import com.imsx3d.classy.ui.component.SettingsGroupFold
 import com.imsx3d.classy.ui.component.SettingsGroupRow
 import com.imsx3d.classy.ui.component.SettingsRowDivider
 import com.imsx3d.classy.ui.component.SettingsRowSegmented
-import com.imsx3d.classy.ui.component.SettingsScaffold
+import com.imsx3d.classy.ui.classy.ClassyScrollingPage
 import com.imsx3d.classy.ui.component.SettingsSliderRow
 import com.imsx3d.classy.ui.component.SettingsSwitchRow
 import com.imsx3d.classy.ui.component.SettingsSegmentedRow
 
-/**
- * 控件预览（UI-19b）—— 把《设计规范_控件体系》里已收口的控件**画在一屏里**，用来做两件事：
- *  ① 改控件时一眼比对（不必去各个页面找）；
- *  ② 给"动效/强调/度量"是否统一留个可对照的基准。
- *
- * 这是**内部页**：正式定版前可以随时删掉（删它 = 删本文件 + 导航里那一条 route + 通用页底部的入口行）。
- */
 @Composable
 fun ControlGalleryScreen(onBack: () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -59,8 +52,7 @@ fun ControlGalleryScreen(onBack: () -> Unit) {
     var optionIndex by remember { mutableIntStateOf(1) }
     var foldExpanded by remember { mutableStateOf(true) }
 
-    SettingsScaffold(title = stringResource(R.string.control_gallery_title), onBack = onBack) {
-        // ── 行与卡片 ──
+    ClassyScrollingPage(title = stringResource(R.string.control_gallery_title), onBack = onBack) {
         item { SectionHeader(title = "行与卡片", topSpacing = 0.dp) }
         item {
             SettingsGroupCard {
@@ -98,7 +90,6 @@ fun ControlGalleryScreen(onBack: () -> Unit) {
             }
         }
 
-        // ── 滑杆与滑杆行 ──
         item { SectionHeader(title = "滑杆（4dp 轨 + 20dp 圆环拇指）", topSpacing = 12.dp) }
         item {
             SettingsGroupCard {
@@ -111,7 +102,6 @@ fun ControlGalleryScreen(onBack: () -> Unit) {
             }
         }
 
-        // ── 选择类 ──
         item { SectionHeader(title = "选择类", topSpacing = 12.dp) }
         item {
             SettingsGroupCard {
@@ -122,7 +112,6 @@ fun ControlGalleryScreen(onBack: () -> Unit) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("单选圆环", style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
-                        // 内部页要能自答"这是什么、在哪用"（用户 2026-09-27 就问了这一行）
                         Text(
                             "未选中 / 选中两种态；用在：课程详情（冲突课表选顶置）、提醒字段选择",
                             style = MaterialTheme.typography.bodySmall,
@@ -133,7 +122,6 @@ fun ControlGalleryScreen(onBack: () -> Unit) {
                     GlasenseRadio(selected = true)
                 }
                 SettingsRowDivider()
-                // 真实可点的一对：点哪行哪行变选中（示范"选中 = 主色 + ✓"，不是静态贴图）
                 DisplayModeOption(
                     label = "单选项行 A",
                     subtitle = if (optionIndex == 0) "当前选中" else "",
@@ -150,7 +138,6 @@ fun ControlGalleryScreen(onBack: () -> Unit) {
             }
         }
 
-        // ── 进度与反馈 ──
         item { SectionHeader(title = "进度与反馈", topSpacing = 12.dp) }
         item {
             SettingsGroupCard {
@@ -171,7 +158,6 @@ fun ControlGalleryScreen(onBack: () -> Unit) {
             }
         }
 
-        // ── 文字（6 档字号 × 2 档字重）──
         item { SectionHeader(title = "文字 6 档 × 字重 2 档", topSpacing = 12.dp) }
         item {
             SettingsGroupCard {
@@ -197,7 +183,6 @@ fun ControlGalleryScreen(onBack: () -> Unit) {
             }
         }
 
-        // ── 色板（主题强调色 + 灰阶）──
         item { SectionHeader(title = "颜色分工：主色管「可点/选中」，灰阶管层级", topSpacing = 12.dp) }
         item {
             SettingsGroupCard {
@@ -205,7 +190,6 @@ fun ControlGalleryScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // 标签用两字中文：英文 token 名在这个宽度里会被截成两行（上一版实测）
                     listOf(
                         colors.primary to "主色",
                         colors.onSurface to "正文",
@@ -223,7 +207,7 @@ fun ControlGalleryScreen(onBack: () -> Unit) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .size(36.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(ClassyShapes.rounded(8.dp))
                                     .background(c)
                             )
                             Text(name, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)

@@ -1,39 +1,10 @@
+// Classy adaptation of WakeUp / dIT8Zv/WakeupSchedule_BUPT (Apache-2.0), Copyright YZune(杨增). See PARSERS_NOTICE.json.
 package com.imsx3d.classy.data.jw
 
-/**
- * 正方教务（老版）课表解析器 — issue #5。
- *
- * 适配 zf / zf_1 协议学校（default2.aspx 时代，个人课表页 xskbcx.aspx）。
- * 移植上游 dIT8Zv/WakeupSchedule_BUPT (Apache-2.0) ZhengFangParser.kt：
- *   https://github.com/dIT8Zv/WakeupSchedule_BUPT/blob/master/app/src/main/java/com/suda/yzune/wakeupschedule/schedule_import/parser/ZhengFangParser.kt
- *
- * 页面结构：
- *   - 外层表格 id="Table1"（部分学校 class="blacktab" 或无标识，由兜底链处理 — T1 G5）
- *   - 节次行头："第N节"（数字或中文数字一~二十）；合并行头 "第N-M节" / "第N,M节" /
- *     "第一节-第二节" 按首段 N 解析（T1 G6，有意偏离上游 — 上游返回 -1 导致整行错位）
- *   - 课程单元格（<a> 内 <br> 分隔）：
- *       课程名<br>[属性词]<br>{第N-M周}[|单周|双周]<br>[老师<br>]教室
- *   - 同格多门课用 <br><br>（type=0）或 <br><br><br>（type=0 异常变体）分隔
- *
- * type 参数对应上游 zfType：0 = 通用变体，1 = zf_1 变体（单元格无 <a> 链接，
- * 内容以空格分隔且周次带花括号）。
- *
- * T1 有意偏离上游的修复（上游同病）：
- *   G1  parseTime 的 (N-M节) 写回 startNode（上游本就写回，sleepy 移植时丢成死代码）
- *   G2  COURSE_PROPERTY 对齐上游 47 项（sleepy 原缺 23 项）
- *   G3  parseImportBean1 的 hasTypeFlag 每门课后复位（上游永不复位）
- *   G4  parseImportBean1 时间 token 为末尾 token 时不再 split[preIndex+1] 越界
- *   G5  表格选择器兜底 blacktab / 含"星期一"的第一个 table
- *   G6  合并节次行头按首段解析（上游返回 -1）
- *   G7  "周天"→7 别名（sleepy 扩展，上游仅"周日"）
- *   G8  OTHER_HEADER 补"中午"（sleepy 扩展，上游无）
- *   G12 parseTime 补 result[1]=step（上游 L214, sleepy 移植漏行 — 缺此行 endNode 恒 startNode-1）
- */
 class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(source) {
 
     override fun generateCourseList(): List<JwCourse> {
         val doc = org.jsoup.Jsoup.parse(source)
-        // T1 G5: #Table1 → table.blacktab → 文本含"星期一"的第一个 table
         val table1 = doc.getElementById("Table1")
             ?: doc.select("table.blacktab").firstOrNull()
             ?: pickTableByMonday(doc)
@@ -54,12 +25,10 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
                     continue
                 }
                 if (OTHER_HEADER.contains(courseSource)) {
-                    // 表头行（"时间" "星期一" "中午" 等组头）
                     continue
                 }
                 val result = parseHeaderNodeString(courseSource)
                 if (result != -1) {
-                    // T1 G6: 合并行头"第N-M节"也在此返回首段 N, 不落入下方 countDay++
                     node = result
                     countFlag = true
                     continue
@@ -74,7 +43,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
         return importList2CourseList(importBeanList, source)
     }
 
-    /** type=0：标准老正方单元格，<a>课程名<br>周次<br>[老师<br>教室] </a>，多门课 <br><br> 分隔（未改动） */
     private fun parseImportBean(cDay: Int, html: String, node: Int): List<ImportBean> {
         val courses = ArrayList<ImportBean>()
         var isAbnormal = false
@@ -121,10 +89,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
         return courses
     }
 
-    /**
-     * type=1（zf_1）：单元格无 <a>，以空格分隔，周次带花括号。
-     * T1 修复: G3 hasTypeFlag 每门课后复位 / G4 末尾 token 越界守卫 / DEF-1 preIndex==0 守卫。
-     */
     private fun parseImportBean1(cDay: Int, source: String, node: Int): List<ImportBean> {
         val courses = ArrayList<ImportBean>()
         val split = source.split(" ".toRegex()).dropLastWhile { it.isEmpty() }
@@ -134,7 +98,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
             if (split[i].contains('{') && split[i].contains('}')) {
                 if (preIndex != -1) {
                     if (preIndex < 1) {
-                        // DEF-1: brace token 在 split[0] 时 split[preIndex-1] 越界, 该段无课程名, 跳过
                         preIndex = i
                         continue
                     }
@@ -145,7 +108,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
                         name = if (hasTypeFlag && preIndex >= 2) split[preIndex - 2] else split[preIndex - 1],
                         timeInfo = split[preIndex],
                         room = "", teacher = "", cDay = cDay)
-                    // T1 G4: 边界守卫 — 时间 token 后无足够 token 时 teacher/room 留空, 不越界
                     if ((i - preIndex - 2) == 1) {
                         if (preIndex + 1 < split.size) temp.teacher = split[preIndex + 1]
                     } else {
@@ -153,7 +115,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
                         if (preIndex + 2 < split.size) temp.room = split[preIndex + 2]
                     }
                     courses.add(temp)
-                    // T1 G3: 每门课构造完成后立即复位, 否则同格下一门无属性行的课名错取前前 token
                     hasTypeFlag = false
                     preIndex = i
                 } else {
@@ -169,8 +130,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
                     name = if (hasTypeFlag && preIndex >= 2) split[preIndex - 2] else split[preIndex - 1],
                     timeInfo = split[preIndex],
                     room = "", teacher = "", cDay = cDay)
-                // T1 G4: 末尾分支同款守卫 (原代码在时间 token 为最后一个 token 时
-                // (i-preIndex)==0 走 else 取 split[preIndex+1] → IndexOutOfBoundsException)
                 if ((i - preIndex) == 1) {
                     if (preIndex + 1 < split.size) temp.teacher = split[preIndex + 1]
                 } else {
@@ -188,7 +147,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
         val result = arrayListOf<JwCourse>()
         for (i in importList) {
             val time = parseTime(i, i.timeInfo, source)
-            // 周次串里带"周X"时以串为准，否则用网格列号（"周天"经 WEEK_ALIAS 归 7）
             val day = if (i.timeInfo.length >= 2 && getWeekFromChinese(i.timeInfo.substring(0, 2)) > 0) {
                 time[0]
             } else {
@@ -208,20 +166,13 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
         return result
     }
 
-    /**
-     * 返回 [day, step, startWeek, endWeek, type]。
-     * T1 G1: 签名改为收 ImportBean 实例（上游 ZhengFangParser.parseTime 同样收 importBean），
-     * 使 (N-M节) 分支能写回 bean.startNode。
-     */
     private fun parseTime(bean: ImportBean, time: String, source: String): IntArray {
         val result = IntArray(5)
-        // day: 周次串以"周X"开头时从串里取（G7: "周天"→7 走 WEEK_ALIAS）
         if (time.startsWith("周")) {
             val idx = getWeekFromChinese(time.substring(0, 2))
             if (idx > 0) result[0] = idx
         }
         if (result[0] == 0) {
-            // 从源码里数课程名之前出现了多少次行标记（"Center" 是老正方 td 对齐样式）
             var startIndex = source.indexOf(">第${bean.startNode}节</td>")
             if (startIndex == -1) {
                 startIndex = source.indexOf(">第${getNodeStr(bean.startNode)}节</td>")
@@ -235,7 +186,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
             }
         }
 
-        // step（连上节数）
         var step = 0
         when {
             time.contains("节/") -> {
@@ -260,7 +210,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
                 val nodeInfo = matchResult.value
                 val nodes = nodeInfo.substring(1, nodeInfo.length - 1).split("-".toRegex()).dropLastWhile { it.isEmpty() }
                 if (nodes.isNotEmpty()) {
-                    // T1 G1: 真正写回（上游 Common/ZhengFangParser 语义; 原为空 let 死代码）
                     bean.startNode = nodes[0].toIntOrNull() ?: bean.startNode
                 }
                 if (nodes.size > 1) {
@@ -271,10 +220,8 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
             }
         }
         if (step == 0) step = 1
-        // T1 G12: 补移植漏行(上游 L214 result[1] = step) — 缺此行 endNode 恒 = startNode-1
         result[1] = step
 
-        // 周数 {第N-M周
         var startWeek = 1
         var endWeek = 20
         val weekResult = WEEK_PATTERN.find(time)
@@ -294,12 +241,10 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
                 }
             }
         } else {
-            // 无花括号周次时按整学期处理（与上游默认一致; sleepy 显式回填保留）
             result[2] = startWeek
             result[3] = endWeek
         }
 
-        // 单双周
         if (time.contains("单周")) {
             result[4] = 1
         } else if (time.contains("双周")) {
@@ -319,21 +264,15 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
     )
 
     companion object {
-        // 正则与上游 Common.kt 逐字符一致, 勿改
         private val NODE_PATTERN = Regex("""\(\d{1,2}[-]*\d*节""")
         private val WEEK_PATTERN = Regex("""\{第\d{1,2}[-]*\d*周""")
         private val HEADER_NODE_PATTERN = Regex("""第.*节""")
 
-        /** 表头词（与上游 Common.otherHeader 一致 + T1 G8 追加"中午", 后者为 sleepy 扩展非上游原文） */
         private val OTHER_HEADER = arrayOf(
             "时间", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日",
             "早晨", "上午", "下午", "晚上", "中午"
         )
 
-        /**
-         * 课程属性词（上游 Common.courseProperty 47 项全量; T1 G2 补齐后 24→47）。
-         * 前 24 项为 sleepy 原有(恰为上游前 24 项, 顺序一致), 后 23 项按上游顺序追加。
-         */
         private val COURSE_PROPERTY = arrayOf(
             "任选", "限选", "实践选修", "必修课", "选修课", "必修", "选修", "专基", "专选",
             "公必", "公选", "义修", "选", "必", "主干", "专限", "公基", "值班", "通选",
@@ -345,13 +284,10 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
             "外语", "方向", "专业必修课", "全选"
         )
 
-        /** 与上游 Common.chineseWeekList 一致(8 元素)。T1 G7: "周天"别名放 WEEK_ALIAS, 勿追加进数组(下标会变 8) */
         private val CHINESE_WEEK_LIST = arrayOf("", "周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
-        /** T1 G7: 部分学校打印"周天", 归一为 7 */
         private val WEEK_ALIAS = mapOf("周天" to 7)
 
-        /** 上游 Common.getWeekFromChinese 语义 + WEEK_ALIAS 兜底; 返回 0 = 非"周X"词 */
         private fun getWeekFromChinese(chineseWeek: String): Int {
             val idx = CHINESE_WEEK_LIST.indexOf(chineseWeek)
             if (idx > 0) return idx
@@ -365,12 +301,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
             "十八" to 18, "十九" to 19, "二十" to 20
         )
 
-        /**
-         * "第N节" 行头 → N；不是行头返回 -1。
-         * T1 G6（有意偏离上游）: 区间/逗号行头按首段解析 —
-         *   "第3-4节"→3  "第1,2节"→1  "第一节-第二节"→1(剥首尾后是"一节-第二", 首段再剥 第/节)
-         * 上游 Common.parseHeaderNodeString 对以上均返回 -1。
-         */
         private fun parseHeaderNodeString(str: String): Int {
             if (!HEADER_NODE_PATTERN.matches(str)) return -1
             val raw = str.substring(1, str.length - 1)
@@ -384,7 +314,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
             return firstSeg.toIntOrNull() ?: CN_NUM[firstSeg] ?: -1
         }
 
-        /** T1 G5: 兜底 — 遍历所有 table 取文本含"星期一"的第一个（Speas-y/ClassScheduleApp 同策略） */
         private fun pickTableByMonday(doc: org.jsoup.nodes.Document): org.jsoup.nodes.Element? {
             return doc.select("table").firstOrNull { it.text().contains("星期一") }
         }
@@ -411,7 +340,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
             return times
         }
 
-        /** 剥掉残留的 <a> / <a href=...> 前缀（部分页面课程单元无 href 属性） */
         private fun stripAnchorTag(s: String): String {
             var t = s
             if (t.startsWith("<a")) {
@@ -422,7 +350,6 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
         }
     }
 
-    /** T8: #Table1 + 花括号周次 = 100; blacktab = 90; 仅 Table1 = 70 */
     override fun confidence(): Int = try {
         val doc = org.jsoup.Jsoup.parse(source)
         val table1 = doc.getElementById("Table1")

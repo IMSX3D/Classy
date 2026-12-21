@@ -4,13 +4,6 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-/**
- * Persisted import preview owned by the import flow until the user applies or discards it.
- *
- * [payloadJson] is intentionally opaque to the database layer so the parser/UI contract can
- * evolve without another schema migration. [id] is supplied by the import flow, making retries
- * and process recreation idempotent for the same draft.
- */
 @Entity(tableName = "import_drafts")
 data class ImportDraftEntity(
     @PrimaryKey

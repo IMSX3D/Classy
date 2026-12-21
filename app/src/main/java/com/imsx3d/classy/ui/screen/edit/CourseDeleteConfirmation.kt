@@ -1,44 +1,60 @@
 package com.imsx3d.classy.ui.screen.edit
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.imsx3d.classy.R
-import com.imsx3d.classy.ui.component.DialogActionButtons
+import com.imsx3d.classy.ui.classy.*
 import com.imsx3d.classy.ui.component.EditorActionState
+import com.imsx3d.classy.ui.theme.noRippleClickable
+import kotlinx.coroutines.flow.first
 
-/** Destructive work keeps its confirmation visible until success; failure remains retryable. */
 @Composable
-internal fun CourseDeleteConfirmation(name: String, action: EditorActionState, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = { if (!action.busy) onDismiss() },
-        properties = DialogProperties(dismissOnBackPress = !action.busy, dismissOnClickOutside = !action.busy),
-        title = { Text(stringResource(R.string.confirm_delete)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                action.error?.let { Text(stringResource(R.string.course_delete_failed), color = MaterialTheme.colorScheme.error) }
-                Text(stringResource(R.string.delete_course_confirm, name))
-
+internal fun CourseDeleteConfirmation(name: String, action: EditorActionState, onDismiss: () -> Unit,
+    onConfirm: () -> Unit, week: Int? = null, onConfirmWeek: () -> Unit = {}) {
+    val state = rememberClassyOverlayState(if (week == null) "all" else "week", initiallyOpen = true)
+    val failure = stringResource(R.string.course_delete_failed)
+    LaunchedEffect(action) {
+        if (!action.busy && action.error != null && state.beginConfirm() != null) state.failed(failure)
+        snapshotFlow { action.busy }.collect { busy ->
+            if (busy && !state.busy && state.beginConfirm() != null) {
+                snapshotFlow { action.busy }.first { !it }
+                if (action.error == null) state.succeeded() else state.failed(failure)
             }
+        }
+    }
+    ClassyDialog(state, title = stringResource(R.string.confirm_delete),
+        titleContent = { modifier ->
+            val focus = remember { FocusRequester() }
+            ClassyOverlayTitle(stringResource(R.string.confirm_delete), modifier.focusRequester(focus).focusable())
+            LaunchedEffect(focus) { focus.requestFocus() }
         },
-        confirmButton = {
-                DialogActionButtons(
-                    confirmText = stringResource(if (action.busy) R.string.course_deleting else R.string.delete),
-                    onConfirm = { if (!action.busy) onConfirm() },
-                    dismissText = stringResource(R.string.cancel),
-                    onDismiss = { if (!action.busy) onDismiss() },
-                    confirmEnabled = !action.busy, dismissEnabled = !action.busy,
-                    destructive = true
-                )
-        }, dismissButton = {}
-    )
+        body = if (week == null) stringResource(R.string.delete_course_confirm, name)
+            else stringResource(R.string.delete_course_week_consequences, name, week),
+        confirmLabel = if (week != null && state.draft == "week") stringResource(R.string.delete_course_only_week, week)
+            else stringResource(R.string.delete), destructive = true, failureMessage = failure,
+        onClosed = onDismiss, onConfirm = { scope ->
+            if (week != null && scope == "week") onConfirmWeek() else onConfirm()
+            snapshotFlow { action.busy }.first { !it }
+            check(action.error == null) { failure }
+        }) {
+        if (week != null) listOf("week" to stringResource(R.string.delete_course_only_week, week),
+            "all" to stringResource(R.string.delete_course_all_weeks)).forEach { (scope, label) ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = state.draft == scope, enabled = !state.busy, role = Role.RadioButton) { state.edit(scope) },
+                verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(state.draft == scope, onClick = null, enabled = !state.busy)
+                Text(label)
+            }
+        }
+    }
 }

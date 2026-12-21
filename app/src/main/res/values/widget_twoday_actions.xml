@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_twoday_show_completed">查看 %1$d 节</string>
+    <string name="widget_twoday_hide_completed">收起 %1$d 节</string>
+</resources>

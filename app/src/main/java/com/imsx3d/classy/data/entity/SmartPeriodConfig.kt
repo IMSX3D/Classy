@@ -3,22 +3,6 @@ package com.imsx3d.classy.data.entity
 import com.imsx3d.classy.util.TimeTableUtils.TimeSlotRow
 import kotlinx.serialization.Serializable
 
-/**
- * v1.0.16 智慧节次配置（自动模式）
- *
- * 用户输入：
- *  - periodMinutes (a)        每节时长
- *  - totalPeriods  (N)        总节数
- *  - startTime                第一节开始时间 "HH:mm"
- *  - breaks                   break 模板列表（每项 = 一个分组）
- *  - transitionAssignments    每个 transition 选哪个 break 索引
- *                              null = 默认 0 分钟（连续）
- *                              长度 = N - 1
- *
- * 推导：
- *  第 i 节开始时间 = startTime + i × periodMinutes + Σbreaks_before_i
- *  transition i 表示第 i 节与第 i+1 节之间的课间
- */
 @Serializable
 data class SmartPeriodConfig(
     val startTime: String = "08:00",
@@ -29,10 +13,6 @@ data class SmartPeriodConfig(
     val durations: List<DurationOption> = emptyList(),
     val periodAssignments: List<Int?> = emptyList(),
 ) {
-    /**
-     * 取每个 period 的 duration 索引（带范围保护 + 默认填充）。
-     * null 或越界表示使用主课程时长 [periodMinutes]。
-     */
     fun effectivePeriodAssignments(): List<Int?> {
         val n = totalPeriods.coerceAtLeast(0)
         val base = periodAssignments.take(n)
@@ -41,18 +21,12 @@ data class SmartPeriodConfig(
         } + List((n - base.size).coerceAtLeast(0)) { null }
     }
 
-    /** 每个 period 的实际分钟数，未分配时使用主课程时长。 */
     fun effectivePeriodMinutes(): List<Int> {
         return effectivePeriodAssignments().map { index ->
             if (index != null && index in durations.indices) durations[index].minutes else periodMinutes
         }
     }
 
-    /**
-     * 取每个 transition 的 break 索引（带范围保护 + 默认填充）
-     * 长度 = max(0, totalPeriods - 1)
-     * 未填的位置默认 null（0 分钟连续）
-     */
     fun effectiveAssignments(): List<Int?> {
         val n = (totalPeriods - 1).coerceAtLeast(0)
         val base = transitionAssignments.take(n)
@@ -61,10 +35,6 @@ data class SmartPeriodConfig(
         } + List((n - base.size).coerceAtLeast(0)) { null }
     }
 
-    /**
-     * 推导所有 transition 的实际分钟数
-     * 默认（null 或越界）= 0 分钟
-     */
     fun effectiveTransitionMinutes(): List<Int> {
         val n = (totalPeriods - 1).coerceAtLeast(0)
         val assigns = effectiveAssignments()
@@ -74,7 +44,6 @@ data class SmartPeriodConfig(
         }
     }
 
-    /** 推导节次（不含 transition，仅节本身） */
     fun derive(): List<TimeSlotRow> {
         val rows = mutableListOf<TimeSlotRow>()
         val transMins = effectiveTransitionMinutes()
@@ -104,12 +73,6 @@ data class SmartPeriodConfig(
     }
 }
 
-/**
- * Break 模板（用于"智慧节次"自动模式 UI）
- * @param minutes 该 break 的分钟数
- * @param isLong true=大课间, false=小课间（仅用于颜色/标签展示）
- * @param label 用户自定义名称（可选），默认"小课间 X"/"大课间 X"
- */
 @Serializable
 data class BreakOption(
     val minutes: Int,
@@ -136,7 +99,6 @@ data class DurationOption(
     }
 }
 
-/** Remap assignments after removing one duration group. */
 fun remapDurationAssignmentsAfterDeletion(
     assignments: List<Int?>,
     deletedIndex: Int,

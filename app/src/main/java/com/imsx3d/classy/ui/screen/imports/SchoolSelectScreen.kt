@@ -6,6 +6,13 @@ import com.imsx3d.classy.ui.theme.ClassyLayout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,14 +25,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,7 +65,14 @@ import com.imsx3d.classy.data.jw.JwImportViewModel
 import com.imsx3d.classy.data.jw.JwProtocol
 import com.imsx3d.classy.data.jw.JwSchoolInfo
 import com.imsx3d.classy.data.jw.SchoolDomainMatch
+import com.imsx3d.classy.data.jw.SchoolDirectoryFailure
+import com.imsx3d.classy.data.jw.SchoolDirectoryEmptyState
+import com.imsx3d.classy.data.jw.SchoolDirectoryState
+import com.imsx3d.classy.data.jw.emptyState
+import com.imsx3d.classy.ui.classy.ClassyPageHeader
+import com.imsx3d.classy.ui.classy.ClassyPageHeaderKind
 import com.imsx3d.classy.ui.component.SettingsPageHeader
+import com.imsx3d.classy.ui.theme.LocalDefaultUiPalette
 import com.imsx3d.classy.ui.theme.SleepyTheme
 import com.imsx3d.classy.ui.theme.noRippleClickable
 import com.imsx3d.classy.util.PinyinMatcher
@@ -76,34 +91,30 @@ private fun normalizeUrl(s: String): String {
     return if (t.startsWith("http://") || t.startsWith("https://")) t else "https://$t"
 }
 
-/** 学校首字母分组 */
+internal fun filterDirectorySchools(schools: List<JwSchoolInfo>, query: String): List<JwSchoolInfo> {
+    if (query.isBlank()) return schools
+    val normalizedQuery = query.trim().lowercase()
+    return schools.filter { PinyinMatcher.match(it.name, it.sortKey, query, it.aliases) }
+        .sortedByDescending { school -> school.aliases.any { it.lowercase() == normalizedQuery } }
+}
+
 private data class SchoolSection(
     val letter: String,
     val schools: List<JwSchoolInfo>
 )
 
-/**
- * 生成学校的完整拼音排序键。
- * 使用 schools.json 中的 sortKeyFull 字段（完整拼音，如 "haerbingongchengdaxue"），
- * 保证同首字母内严格按拼音字典序排列（ha < hai < hang < he ... < hua < huanan）。
- */
 private fun schoolSortKey(s: JwSchoolInfo): String {
     val firstLetter = if (s.sortKey.isNotEmpty() && s.sortKey[0].isLetter()) {
         s.sortKey[0].uppercase()
     } else {
         "★"
     }
-    // sortKeyFull 由 pypinyin 预生成，如 "haerbingongchengdaxue"
-    // 缺失时 fallback 到 name（自定义 URL 场景）
     return "$firstLetter|${s.sortKeyFull.ifBlank { s.name }}"
 }
 
-/** 把扁平学校列表按完整拼音排序后，按首字母分组 */
 private fun groupByLetter(schools: List<JwSchoolInfo>): List<SchoolSection> {
     if (schools.isEmpty()) return emptyList()
-    // 1. 按完整拼音排序
     val sorted = schools.sortedWith(compareBy { schoolSortKey(it) })
-    // 2. 按首字母分组
     val groups = linkedMapOf<String, MutableList<JwSchoolInfo>>()
     for (s in sorted) {
         val letter = if (s.sortKey.isNotEmpty() && s.sortKey[0].isLetter()) {
@@ -116,72 +127,70 @@ private fun groupByLetter(schools: List<JwSchoolInfo>): List<SchoolSection> {
     return groups.map { (k, v) -> SchoolSection(k, v) }
 }
 
-/**
- * 学校选择页 — 教务直连第一步
- *
- * 数据来自 assets/schools.json（145 所带真 URL+type）
- * 右侧字母索引栏可点击/滑动跳转到对应分组
- */
 @Composable
 fun SchoolSelectScreen(
     onSchoolSelected: (JwSchoolInfo) -> Unit,
     onBack: () -> Unit,
-    /** 「自定义教务」这个条目名 —— 由调用方传入（onClick 里拿不到 CompositionLocal） */
     customEntryName: String,
     viewModel: JwImportViewModel = viewModel()
 ) {
     val schools by viewModel.schools.collectAsState()
-    // 搜索词 rememberSaveable: 选校进 WebView 再返回, 列表滚动位置由 JwImportActivity
-    // stage 分支的 SaveableStateProvider 恢复, 搜索词也要跟着回来(remember 会随覆盖销毁)
+    val directoryState by viewModel.schoolDirectoryState.collectAsState()
+    SchoolSelectContent(
+        schools = schools,
+        directoryState = directoryState,
+        onRetry = viewModel::reloadSchoolDirectory,
+        customEntryName = customEntryName,
+        onSchoolSelected = onSchoolSelected,
+        onBack = onBack,
+    )
+}
+
+@Composable
+internal fun SchoolSelectContent(
+    schools: List<JwSchoolInfo>,
+    directoryState: SchoolDirectoryState,
+    onRetry: () -> Unit,
+    customEntryName: String,
+    onSchoolSelected: (JwSchoolInfo) -> Unit,
+    onBack: () -> Unit,
+) {
     var query by rememberSaveable { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
+    val defaultUi = LocalDefaultUiPalette.current != null
     val scope = rememberCoroutineScope()
 
-    // 「自定义教务链接」入口 → 聚焦搜索框 + 弹键盘 (用户点入口直接开始输入 URL)
     val searchFocusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
 
-    val fieldColors = SleepyTheme.fieldColors()
 
-    val filtered = remember(schools, query) {
-        if (query.isBlank()) schools
-        else {
-            val q = query.trim().lowercase()
-            val matched = schools.filter { PinyinMatcher.match(it.name, it.sortKey, query, it.aliases) }
-            matched.sortedByDescending { it.aliases.any { a -> a.lowercase() == q } }
-        }
-    }
+    val filtered = remember(schools, query) { filterDirectorySchools(schools, query) }
 
     val isUrl = remember(query) { looksLikeUrl(query) }
     val urlProtocol = remember(query, isUrl) {
-        if (isUrl) viewModel.detectProtocolFromUrl(query) else null
+        if (isUrl) JwImportViewModel.inferProtocolFromUrl(query) else null
     }
 
-    // 按字母分组（仅无搜索时显示分组+索引栏）
     val sections = remember(filtered) { groupByLetter(filtered) }
     val showIndexBar = query.isBlank() && sections.size > 1
 
     val listState = rememberLazyListState()
 
-    // section letter → list index 映射（LazyColumn item index: section header 占偶数位, school 占奇数位）
-    // item index 0 恒为「自定义教务链接」入口 — 字母目标索引从 1 起算
     val letterToIndex = remember(sections) {
         val map = mutableMapOf<String, Int>()
-        var idx = 1 // custom_url_entry
+        var idx = 1
         for (sec in sections) {
             map[sec.letter] = idx
-            idx++ // header
-            idx += sec.schools.size // schools
+            idx++
+            idx += sec.schools.size
         }
         map
     }
 
-    // 当前激活字母（用于高亮）— runningIdx 从 1 起 (item 0 = 自定义教务链接入口)
     val activeLetter by remember {
         derivedStateOf {
             val firstVisible = listState.firstVisibleItemIndex
-            // 找当前第一个 section header
-            var runningIdx = 1 // custom_url_entry
+            var runningIdx = 1
             for (sec in sections) {
                 val headerIdx = runningIdx
                 val lastSchoolIdx = runningIdx + sec.schools.size
@@ -193,19 +202,30 @@ fun SchoolSelectScreen(
     }
 
     Scaffold(
-        containerColor = colors.background
+        modifier = Modifier.imePadding(),
+        containerColor = colors.background,
+        topBar = {
+            if (defaultUi) {
+                Box(Modifier.fillMaxWidth().background(colors.background)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                    contentAlignment = Alignment.TopCenter) {
+                    ClassyPageHeader(
+                        title = stringResource(R.string.select_school),
+                        kind = ClassyPageHeaderKind.Task,
+                        collapse = 1f,
+                        canvasColor = colors.background,
+                        modifier = Modifier.widthIn(max = ClassyLayout.readingWidth),
+                        onBack = onBack,
+                    )
+                }
+            }
+        },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier.widthIn(max = ClassyLayout.readingWidth).fillMaxSize()
         ) {
-            // UI-8b：顶栏换成「我的」页那套大标题页头。**故意不用 SettingsScaffold** ——
-            // 这一页的 LazyColumn 要喂给外部 `listState`，字母索引栏靠 `letterToIndex`
-            // 精确算 item 下标（item 0 恒为「自定义教务链接」入口）；换成脚手架会把搜索框/
-            // 计数行变成列表项，下标全体偏移，索引栏会跳错位置。
-            // 这里只替换顶栏：页头与搜索框保持**常驻**（原 M3 顶栏也是常驻），下标映射一行不动。
-            // 页头左右 16dp 与 SettingsScaffold 的 contentPadding 对齐，否则大标题会顶到屏幕边缘。
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            if (!defaultUi) Column(modifier = Modifier.fillMaxWidth().padding(horizontal = ClassyLayout.pagePadding)) {
                 SettingsPageHeader(
                     title = stringResource(R.string.select_school),
                     onBack = onBack
@@ -218,26 +238,26 @@ fun SchoolSelectScreen(
                     .fillMaxWidth()
                     .focusRequester(searchFocusRequester)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text(stringResource(R.string.search_school_url), color = colors.onSurfaceVariant) },
+                placeholder = { Text(stringResource(R.string.search_school_url)) },
                 supportingText = {
                     Text(
-                        stringResource(R.string.school_pinyin_hint),
-                        color = colors.onSurfaceVariant
+                        stringResource(R.string.school_pinyin_hint)
                     )
                 },
                 singleLine = true,
-                shape = SleepyTheme.fieldShape,
-                colors = fieldColors
+                shape = com.imsx3d.classy.ui.classy.ClassyShapes.capsule,
+                colors = SleepyTheme.fieldColors(search = true)
             )
 
-            // 计数行
-            Row(
+            if (directoryState is SchoolDirectoryState.Loaded && directoryState.schoolCount > 0 &&
+                (!defaultUi || (!isUrl && query.isNotBlank() && filtered.isNotEmpty()))
+            ) Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
+                if (!defaultUi) Text(
                     text = stringResource(R.string.school_count_total, schools.size),
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                     style = MaterialTheme.typography.bodySmall,
@@ -249,16 +269,18 @@ fun SchoolSelectScreen(
                         modifier = Modifier.weight(1f),
                         textAlign = androidx.compose.ui.text.style.TextAlign.End,
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.primary
+                        color = if (defaultUi) colors.onSurfaceVariant else colors.primary
                     )
                 }
             }
 
             if (isUrl) {
-                // issue #25: 输入 URL 的注册域若与目录条目同域, 直接映射到目录条目
-                // (拿权威教务 URL + 协议 type), 而不是建 type=null 的自定义条目。
-                val matchedSchool = remember(query, schools) {
-                    SchoolDomainMatch.matchSchool(normalizeUrl(query.trim()), schools)
+                val matchedSchool = remember(query, schools, urlProtocol) {
+                    SchoolDomainMatch.matchSchoolForUrlEntry(
+                        normalizeUrl(query.trim()),
+                        urlProtocol,
+                        schools,
+                    )
                 }
                 UrlDirectRow(
                     url = query.trim(),
@@ -272,29 +294,32 @@ fun SchoolSelectScreen(
                             type = urlProtocol,
                             status = JwSchoolInfo.STATUS_SUPPORTED
                         )
-                        onSchoolSelected(school)
+                        onSchoolSelected(school.copy(catalogNumber = null))
                     }
                 )
             }
 
             if (filtered.isEmpty() && !isUrl) {
-                EmptyState(schools.isEmpty())
+                EmptyState(
+                    directoryState = directoryState,
+                    onRetry = onRetry,
+                    onCustomUrl = {
+                        searchFocusRequester.requestFocus()
+                        keyboard?.show()
+                    },
+                )
             } else if (isUrl && filtered.isEmpty()) {
-                // URL only, no school list
             } else {
                 Row(
                     modifier = Modifier.fillMaxSize(),
                     verticalAlignment = Alignment.Top
                 ) {
-                    // 学校列表
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        // 自定义教务链接入口 — 恒在列表最顶 (A 分组之前), 不随搜索过滤消失:
-                        // 学校不在目录里的用户从这里走, 点了直接聚焦搜索框弹键盘输 URL
                         item(key = "custom_url_entry") {
                             CustomUrlEntryRow(
                                 onClick = {
@@ -305,11 +330,9 @@ fun SchoolSelectScreen(
                             HorizontalDivider(color = colors.outlineVariant.copy(alpha = SleepyTheme.Alpha.hairline))
                         }
                         sections.forEach { section ->
-                            // Section header
                             item(key = "header_${section.letter}") {
                                 SectionHeader(letter = section.letter)
                             }
-                            // Schools
                             items(
                                 items = section.schools,
                                 key = { "${it.sortKey}_${it.name}" }
@@ -323,7 +346,6 @@ fun SchoolSelectScreen(
                         }
                     }
 
-                    // 字母索引栏
                     if (showIndexBar) {
                         AlphabetIndexBar(
                             letters = sections.map { it.letter },
@@ -348,20 +370,15 @@ fun SchoolSelectScreen(
     }
 }
 
-/**
- * 「自定义教务链接」入口 — 恒居列表最顶 (A 分组之前)。
- * 与 UrlDirectRow 同构 (Link 图标 + primary 色) 但语义是引导: 点击不导入,
- * 而是聚焦搜索框弹键盘, 让用户把教务 URL 输进去 — 输入合法 URL 后
- * 搜索框下方出现 UrlDirectRow 完成实际导入。
- */
 @Composable
 private fun CustomUrlEntryRow(onClick: () -> Unit) {
-    // UI-4t: 实心主色按钮共享取色（深色下不再实心亮主色，见 ui/theme/SelectedSurface.kt）
     val selButton = com.imsx3d.classy.ui.theme.selectedSurfaceColors()
     val colors = MaterialTheme.colorScheme
+    val defaultUi = LocalDefaultUiPalette.current != null
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (defaultUi) Modifier.clip(SleepyTheme.shapes.medium) else Modifier)
             .noRippleClickable(onClick)
             .padding(vertical = 14.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -369,7 +386,8 @@ private fun CustomUrlEntryRow(onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .clip(SleepyTheme.shapes.small)
+                .padding(com.imsx3d.classy.ui.theme.SelectionStyle.Inset)
+                .clip(com.imsx3d.classy.ui.theme.SelectionStyle.Shape)
                 .background(selButton.container),
             contentAlignment = Alignment.Center
         ) {
@@ -385,22 +403,22 @@ private fun CustomUrlEntryRow(onClick: () -> Unit) {
             Text(
                 text = stringResource(R.string.custom_url_entry),
                 style = MaterialTheme.typography.bodyLarge,
-                color = colors.primary
+                color = if (defaultUi) colors.onSurface else colors.primary
             )
             Text(
                 text = stringResource(R.string.custom_url_entry_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
-                maxLines = 1
+                maxLines = if (defaultUi) Int.MAX_VALUE else 1
             )
         }
     }
 }
 
-/** Section header — 显示首字母 */
 @Composable
 private fun SectionHeader(letter: String) {
     val colors = MaterialTheme.colorScheme
+    val defaultUi = LocalDefaultUiPalette.current != null
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -409,8 +427,8 @@ private fun SectionHeader(letter: String) {
         Text(
             text = letter,
             style = MaterialTheme.typography.labelLarge,
-            color = colors.primary,
-            modifier = Modifier
+            color = if (defaultUi) colors.onSurfaceVariant else colors.primary,
+            modifier = if (defaultUi) Modifier else Modifier
                 .clip(SleepyTheme.shapes.extraSmall)
                 .background(colors.primaryContainer.copy(alpha = SleepyTheme.Alpha.hairline))
                 .padding(horizontal = 10.dp, vertical = 2.dp)
@@ -418,7 +436,6 @@ private fun SectionHeader(letter: String) {
     }
 }
 
-/** 右侧字母索引栏 — 支持点击+滑动 */
 @Composable
 private fun AlphabetIndexBar(
     letters: List<String>,
@@ -427,6 +444,7 @@ private fun AlphabetIndexBar(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
+    val defaultUi = LocalDefaultUiPalette.current
     var barCoords: LayoutCoordinates? by remember { mutableStateOf(null) }
 
     Box(
@@ -455,7 +473,6 @@ private fun AlphabetIndexBar(
             .padding(end = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        // 用 Layout 均匀撑满高度，每个字母占 1/N，触摸 Y→index 精准对应
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -465,13 +482,13 @@ private fun AlphabetIndexBar(
                 val isActive = letter == activeLetter
                 Text(
                     text = letter,
-                    style = if (isActive) MaterialTheme.typography.labelSmall
-                    else MaterialTheme.typography.labelSmall,
-                    color = if (isActive) colors.primary else colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isActive) defaultUi?.text ?: colors.primary else colors.onSurfaceVariant,
                     modifier = Modifier
                         .clip(SleepyTheme.shapes.extraSmall)
                         .background(
-                            if (isActive) colors.primaryContainer.copy(alpha = SleepyTheme.Alpha.inactive) else Color.Transparent
+                            if (isActive) defaultUi?.selection
+                                ?: colors.primaryContainer.copy(alpha = SleepyTheme.Alpha.inactive) else Color.Transparent
                         )
                         .padding(horizontal = 4.dp, vertical = 1.dp)
                 )
@@ -483,11 +500,12 @@ private fun AlphabetIndexBar(
 @Composable
 private fun SchoolRow(school: JwSchoolInfo, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    // T13: status 分流 — supported+有 URL 才可点; pending/legacy/no-url 不响应
+    val defaultUi = LocalDefaultUiPalette.current != null
     val isClickable = school.isSupported && school.hasUrl
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (defaultUi) Modifier.clip(SleepyTheme.shapes.medium) else Modifier)
             .then(if (isClickable) Modifier.noRippleClickable(onClick) else Modifier)
             .padding(vertical = 14.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -496,31 +514,34 @@ private fun SchoolRow(school: JwSchoolInfo, onClick: () -> Unit) {
             modifier = Modifier
                 .size(36.dp)
                 .clip(SleepyTheme.shapes.small)
-                .background(colors.primaryContainer),
+                .background(if (defaultUi) Color.Transparent else colors.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Outlined.School,
                 contentDescription = null,
-                tint = colors.onPrimaryContainer,
+                tint = if (defaultUi) colors.onSurfaceVariant else colors.onPrimaryContainer,
                 modifier = Modifier.size(20.dp)
             )
         }
         Spacer(modifier = Modifier.size(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // T13: status badge (supported 不渲染, 避免冗余)
-                // 徽章与校名之间的间距必须和徽章本身同增同减 — 无条件 Spacer 会让无徽章
-                // (supported, 占绝大多数) 的校名比第二行「协议 · 网址」凭空右移, 两行首端错位
-                if (school.status != JwSchoolInfo.STATUS_SUPPORTED) {
-                    SchoolStatusBadge(school = school)
-                    Spacer(modifier = Modifier.size(6.dp))
+            if (defaultUi) {
+                Text(school.name, style = MaterialTheme.typography.bodyLarge,
+                    color = if (isClickable) colors.onSurface else colors.onSurfaceVariant)
+                if (school.status != JwSchoolInfo.STATUS_SUPPORTED) SchoolStatusBadge(school)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (school.status != JwSchoolInfo.STATUS_SUPPORTED) {
+                        SchoolStatusBadge(school = school)
+                        Spacer(modifier = Modifier.size(6.dp))
+                    }
+                    Text(
+                        text = school.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (isClickable) colors.onSurface else colors.onSurfaceVariant
+                    )
                 }
-                Text(
-                    text = school.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (isClickable) colors.onSurface else colors.onSurfaceVariant
-                )
             }
             if (!school.url.isBlank()) {
                 Text(
@@ -534,12 +555,6 @@ private fun SchoolRow(school: JwSchoolInfo, onClick: () -> Unit) {
     }
 }
 
-/**
- * 学校状态 badge — T13 新增。
- * supported 不渲染 badge（默认全功能）; pending=「待适配」tertiary chip;
- * grad_supported=「研究生」secondary chip; legacy=「旧版」surfaceVariant chip。
- * 文案消费 strings.xml 既有 jw_pending_* 键（此前 0 引用的 dead 字符串）。
- */
 @Composable
 private fun SchoolStatusBadge(school: JwSchoolInfo) {
     if (school.status == JwSchoolInfo.STATUS_SUPPORTED) return
@@ -583,12 +598,14 @@ private fun SchoolStatusBadge(school: JwSchoolInfo) {
 
 @Composable
 private fun UrlDirectRow(url: String, protocolType: String?, matchedSchool: JwSchoolInfo?, onClick: () -> Unit) {
-    // UI-4t: 实心主色按钮共享取色（深色下不再实心亮主色，见 ui/theme/SelectedSurface.kt）
     val selButton = com.imsx3d.classy.ui.theme.selectedSurfaceColors()
     val colors = MaterialTheme.colorScheme
+    val defaultUi = LocalDefaultUiPalette.current != null
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (defaultUi) Modifier.padding(horizontal = ClassyLayout.pagePadding)
+                .clip(SleepyTheme.shapes.medium) else Modifier)
             .noRippleClickable(onClick)
             .padding(vertical = 14.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -596,7 +613,8 @@ private fun UrlDirectRow(url: String, protocolType: String?, matchedSchool: JwSc
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .clip(SleepyTheme.shapes.small)
+                .padding(com.imsx3d.classy.ui.theme.SelectionStyle.Inset)
+                .clip(com.imsx3d.classy.ui.theme.SelectionStyle.Shape)
                 .background(selButton.container),
             contentAlignment = Alignment.Center
         ) {
@@ -610,9 +628,13 @@ private fun UrlDirectRow(url: String, protocolType: String?, matchedSchool: JwSc
         Spacer(modifier = Modifier.size(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.url_direct_login),
+                text = if (protocolType == JwProtocol.TYPE_CHAOXING_KB) {
+                    stringResource(R.string.url_import_direct)
+                } else {
+                    stringResource(R.string.url_direct_login)
+                },
                 style = MaterialTheme.typography.bodyLarge,
-                color = colors.primary
+                color = if (defaultUi) colors.onSurface else colors.primary
             )
             Text(
                 text = url,
@@ -622,7 +644,6 @@ private fun UrlDirectRow(url: String, protocolType: String?, matchedSchool: JwSc
             )
             val protoName = JwProtocol.displayName(if (protocolType.isNullOrBlank()) "" else protocolType)
             when {
-                // issue #25: 域名映射命中目录条目时, 显示学校名, 比协议名更可确认
                 matchedSchool != null -> Text(
                     text = stringResource(R.string.url_match_school, matchedSchool.name),
                     style = MaterialTheme.typography.labelSmall,
@@ -644,15 +665,69 @@ private fun UrlDirectRow(url: String, protocolType: String?, matchedSchool: JwSc
 }
 
 @Composable
-private fun EmptyState(isLoading: Boolean) {
+private fun EmptyState(
+    directoryState: SchoolDirectoryState,
+    onRetry: () -> Unit,
+    onCustomUrl: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = if (isLoading) stringResource(R.string.loading) else stringResource(R.string.no_school_found),
-            color = colors.onSurfaceVariant
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = ClassyLayout.pagePadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when (val state = directoryState) {
+                SchoolDirectoryState.Ready,
+                SchoolDirectoryState.Loading -> {
+                    if (state is SchoolDirectoryState.Loading && LocalDefaultUiPalette.current != null) {
+                        CircularProgressIndicator(Modifier.size(24.dp))
+                    } else {
+                        Text(stringResource(R.string.loading), color = colors.onSurfaceVariant)
+                    }
+                }
+                is SchoolDirectoryState.Failed -> {
+                    Text(
+                        stringResource(
+                            when (state.reason) {
+                                SchoolDirectoryFailure.MissingAsset -> R.string.school_directory_missing
+                                SchoolDirectoryFailure.InvalidData -> R.string.school_directory_invalid
+                                SchoolDirectoryFailure.ReadFailed -> R.string.school_directory_read_failed
+                            }
+                        ),
+                        color = colors.onSurfaceVariant,
+                    )
+                    Text(stringResource(R.string.school_directory_retry_hint), color = colors.onSurfaceVariant)
+                    TextButton(onClick = onRetry) {
+                        Text(stringResource(R.string.school_directory_retry))
+                    }
+                    TextButton(onClick = onCustomUrl) {
+                        Text(stringResource(R.string.custom_url_entry))
+                    }
+                }
+                is SchoolDirectoryState.Loaded -> {
+                    Text(
+                        stringResource(
+                            when (state.emptyState()) {
+                                SchoolDirectoryEmptyState.NoMatches -> R.string.no_school_found
+                                SchoolDirectoryEmptyState.EmptyDirectory -> R.string.school_directory_empty
+                            }
+                        ),
+                        color = colors.onSurfaceVariant,
+                    )
+                    if (state.schoolCount == 0) {
+                        TextButton(onClick = onRetry) {
+                            Text(stringResource(R.string.school_directory_retry))
+                        }
+                    }
+                    TextButton(onClick = onCustomUrl) {
+                        Text(stringResource(R.string.custom_url_entry))
+                    }
+                }
+            }
+        }
     }
 }

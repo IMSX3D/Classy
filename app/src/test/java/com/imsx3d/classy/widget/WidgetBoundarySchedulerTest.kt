@@ -7,16 +7,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * 契约测试: [WidgetBoundaryScheduler] — 课程边界闹钟调度 (设计文稿 §5)。
- *
- * 锁死: 边界纯函数 (结束时刻、严格未来、无未来→null) / 行 end 分钟口径
- * (与 FIXED 锚点同源: 冲突课分别计时、不可解析剔除) / 三处接线存在性
- * (notifyDataChanged 链内重排 · BootReceiver 无条件重排 · manifest 注册)。
- */
 class WidgetBoundarySchedulerTest {
+    @Test fun `single alarm visits the end then midnight`() {
+        val end = java.time.LocalTime.of(10, 0)
+        fun next(at: String) = WidgetBoundaryScheduler.nextRefreshAt(listOf(end), java.time.LocalDateTime.parse(at))
+        assertEquals(java.time.LocalDateTime.parse("2026-11-03T10:00"), next("2026-11-03T09:59"))
+        assertEquals(java.time.LocalDateTime.parse("2026-11-04T00:00"), next("2026-11-03T10:00"))
+    }
 
-    // ---- nextBoundaryMin ----
+    @Test fun `a late lesson end re-arms midnight`() {
+        assertEquals(java.time.LocalDateTime.parse("2026-11-04T00:00"), WidgetBoundaryScheduler.nextRefreshAt(
+            listOf(java.time.LocalTime.of(23, 55)), java.time.LocalDateTime.parse("2026-11-03T23:56")))
+    }
+
 
     @Test
     fun `no boundaries yields null`() {
@@ -25,13 +28,11 @@ class WidgetBoundarySchedulerTest {
 
     @Test
     fun `picks earliest future boundary at the lesson end`() {
-        // end 600/700, now=550 → 600: no extra minute after class.
         assertEquals(600, WidgetBoundaryScheduler.nextBoundaryMin(listOf(700, 600), 550))
     }
 
     @Test
     fun `boundary at now is already stale - strictly future only`() {
-        // At 600 the first course has ended; schedule 700 next.
         assertEquals(700, WidgetBoundaryScheduler.nextBoundaryMin(listOf(600, 700), 600))
     }
 
@@ -40,7 +41,6 @@ class WidgetBoundarySchedulerTest {
         assertNull(WidgetBoundaryScheduler.nextBoundaryMin(listOf(480, 600), 1300))
     }
 
-    // ---- rowEndMins ----
 
     private fun course(
         id: Long,
@@ -69,7 +69,6 @@ class WidgetBoundarySchedulerTest {
 
     @Test
     fun `overlapping classes retain both end boundaries`() {
-        // Overlap must not suppress the earlier finishing course.
         val mins = WidgetBoundaryScheduler.rowEndMins(
             listOf(
                 course(1, startNode = 1, step = 2, start = "08:00", end = "09:40"),
@@ -92,7 +91,6 @@ class WidgetBoundarySchedulerTest {
         assertEquals(listOf(650), mins)
     }
 
-    // ---- 接线存在性 (源码级, 沿用 WeekViewScrollableWiringTest 风格) ----
 
     private fun source(rel: String): String {
         var dir: File? = File(".").absoluteFile

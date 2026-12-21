@@ -3,11 +3,11 @@ package com.imsx3d.classy.ui.nav
 import kotlinx.serialization.Serializable
 import androidx.navigation3.runtime.NavKey
 
-/** Stable, typed keys for the app's single navigation stack. */
 @Serializable
 sealed interface SleepyRoute : NavKey {
     @Serializable data object Main : SleepyRoute
-    @Serializable data class AddCourse(val courseId: Long = NO_ID, val editing: Boolean = false, val prefill: com.imsx3d.classy.util.CourseGridPrefill? = null) : SleepyRoute
+    @Serializable data class AddCourse(val courseId: Long = NO_ID, val editing: Boolean = false,
+        val prefill: com.imsx3d.classy.util.CourseGridPrefill? = null, val occurrenceWeek: Int? = null) : SleepyRoute
     @Serializable data object AllTables : SleepyRoute
     @Serializable data object CourseList : SleepyRoute
     @Serializable data object Semester : SleepyRoute
@@ -18,6 +18,7 @@ sealed interface SleepyRoute : NavKey {
         val prevDefault: Long = NO_ID,
     ) : SleepyRoute
     @Serializable data object Appearance : SleepyRoute
+    @Serializable data class ScheduleBackground(val page: String = "Background") : SleepyRoute
     @Serializable data object SettingsHome : SleepyRoute
     @Serializable data object General : SleepyRoute
     @Serializable data object ScheduleDisplay : SleepyRoute
@@ -38,14 +39,10 @@ sealed interface SleepyRoute : NavKey {
     companion object { const val NO_ID = -1L }
 }
 
-/**
- * External widget navigation must not pop routes that may own unsubmitted input.
- * Besides full editors, theme/reminder/holiday/copy dialogs can hold local drafts.
- * Protect their host conservatively; ordinary navigation still follows its own back rules.
- */
 fun NavKey.holdsUnsavedInput(): Boolean = when (this) {
     is SleepyRoute.AddCourse, is SleepyRoute.EditTable, is SleepyRoute.PeriodEdit,
-    SleepyRoute.Appearance, SleepyRoute.Reminder, SleepyRoute.Holiday,
+    SleepyRoute.Appearance, is SleepyRoute.ScheduleBackground, SleepyRoute.Reminder, SleepyRoute.Holiday,
     SleepyRoute.PeriodTables -> true
+    is SleepyRoute.GuideTopic -> topic == 1
     else -> false
 }
