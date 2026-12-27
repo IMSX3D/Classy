@@ -47,7 +47,16 @@ class ScheduleRepository(private val db: AppDatabase) {
     suspend fun <T> atomicEdit(recordUndo: Boolean = true, block: suspend () -> T): T = StudioCommitGate.read {
         atomicEditInsideGate(recordUndo, block)
     }
-    private suspend fun <T> atomicEditInsideGate(recordUndo: Boolean, block: suspend () -> T): T {
+
+    private suspend fun editWithUndoReceipt(block: suspend () -> Unit): UndoSnapshot? = StudioCommitGate.read {
+        var receipt: UndoSnapshot? = null
+        atomicEditInsideGate(true, block) { receipt = it }
+        receipt
+    }
+
+    private suspend fun <T> atomicEditInsideGate(
+        recordUndo: Boolean, block: suspend () -> T, onCaptured: ((UndoSnapshot) -> Unit)? = null,
+    ): T {
         if (coroutineContext[EditContext]?.repository === this) return block()
         return writeMutex.withLock {
             val before = snapshotCurrent()
@@ -57,11 +66,16 @@ class ScheduleRepository(private val db: AppDatabase) {
             withContext(NonCancellable) {
                 val after = snapshotCurrent()
                 if (before != after) {
-                    if (recordUndo) UndoManager.capture(
-                        tables = before.tables, courses = before.courses,
-                        defaultTableId = before.defaultTableId, periodTables = before.periodTables,
-                        holidayTransfers = before.holidayTransfers
-                    )
+                    if (recordUndo) {
+                        val previous = UndoManager.peek()
+                        UndoManager.capture(
+                            tables = before.tables, courses = before.courses,
+                            defaultTableId = before.defaultTableId, periodTables = before.periodTables,
+                            holidayTransfers = before.holidayTransfers
+                        )
+                        // A nested batch can keep the old slot. Only return this edit's own snapshot.
+                        UndoManager.peek()?.takeUnless { it === previous }?.let { onCaptured?.invoke(it) }
+                    }
                     (before.tables.map { it.id } - after.tables.map { it.id }.toSet()).forEach {
                         AppPrefs.clearHolidayTransfers(SleepyApp.get(), it)
                     }
@@ -130,8 +144,9 @@ class ScheduleRepository(private val db: AppDatabase) {
         }
     }
 
-    suspend fun restoreLastSnapshot(): Boolean = StudioCommitGate.read { writeMutex.withLock {
+    suspend fun restoreLastSnapshot(expected: UndoSnapshot? = null): Boolean = StudioCommitGate.read { writeMutex.withLock {
         val undoSnap = UndoManager.peek() ?: return@withLock false
+        if (expected != null && undoSnap !== expected) return@withLock false
         val redoSnap = snapshotCurrent()
         applySnapshot(undoSnap)
         withContext(NonCancellable) {
@@ -505,7 +520,7 @@ class ScheduleRepository(private val db: AppDatabase) {
         expected: CourseEntity, week: Int,
         expectedTable: TimeTableEntity? = null,
         expectedTransfers: List<com.imsx3d.classy.util.HolidayTransferEntry>? = null,
-    ): Unit = atomicEdit {
+    ): UndoSnapshot? = editWithUndoReceipt {
         if (expectedTable != null) {
             val table = requireNotNull(tableDao.getById(expected.tableId))
             val effective = table.hydratedWith(table.periodTableId?.let { periodTableDao.getById(it) })

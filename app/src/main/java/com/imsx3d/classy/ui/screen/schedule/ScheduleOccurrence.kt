@@ -40,7 +40,6 @@ internal fun ScheduleOccurrence.resolve(state: ScheduleState): ResolvedScheduleO
     if (state.loading || state.selectedTableId != tableId) return null
     val table = state.currentTable ?: return null
     if (!SemesterTimetable.hasStartDate(table) ||
-        DateUtils.semesterStatus(table.startDate, table.maxWeek, date) != DateUtils.SemesterStatus.IN_RANGE ||
         CourseDateResolver.teachingDate(date, state.transfers) != teachingDate) return null
     val rows = CourseDateResolver.coursesOn(date, table.startDate, table.maxWeek, state.courses, state.transfers)
         .filter { it.tableId == tableId }

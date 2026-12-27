@@ -122,9 +122,10 @@ fun WidgetAddPanel(onRefresh: () -> Unit) {
                             LayoutInflater.from(context).inflate(variant.previewLayoutRes, null)
                         },
                         modifier = Modifier.align(Alignment.CenterHorizontally)
-                            .widthIn(max = if (variant.previewLayoutRes == R.layout.widget_preview_today_small) 158.dp else 348.dp)
+                            .widthIn(max = if (variant.previewLayoutRes == R.layout.widget_preview_twoday) 348.dp else 158.dp)
                             .fillMaxWidth().aspectRatio(when (variant.previewLayoutRes) {
-                                R.layout.widget_preview_today, R.layout.widget_preview_twoday -> 352f / 170f
+                                R.layout.widget_preview_today_small -> 3f
+                                R.layout.widget_preview_twoday -> 352f / 170f
                                 else -> 1f
                             })
                     )

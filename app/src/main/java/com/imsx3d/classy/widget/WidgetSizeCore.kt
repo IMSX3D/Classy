@@ -4,22 +4,28 @@ object WidgetSizeCore {
 
     private const val MIRROR_TOLERANCE_DP = 2f
 
+    private fun isValidSize(size: Pair<Float, Float>): Boolean {
+        val (width, height) = size
+        return width.isFinite() && height.isFinite() && width > 0f && height > 0f
+    }
+
     fun pickSizeDp(
         sizes: List<Pair<Float, Float>>,
         hint: Pair<Float, Float>? = null
     ): Pair<Float, Float>? {
-        val valid = sizes.filter { (w, h) -> w > 0f && h > 0f }
+        val valid = sizes.filter(::isValidSize).distinct()
         if (valid.isEmpty()) return null
         if (valid.size == 1) return valid[0]
-        val sortedByWidth = valid.sortedByDescending { it.first }
-        val widest = sortedByWidth.first()
-        val second = sortedByWidth[1]
-        val mirrorPair = valid.size == 2 &&
-            kotlin.math.abs(widest.first - second.first) <= MIRROR_TOLERANCE_DP
-        if (mirrorPair) {
-            return if (widest.second <= second.second) widest else second
+        val hDp = hint?.takeIf(::isValidSize)
+        if (valid.size == 2 && kotlin.math.abs(valid[0].first - valid[1].first) <= MIRROR_TOLERANCE_DP) {
+            val (a, b) = valid
+            // 跨方向时宿主最小宽高可能来自不同布局，仍按矮项保守布局。
+            val sameOrientation = (a.second >= a.first) == (b.second >= b.first)
+            if (sameOrientation && hDp != null && hDp in valid) return hDp
+            return valid.minWithOrNull(
+                compareBy<Pair<Float, Float>> { it.second }.thenByDescending { it.first }
+            )
         }
-        val hDp = hint?.takeIf { it.first > 0f && it.second > 0f }
         return valid.minWithOrNull(
             if (hDp != null) {
                 compareBy<Pair<Float, Float>> {

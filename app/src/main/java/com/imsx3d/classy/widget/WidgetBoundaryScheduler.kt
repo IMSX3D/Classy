@@ -12,8 +12,6 @@ import android.os.PowerManager
 import android.util.Log
 import com.imsx3d.classy.data.entity.CourseEntity
 import com.imsx3d.classy.util.CourseCompletion
-import com.imsx3d.classy.util.AppPrefs
-import com.imsx3d.classy.util.ScheduleMoment
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -43,7 +41,7 @@ object WidgetBoundaryScheduler {
         try {
             val awm = AppWidgetManager.getInstance(context)
             val widgets = ALL_WIDGET_VARIANTS.flatMap { variant ->
-                awm.getAppWidgetIds(ComponentName(context, variant.receiverClass)).map { it to variant.receiverClass }
+                awm.getAppWidgetIds(ComponentName(context, variant.receiverClass)).asList()
             }
             val am = context.getSystemService(AlarmManager::class.java)
             val pending = buildPendingIntent(context)
@@ -54,26 +52,33 @@ object WidgetBoundaryScheduler {
             }
             val snapshot = LocalDateTime.now()
             val date = snapshot.toLocalDate()
-            val occurrences = widgets.flatMap { (id, provider) ->
-                    val source = WidgetWeekDataLoader.resolve(id, snapshot) ?: return@flatMap emptyList()
-                    val todayList = provider != TwoDayWidgetReceiver::class.java
-                    val target = if (!todayList) date else if (TodayDateNavStore.hasNavigation(context, id))
-                        TodayDateNavStore.target(context, id, date) else source.resolvedToday(date)
-                    if (target != date) return@flatMap emptyList()
-                    source.coursesOn(date).mapNotNull { course ->
-                        val end = CourseCompletion.endTime(course, source.table.timeJson) ?: return@mapNotNull null
-                        WidgetRefreshOccurrence(null, date.atTime(end))
-                    }
+            val occurrences = widgets.flatMap { id ->
+                val source = WidgetWeekDataLoader.resolve(id, snapshot) ?: return@flatMap emptyList()
+                // Date arrows only repaint the widget. Keep today's boundaries armed even
+                // while a Today widget is showing another date, so returning needs no re-arm.
+                source.coursesOn(date).mapNotNull { course ->
+                    CourseCompletion.collapseAt(course, date, source.table.timeJson)
+                        ?.let { end ->
+                            // All three desktop variants show the end time during class without a minute ticker.
+                            val start = widgetLesson(course, date, source.table.timeJson)?.start
+                            WidgetRefreshOccurrence(start?.let(date::atTime), end, showStart = true)
+                        }
                 }
-            val now = LocalDateTime.now()
-            val next = if (date == now.toLocalDate()) WidgetRefreshPlan.nextBoundary(occurrences, now) else now.plusSeconds(1)
-            val progress = if (date == now.toLocalDate()) WidgetRefreshPlan.nextProgress(occurrences, now) else null
+            }
             if (!WidgetUpdater.hasWidgets(context)) {
                 WidgetUpdater.reconcileBindings(context)
                 return@withLock
             }
+            val now = LocalDateTime.now()
+            val next = WidgetRefreshPlan.nextAlarmAt(occurrences, snapshot, now) {
+                try {
+                    context.sendBroadcast(Intent(context, WidgetBoundaryReceiver::class.java))
+                } catch (e: RuntimeException) {
+                    Log.w(TAG, "Catch-up failed, keeping the next boundary", e)
+                }
+            }
+            val progress = if (date == now.toLocalDate()) WidgetRefreshPlan.nextProgress(occurrences, now) else null
             val triggerAt = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            am.cancel(pending)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
             } else {

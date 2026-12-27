@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_instance_hint">Timetable and background changes apply only to this widget.</string>
+    <string name="widget_background_transparency">Background transparency</string>
+    <string name="widget_background_example" formatted="false">Sample wallpaper · At 100% the background disappears and text keeps its color.</string>
+</resources>

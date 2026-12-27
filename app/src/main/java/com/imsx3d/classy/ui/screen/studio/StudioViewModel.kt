@@ -86,7 +86,10 @@ internal class StudioViewModel(context: Context, page: StudioPage,
             library = store.read()
             val saved = library.draft?.takeUnless { StudioPreferences.prefs(this@StudioViewModel.context)
                 .getString(StudioPreferences.SESSION,null) == it.sessionId }
-            val draft = saved ?: StudioPreferences.capture(this@StudioViewModel.context).let {
+            val draft = saved?.copy(
+                baseline = saved.baseline.copy(background = saved.baseline.background.withoutDecorativeMode()),
+                value = saved.value.copy(background = saved.value.background.withoutDecorativeMode()),
+            ) ?: StudioPreferences.capture(this@StudioViewModel.context).let {
                 StudioDraft(UUID.randomUUID().toString(), it, it, page,
                     if (context.resources.configuration.fontScale >= 2f) 2 else 1)
             }

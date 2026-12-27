@@ -37,7 +37,10 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-class CourseNotificationScheduler(private val context: Context) {
+class CourseNotificationScheduler(
+    private val context: Context,
+    internal val postClassDelayMillis: () -> Long = { AppPrefs.getAfterStartMinutes(context) * 60_000L },
+) {
 
     companion object {
         internal val schedulingMutex = Mutex()
@@ -307,7 +310,8 @@ class CourseNotificationScheduler(private val context: Context) {
         for (offset in 0L..1L) {
             val date = LocalDate.now().plusDays(offset)
             for (course in com.imsx3d.classy.widget.HolidayTransferHelper.coursesOn(app, table, date, allCourses)) {
-                val state = courseNotificationState(app, course, table, allCourses, date, now, minutes) ?: continue
+                val state = courseNotificationState(app, course, table, allCourses, date, now, minutes,
+                    postClassDelayMillis()) ?: continue
                 if (now >= state.notifyEpoch && state.isActive) {
                     val active = app.getSystemService(NotificationManager::class.java).activeNotifications
                         .any { it.id == state.notificationId }
@@ -497,7 +501,8 @@ class BeforeClassNotifyReceiver : BroadcastReceiver() {
                     if (com.imsx3d.classy.widget.HolidayTransferHelper.coursesOn(context, table, date, listOf(course)).isEmpty())
                         return@readConsistently
                     val state = courseNotificationState(context, course, table, repo.getCourses(table.id), date,
-                        System.currentTimeMillis(), AppPrefs.getBeforeClassMinutes(context)) ?: return@readConsistently
+                        System.currentTimeMillis(), AppPrefs.getBeforeClassMinutes(context),
+                        SleepyApp.get().notificationScheduler.postClassDelayMillis()) ?: return@readConsistently
                     if (state.classEpoch != expectedEpoch || state.notifyEpoch != intent.getLongExtra("notifyEpoch", -1L) ||
                         state.nowEpoch < state.notifyEpoch || !state.isActive) return@readConsistently
                     CourseNotificationDelivery.deliver(context, state)
@@ -544,9 +549,12 @@ private fun getCourseStartTime(course: CourseEntity, table: TimeTableEntity): St
         ?.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")).orEmpty()
 
 internal fun courseNotificationState(context: Context, course: CourseEntity, table: TimeTableEntity,
-    allCourses: List<CourseEntity>, date: LocalDate, now: Long, minutes: Int): CourseLiveCardState? {
+    allCourses: List<CourseEntity>, date: LocalDate, now: Long, minutes: Int,
+    postClassDelayMillis: Long = 0L): CourseLiveCardState? {
     val lesson = ScheduleMoment.lesson(course, table.timeJson) ?: return null
-    val epoch = date.atTime(lesson.start).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val zone = ZoneId.systemDefault()
+    val epoch = date.atTime(lesson.start).atZone(zone).toInstant().toEpochMilli()
+    val endEpoch = date.atTime(lesson.end).atZone(zone).toInstant().toEpochMilli()
     val isSystemDark = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
         android.content.res.Configuration.UI_MODE_NIGHT_YES
     val dark = AppPrefs.isDarkMode(context, isSystemDark)
@@ -559,7 +567,7 @@ internal fun courseNotificationState(context: Context, course: CourseEntity, tab
     return CourseLiveCardState(course.courseName, course.room, "", lesson.start.toString(),
         epoch - minutes * 60_000L, epoch, now,
         notificationId = BeforeClassNotificationPolicy.notificationId(course.id, epoch),
-        accentArgb = accent.toArgb())
+        accentArgb = accent.toArgb(), endEpoch = endEpoch, postClassDelayMillis = postClassDelayMillis)
 }
 
 private fun BroadcastReceiver.runAsync(block: suspend () -> Unit) {

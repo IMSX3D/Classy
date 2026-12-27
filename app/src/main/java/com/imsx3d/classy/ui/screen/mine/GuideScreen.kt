@@ -149,18 +149,13 @@ private fun WelcomeSchedulePreview() {
 private fun WelcomeThemeChoices(key: String, dark: Boolean) {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val system = key == ThemePresets.KEY_SYSTEM && Build.VERSION.SDK_INT >= 31
     val custom = remember(context, key) {
         key.takeIf { it.startsWith(ThemePresets.CUSTOM_KEY_PREFIX) }
             ?.removePrefix(ThemePresets.CUSTOM_KEY_PREFIX)
             ?.let { StudioPreferences.inlineTheme(context, it) ?: CustomThemeStore.getById(context, it) }
     }
-    val preset = if (system || custom != null) null else ThemePresets.byKey(key)
-    val current = when {
-        system -> stringResource(R.string.theme_system)
-        custom != null -> custom.name
-        else -> stringResource(requireNotNull(preset).nameRes)
-    }
+    val preset = ThemePresets.selectedBuiltin(key, Build.VERSION.SDK_INT, custom != null)
+    val current = custom?.name ?: stringResource(preset?.nameRes ?: R.string.theme_system)
     SettingsGroupCard {
         SettingsDisclosureRow(
             title = stringResource(R.string.guide_theme_choices),

@@ -21,7 +21,10 @@ internal object CourseEditorFeedback {
     val messages=Channel<Message>(Channel.CONFLATED)
     fun publish(text: String,before: UndoSnapshot?) {
         val after=UndoManager.peek()
-        messages.trySend(Message(text,after.takeIf {it!==before}))
+        publishReceipt(text, after.takeIf { it !== before })
+    }
+    fun publishReceipt(text: String, receipt: UndoSnapshot?) {
+        messages.trySend(Message(text, receipt))
     }
 }
 
@@ -37,7 +40,7 @@ fun CourseEditorFeedbackHost(modifier: Modifier=Modifier) {
                 duration=SnackbarDuration.Long)
             if(result==SnackbarResult.ActionPerformed) {
                 val restored=try {
-                    UndoManager.peek()===message.snapshot && SleepyApp.get().repository.restoreLastSnapshot()
+                    message.snapshot != null && SleepyApp.get().repository.restoreLastSnapshot(message.snapshot)
                 } catch(cancelled: CancellationException) {throw cancelled}
                 catch(_: Exception) {false}
                 snack.showSnackbar(context.getString(if(restored)R.string.editor_undone else R.string.editor_undo_unavailable))

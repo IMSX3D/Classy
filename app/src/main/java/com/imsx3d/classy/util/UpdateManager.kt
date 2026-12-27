@@ -5,19 +5,19 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
-import android.util.Log
 import androidx.core.content.FileProvider
 import com.imsx3d.classy.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.coroutineContext
 
 object UpdateManager {
-    private const val TAG = "UpdateManager"
     private fun event(step: String,result: String,code: Int = 0,source: String? = null) {
         val fields=mutableListOf<Pair<com.imsx3d.classy.diagnostics.DiagnosticField,Any>>(
             com.imsx3d.classy.diagnostics.DiagnosticField.STEP to step,
@@ -76,22 +76,9 @@ object UpdateManager {
         require(info.canDownload) { "当前版本尚无适用于此设备的安装包，请稍后重试或查看发布页" }
 
         val target = File.createTempFile("sleepy-update-", ".apk", context.cacheDir)
-        try {
-            downloadOnce(info.downloadUrl, target, onProgress)
-        } catch (primary: Exception) {
-            if (primary is kotlinx.coroutines.CancellationException) throw primary
-            val direct = toDirectGithubUrl(info.downloadUrl)
-            if (direct == info.downloadUrl) throw primary
-            Log.w(TAG, "mirror download failed, falling back to github direct", primary)
-            target.delete()
-            downloadOnce(direct, target, onProgress)
+        downloadVerifiedApk(info.downloadUrl, target, onProgress, { url, resume -> request(url, "download", resume) }) {
+            verifiedArchive(context, it, info.version)
         }
-        coroutineContext.ensureActive()
-        if (!runCatching { verifiedArchive(context, target, info.version) }.getOrDefault(false)) {
-            target.delete()
-            throw InvalidUpdateApk()
-        }
-        target
     } }
 
     class InvalidUpdateApk : Exception()
@@ -109,34 +96,6 @@ object UpdateManager {
         }
         val archive = pm.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
         return archive.identity().isUpgradeOf(pm.getPackageInfo(context.packageName, flags).identity(), expectedVersion)
-    }
-
-    private suspend fun downloadOnce(
-        url: String, target: File, onProgress: (Int) -> Unit
-    ) {
-        val conn = request(url,"download")
-        val total = conn.contentLengthLong.coerceAtLeast(1L)
-        try {
-            conn.inputStream.use { input ->
-                target.outputStream().use { output ->
-                    val buf = ByteArray(8 * 1024)
-                    var downloaded = 0L
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        output.write(buf, 0, n)
-                        downloaded += n
-                        onProgress((downloaded * 100 / total).toInt().coerceIn(0, 100))
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            target.delete()
-            throw e
-        } finally {
-            conn.disconnect()
-        }
     }
 
     fun cleanOldApk(context: Context) {
@@ -163,13 +122,15 @@ object UpdateManager {
         finally { conn.disconnect() }
     }
 
-    private fun request(url: String,step: String = "check"): HttpURLConnection {
+    private fun request(url: String, step: String = "check", resume: ApkResume? = null): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
         conn.readTimeout = 60_000
         conn.instanceFollowRedirects = true
+        resume?.applyTo(conn)
         conn.setRequestProperty("User-Agent", "Sleepy/${BuildConfig.VERSION_NAME}")
         conn.setRequestProperty("Accept", "application/json,text/html,*/*")
+        if (step == "download") conn.setRequestProperty("Accept-Encoding", "identity")
         try {
             val status = conn.responseCode
             event(step,if(status in 200..299) "success" else "failure",status,
@@ -180,5 +141,122 @@ object UpdateManager {
             conn.disconnect()
             throw failure
         }
+    }
+}
+
+// Only reuse a prefix from this attempt, never from a previous download or another origin.
+internal data class ApkResume(val offset: Long, val total: Long, val etag: String, val source: String) {
+    fun applyTo(connection: HttpURLConnection) {
+        connection.setRequestProperty("Range", "bytes=$offset-")
+        connection.setRequestProperty("If-Range", etag)
+    }
+
+    fun matches(connection: HttpURLConnection): Boolean =
+        connection.url.toExternalForm() == source &&
+            connection.getHeaderField("ETag") == etag &&
+            connection.getHeaderField("Content-Range") == "bytes $offset-${total - 1}/$total" &&
+            (connection.contentLengthLong < 0 || connection.contentLengthLong == total - offset)
+}
+
+private val strongEtag = Regex("\"[!#-~]*\"")
+
+private suspend fun readApkPart(
+    connection: HttpURLConnection, target: File, resume: ApkResume?, onProgress: (Int) -> Unit
+): ApkResume? {
+    val append = when (val status = connection.responseCode) {
+        HttpURLConnection.HTTP_OK -> false // Range ignored or resource changed: replace the prefix.
+        HttpURLConnection.HTTP_PARTIAL -> {
+            if (resume == null || !resume.matches(connection) || target.length() != resume.offset) {
+                throw IOException("Unexpected APK range")
+            }
+            true
+        }
+        else -> throw IOException("HTTP $status")
+    }
+    if (!connection.contentEncoding.isNullOrBlank() && !connection.contentEncoding.equals("identity", true)) {
+        throw IOException("Unexpected APK encoding")
+    }
+    if (!append && resume != null) onProgress(0)
+    val total = if (append) requireNotNull(resume).total else connection.contentLengthLong
+    var downloaded = if (append) requireNotNull(resume).offset else 0L
+    val tag = connection.getHeaderField("ETag")?.takeIf(strongEtag::matches)
+    var interrupted: IOException? = null
+    connection.inputStream.use { input ->
+        java.io.FileOutputStream(target, append).buffered().use { output ->
+            val buffer = ByteArray(8 * 1024)
+            while (true) {
+                coroutineContext.ensureActive()
+                val count = try { input.read(buffer) } catch (error: IOException) {
+                    interrupted = error
+                    break
+                }
+                coroutineContext.ensureActive()
+                if (count < 0) break
+                downloaded += count
+                if (total >= 0 && downloaded > total) throw IOException("APK exceeds Content-Length")
+                output.write(buffer, 0, count)
+                if (total > 0) onProgress((downloaded * 100.0 / total).toInt().coerceAtMost(99))
+            }
+        }
+    }
+    coroutineContext.ensureActive()
+    if (resume == null && tag != null && downloaded > 0 && downloaded < total) {
+        return ApkResume(downloaded, total, tag, connection.url.toExternalForm())
+    }
+    interrupted?.let { throw it }
+    if (downloaded == 0L || (total >= 0 && downloaded != total)) throw IOException("Incomplete APK download")
+    return null
+}
+
+internal suspend fun downloadVerifiedApk(
+    url: String,
+    target: File,
+    onProgress: (Int) -> Unit,
+    request: (String, ApkResume?) -> HttpURLConnection,
+    verify: (File) -> Boolean,
+): File {
+    suspend fun attempt(attemptUrl: String) {
+        var resume: ApkResume? = null
+        do {
+            coroutineContext.ensureActive()
+            val connection = request(attemptUrl, resume)
+            resume = try {
+                readApkPart(connection, target, resume, onProgress)
+            } finally {
+                connection.disconnect()
+            }
+        } while (resume != null)
+
+        coroutineContext.ensureActive()
+        val verified = try {
+            verify(target)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            false
+        }
+        coroutineContext.ensureActive()
+        if (!verified) throw UpdateManager.InvalidUpdateApk()
+    }
+
+    var complete = false
+    try {
+        try {
+            attempt(url)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (primary: Exception) {
+            val direct = toDirectGithubUrl(url)
+            if (direct == url) throw primary
+            coroutineContext.ensureActive()
+            onProgress(0)
+            attempt(direct)
+        }
+        onProgress(100)
+        coroutineContext.ensureActive()
+        complete = true
+        return target
+    } finally {
+        if (!complete) target.delete()
     }
 }

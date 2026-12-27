@@ -251,8 +251,11 @@ fun AddCourseScreen(
 
     var courseName by rememberSaveable(editingCourse?.id) { mutableStateOf(editingCourse?.courseName ?: "") }
     var courseAlias by rememberSaveable(editingCourse?.id) { mutableStateOf(editingCourse?.alias ?: "") }
-    var startWeek by rememberSaveable(editingCourse?.id) { mutableIntStateOf(editingCourse?.startWeek ?: 1) }
-    var endWeek by rememberSaveable(editingCourse?.id) { mutableIntStateOf(editingCourse?.endWeek ?: validPrefill?.maxWeek ?: 16) }
+    val meetingBlocks = rememberSaveable(editingCourse?.id, saver = MeetingBlocksSaver) {
+        mutableStateListOf(initialMeetingBlock(editingCourse, validPrefill))
+    }
+    var startWeek by rememberSaveable(editingCourse?.id) { mutableIntStateOf(meetingBlocks.first().startWeek) }
+    var endWeek by rememberSaveable(editingCourse?.id) { mutableIntStateOf(meetingBlocks.first().endWeek) }
     var nextBlockId by rememberSaveable(editingCourse?.id) { mutableIntStateOf(2) }
     var validationIssues by remember { mutableStateOf<List<ValidationIssue>>(emptyList()) }
     var edgePickTarget by remember { mutableStateOf<MeetingBlockDraft?>(null) }
@@ -264,20 +267,6 @@ fun AddCourseScreen(
     var pendingGroupColorHex by rememberSaveable { mutableStateOf<String?>(null) }
 
     val colorSession = rememberSaveable { java.util.UUID.randomUUID().toString() }
-
-    val meetingBlocks = rememberSaveable(editingCourse?.id, saver = MeetingBlocksSaver) {
-        mutableStateListOf(initialMeetingBlock(editingCourse).also { block ->
-            validPrefill?.let {
-                block.days.clear()
-                block.days.add(it.day)
-                block.startNode = it.startNode
-                block.step = it.step
-                block.endWeek = it.maxWeek
-                block.isIrregularNode = it.isIrregularNode
-                block.selectedEdgeNode = if (block.isIrregularNode) it.startNode else 0
-            }
-        })
-    }
 
     var blocksLoaded by rememberSaveable(editingCourse?.id) { mutableStateOf(false) }
     fun draftFingerprint() = courseDraftFingerprint(courseName, courseAlias, startWeek, endWeek,
@@ -508,9 +497,8 @@ fun AddCourseScreen(
             onConfirmWeek = {
                 val week = requireNotNull(occurrenceWeek)
                 operations.delete {
-                    val undoBefore=com.imsx3d.classy.data.undo.UndoManager.peek()
-                    SleepyApp.get().repository.deleteCourseWeek(editingCourse, week)
-                    CourseEditorFeedback.publish(context.getString(R.string.editor_deleted_week,editingCourse.courseName,week),undoBefore)
+                    val receipt = SleepyApp.get().repository.deleteCourseWeek(editingCourse, week)
+                    CourseEditorFeedback.publishReceipt(context.getString(R.string.editor_deleted_week, editingCourse.courseName, week), receipt)
                 }
             })
     }
@@ -748,7 +736,8 @@ private fun CourseEditorScreen(
 
 internal fun groupSlotsForEdit(courses: List<CourseEntity>): List<List<CourseEntity>> =
     courses.groupBy { c ->
-        "${c.ownTime}|${c.startNode}|${c.step}|${c.startTime}|${c.endTime}|${c.startWeek}|${c.endWeek}|${c.type}|${c.room}|${c.teacher}|${c.colorMode}|${c.color}|${c.colorRenderVersion}"
+        listOf(c.ownTime, c.startNode, c.step, c.startTime, c.endTime, c.startWeek, c.endWeek,
+            c.type, c.room, c.teacher, c.note, c.colorMode, c.color, c.colorRenderVersion)
     }.values.toList()
 
 internal fun findTargetBlockIndex(blocks: List<MeetingBlockDraft>, course: CourseEntity?): Int =
@@ -756,15 +745,22 @@ internal fun findTargetBlockIndex(blocks: List<MeetingBlockDraft>, course: Cours
 
 internal fun courseEditorInitialListIndex(targetBlock: Int): Int = if (targetBlock > 0) targetBlock + 2 else 0
 
-private fun initialMeetingBlock(course: CourseEntity?): MeetingBlockDraft {
+internal fun initialMeetingBlock(
+    course: CourseEntity?,
+    prefill: com.imsx3d.classy.util.CourseGridPrefill? = null
+): MeetingBlockDraft {
     if (course == null) {
         return MeetingBlockDraft(
             id = 1,
-            days = androidx.compose.runtime.mutableStateListOf(1),
-            startNode = 1,
-            step = 2,
+            days = mutableStateListOf(prefill?.day ?: 1),
+            startNode = prefill?.startNode ?: 1,
+            step = prefill?.step ?: 2,
             startTime = "08:00",
-            endTime = "09:40"
+            endTime = "09:40",
+            isIrregularNode = prefill?.isIrregularNode == true,
+            selectedEdgeNode = if (prefill?.isIrregularNode == true) prefill.startNode else 0,
+            startWeek = prefill?.browsedWeek ?: 1,
+            endWeek = prefill?.browsedWeek ?: prefill?.maxWeek ?: 16
         )
     }
     val days = androidx.compose.runtime.mutableStateListOf(course.day)

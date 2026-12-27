@@ -129,6 +129,24 @@ internal object WidgetReadTime {
         store(context).edit().remove(id.toString()).apply()
     }
 
+    fun shortFailure(context: Context, id: Int): String {
+        val read = store(context).getLong(id.toString(), 0)
+        if (read !in 1..System.currentTimeMillis()) return context.getString(R.string.widget_retry_short)
+        val last = java.time.Instant.ofEpochMilli(read).atZone(java.time.ZoneId.systemDefault())
+        val today = LocalDate.now()
+        val pattern = when {
+            last.toLocalDate() == today -> "HH:mm"
+            last.year == today.year -> "M/d HH:mm"
+            else -> "yyyy/M/d HH:mm"
+        }
+        val stamp = last.format(java.time.format.DateTimeFormatter.ofPattern(pattern, context.resources.configuration.locales[0]))
+        return context.getString(R.string.widget_last_short, stamp)
+    }
+
+    fun cardFailure(context: Context, id: Int): String {
+        return context.getString(R.string.widget_read_error_short) + "\n" + shortFailure(context, id)
+    }
+
     fun failure(context: Context, id: Int): String {
         val read = store(context).getLong(id.toString(), 0)
         if (read !in 1..System.currentTimeMillis()) return context.getString(R.string.settings_widget_refresh_error)

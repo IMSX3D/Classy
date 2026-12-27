@@ -33,4 +33,13 @@
     <string name="sainz_evening_start">First period</string>
     <string name="sainz_evening_end">Last period</string>
     <string name="sainz_collect_all">Confirm and collect all pages</string>
+    <string name="widget_column_free">No classes</string>
+    <string name="widget_column_done">Finished</string>
+    <string name="widget_both_free">No classes today or tomorrow</string>
+    <string name="widget_ends_at">Ends %1$s</string>
+    <string name="widget_read_error_short">Read failed</string>
+    <string name="widget_retry_short">Try again later</string>
+    <string name="widget_create_short">Create schedule</string>
+    <string name="widget_upcoming_short">No classes ahead</string>
+    <string name="widget_last_short">Last read %1$s</string>
 </resources>

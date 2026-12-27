@@ -44,6 +44,8 @@ object CourseNotificationDelivery {
                     putExtra("courseName", state.courseName); putExtra("room", state.room)
                     putExtra("startTime", state.startTime); putExtra("notifyEpoch", state.notifyEpoch)
                     putExtra("classEpoch", state.classEpoch); putExtra("notificationId", state.notificationId)
+                    putExtra("endEpoch", state.endEpoch)
+                    putExtra("postClassDelayMillis", state.postClassDelayMillis)
                     putExtra("studioAppearanceToken", appearanceToken)
                     state.accentArgb?.let { putExtra("accentArgb", it) }
                 })
@@ -63,10 +65,10 @@ object CourseNotificationDelivery {
             .setContentText(detail)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setWhen(state.classEpoch).setShowWhen(true)
-            .setUsesChronometer(true).setChronometerCountDown(true)
-            .setTimeoutAfter((state.classEpoch - state.nowEpoch).coerceAtLeast(1L))
-            .setOnlyAlertOnce(true).setSilent(hasAlerted(context, state))
+            .setWhen(state.classEpoch).setShowWhen(state.useBannerCountdown)
+            .setUsesChronometer(state.useBannerCountdown).setChronometerCountDown(state.useBannerCountdown)
+            .setTimeoutAfter((state.visibleUntil - state.nowEpoch).coerceAtLeast(1L))
+            .setOnlyAlertOnce(true).setSilent(!state.canAlert || hasAlerted(context, state))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(contentIntent(context)).setAutoCancel(true).build()
     }

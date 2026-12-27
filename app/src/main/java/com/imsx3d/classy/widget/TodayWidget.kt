@@ -64,6 +64,7 @@ open class TodayWidgetReceiver : AppWidgetProvider() {
         }
         for (id in appWidgetIds) {
             CompletedWidgetCourses.remove(context, id); WidgetBindingStore.remove(context, id)
+            WidgetBindingStore.setTransparency(context, id, 0)
             TodayDateNavStore.remove(context, id)
             WidgetResizeCore.remove(id)
         }

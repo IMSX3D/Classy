@@ -7,6 +7,23 @@ import org.junit.Test
 
 class JwOldZfParserTest {
 
+    @Test
+    fun `同格多课保留换行数量并忽略标签间的缩进`() {
+        for (count in listOf(2, 3)) {
+            val gap = List(count) { "<br>" }.joinToString("\n  ")
+            val html = """
+                <table id="Table1"><tr><td>第1节</td><td>
+                <a>大学 英语<br>{第1-8周}<br>甲</a>${gap}<a>高数<br>{第9-16周}<br>乙</a>
+                </td></tr></table>
+            """.trimIndent()
+            val courses = JwOldZfParser(html).generateCourseList()
+            assertEquals(listOf("大学 英语", "高数"), courses.map { it.name })
+            assertEquals(listOf(1, 9), courses.map { it.startWeek })
+            assertEquals(if (count == 2) listOf("甲", "乙") else listOf("", ""), courses.map { it.room })
+            assertEquals(if (count == 3) listOf("甲", "乙") else listOf("", ""), courses.map { it.teacher })
+        }
+    }
+
 
     @Test
     fun `G2 通识必修 属性行 5 字段走 5 行分支`() {

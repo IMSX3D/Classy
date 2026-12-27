@@ -65,7 +65,12 @@ open class TwoDayWidgetReceiver : AppWidgetProvider() {
             try { com.imsx3d.classy.diagnostics.DiagnosticWidgetEvents.deleted(context, appWidgetIds) }
             finally { pending.finish() }
         }
-        for (id in appWidgetIds) { CompletedWidgetCourses.remove(context, id); WidgetBindingStore.remove(context, id) }
+        for (id in appWidgetIds) {
+            TwoDayPublication.remove(context, id)
+            CompletedWidgetCourses.remove(context, id)
+            WidgetBindingStore.remove(context, id)
+            WidgetBindingStore.setTransparency(context, id, 0)
+        }
         WidgetUpdater.reconcileBindings(context)
     }
 

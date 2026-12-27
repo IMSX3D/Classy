@@ -15,13 +15,23 @@ object NotificationCopy {
     }
 
     fun beforeClass(context: android.content.Context, state: CourseLiveCardState): String =
-        beforeClass(context, state.remainingMinutes, state.room)
+        if (state.isBeforeClass) beforeClass(context, state.remainingMinutes, state.room)
+        else state.room.trim()
 
     fun beforeClass(context: android.content.Context, minutes: Int, room: String): String =
         timeAndPlace(notificationLocaleContext(context).getString(com.imsx3d.classy.R.string.notification_starts_in, minutes), room)
 
     fun capsule(context: android.content.Context, state: CourseLiveCardState): String =
-        notificationLocaleContext(context).getString(com.imsx3d.classy.R.string.notification_minutes_short, state.remainingMinutes)
+        if (state.isBeforeClass) {
+            notificationLocaleContext(context).getString(
+                com.imsx3d.classy.R.string.notification_minutes_short,
+                state.remainingMinutes
+            )
+        } else {
+            capsuleRoomAfterClass(state)
+        }
+
+    internal fun capsuleRoomAfterClass(state: CourseLiveCardState): String = state.room.trim()
 
     fun timeAndPlace(time: String, room: String): String = listOf(time.trim(), room.trim())
         .filter(String::isNotBlank).joinToString(" · ")

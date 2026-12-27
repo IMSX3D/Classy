@@ -7,7 +7,7 @@ import java.time.temporal.ChronoUnit
 
 @Serializable
 data class CourseGridPrefill(val tableId: Long, val day: Int, val startNode: Int, val step: Int, val maxWeek: Int,
-    val isIrregularNode: Boolean = false)
+    val isIrregularNode: Boolean = false, val browsedWeek: Int? = null)
 
 data class GridSelection(val day: Int, val startNode: Int, val endNode: Int) {
     val step: Int get() = endNode - startNode + 1

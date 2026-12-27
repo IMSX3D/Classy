@@ -16,11 +16,20 @@ object RemoteViewsWidgetHelper {
 
     private const val TAG = "RVWidgetHelper"
 
-    fun computeSizeDp(opts: android.os.Bundle): Pair<Int, Int> {
+    internal fun courseSizeDp(context: Context, opts: android.os.Bundle): Pair<Int, Int> =
+        computeSizeDp(opts, context.resources.configuration.orientation)
+
+    fun computeSizeDp(opts: android.os.Bundle, orientation: Int = 0): Pair<Int, Int> {
         var wDp = 0
         var hDp = 0
-        val hintW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-        val hintH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+        // Launcher3 reports the width and height minima from different rotations.
+        // Match an actual host size before measuring the list and its adapter rows.
+        val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+        val minH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+        val maxW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+        val maxH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+        val hintW = if (orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && maxW > 0) maxW else minW
+        val hintH = if (orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT && maxH > 0) maxH else minH
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             opts.getParcelableArrayList(
                 AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java

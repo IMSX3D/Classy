@@ -47,9 +47,9 @@
     <string name="guide_period">第 1–2 节 · 08:25–10:00</string>
     <string name="guide_period_alt">第 1–2 节 · 09:00–10:35</string>
     <string name="guide_switch_period">切换示例作息</string>
-    <string name="guide_widget_small">今日·小</string>
-    <string name="guide_widget_today">今日</string>
-    <string name="guide_widget_two">两日</string>
+    <string name="guide_widget_small">@string/widget_today_small_label</string>
+    <string name="guide_widget_today">@string/widget_today_label</string>
+    <string name="guide_widget_two">@string/widget_twoday_label</string>
     <string name="guide_widget_hint">这里只预览内容。添加时按手机桌面的提示操作；无法直接添加时，在桌面小组件列表选择 Classy。</string>
     <string-array name="guide_topics">
         <item>看懂课表</item>
@@ -110,7 +110,7 @@
         <item>填充用柔和底色区分课程；色条更简洁。试着切换示例，再到外观与主题选择喜欢的方式。</item>
         <item>课表里的课程名可以靠上或居中。居中时会留出下方显示教室和教师的空间。</item>
         <item>外观与主题可选择课表背景并调整显现程度、柔化、饱和度和位置。先确保课程文字看得清，再追求装饰效果。</item>
-        <item>「今日·小」适合快速查看，「今日」显示更多详情，「两日」还能看到明天的课。查看整周安排请打开应用内的「课表」。</item>
+        <item>「最近一课」显示正在上或即将开始的一节课。「今日」拉宽后可看日历。「今明」并排显示两天的课。查看整周安排请打开应用内的「课表」。</item>
         <item>从我的 → 小组件进入。部分桌面不支持应用直接添加，可长按桌面空白处，在小组件列表里选择 Classy。</item>
         <item>在小组件设置里选择课表，也可以隐藏课表名称。组件的实际尺寸由桌面网格决定。</item>
         <item>课前提醒适合提前出发，每日摘要适合查看一天安排。下面只是通知示例，不会发送真实通知。</item>

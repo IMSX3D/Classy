@@ -57,6 +57,8 @@ object AppPrefs {
     private const val DEFAULT_BEFORE_CLASS_FLUID_PRIMARY = "room"
     private const val DEFAULT_BEFORE_CLASS_FLUID_FIELDS = "name,time,room,teacher"
     const val KEY_BEFORE_CLASS_ENABLED = "before_class_enabled"
+    internal const val KEY_AFTER_START_MINUTES = "after_start_minutes"
+    internal val afterStartOptions = listOf(0, 5, 10, 15, 30, 60)
     const val KEY_BEFORE_CLASS_MINUTES = "before_class_minutes"
     const val KEY_BEFORE_CLASS_BANNER = "before_class_banner"
     const val KEY_BEFORE_CLASS_FLUID = "before_class_fluid"
@@ -333,6 +335,14 @@ object AppPrefs {
         sp(ctx).edit().putBoolean(KEY_BEFORE_CLASS_ENABLED, v).apply()
     }
 
+    internal fun getAfterStartMinutes(ctx: Context): Int =
+        sp(ctx).getInt(KEY_AFTER_START_MINUTES, 0).takeIf { it in afterStartOptions } ?: 0
+
+    internal fun setAfterStartMinutes(ctx: Context, minutes: Int) {
+        require(minutes in afterStartOptions)
+        sp(ctx).edit().putInt(KEY_AFTER_START_MINUTES, minutes).apply()
+    }
+
     fun getBeforeClassMinutes(ctx: Context): Int =
         sp(ctx).getInt(KEY_BEFORE_CLASS_MINUTES, DEFAULT_BEFORE_CLASS_MINUTES)
 
@@ -378,7 +388,7 @@ object AppPrefs {
             isTomorrowReminderEnabled(ctx) != DEFAULT_TOMORROW_REMINDER_ENABLED ||
             getTomorrowReminderTime(ctx) != DEFAULT_TOMORROW_REMINDER_TIME ||
             !beforeClass.enabled || !beforeClass.banner || !beforeClass.fluid ||
-            getBeforeClassMinutes(ctx) != DEFAULT_BEFORE_CLASS_MINUTES ||
+            getBeforeClassMinutes(ctx) != DEFAULT_BEFORE_CLASS_MINUTES || getAfterStartMinutes(ctx) != 0 ||
             getBeforeClassFluidPrimary(ctx) != DEFAULT_BEFORE_CLASS_FLUID_PRIMARY ||
             getBeforeClassFluidFields(ctx) != DEFAULT_BEFORE_CLASS_FLUID_FIELDS.split(",").toSet()
     }
@@ -734,6 +744,22 @@ object AppPrefs {
         sp(ctx).getString(KEY_COURSE_COLOR_STYLE, COURSE_STYLE_FILL),
         sp(ctx).getBoolean(KEY_COURSE_COLORLESS, false)
     ) }
+
+    const val KEY_COURSE_CONTRAST = "course_contrast"
+
+    private fun courseContrast(value: Float) = if (value.isFinite()) value.coerceIn(-1f, 1f) else 0f
+
+    fun getCourseContrast(ctx: Context): Float = displayValue {
+        courseContrast(try { sp(ctx).getFloat(KEY_COURSE_CONTRAST, 0f) } catch (_: ClassCastException) { 0f })
+    }
+
+    fun setCourseContrast(ctx: Context, value: Float) {
+        val contrast = courseContrast(value)
+        sp(ctx).edit {
+            if (contrast == 0f) remove(KEY_COURSE_CONTRAST) else putFloat(KEY_COURSE_CONTRAST, contrast)
+        }
+        notifyChanged(KEY_COURSE_CONTRAST)
+    }
 
     const val KEY_COURSE_COLOR_PRESET = "course_color_preset"
     const val KEY_COURSE_COLOR_DEPTH = "course_color_depth"

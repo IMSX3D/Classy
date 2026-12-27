@@ -15,6 +15,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
@@ -71,8 +73,41 @@ object ScheduleBackgroundStore {
     internal fun recover(context: Context) = synchronized(updateLock) {
         val alreadyPublished = committedPendingCleanup
         val complete = recoveryFactory(context).recover(preferCommitted = alreadyPublished)
-        if (complete && !alreadyPublished) revision.value++
+        val restoredLegacy = !complete && restoreLegacyImage(context)
+        if ((complete && !alreadyPublished) || restoredLegacy) revision.value++
         if (alreadyPublished) committedPendingCleanup = false
+    }
+
+    private fun restoreLegacyImage(context: Context): Boolean {
+        val target = file(context)
+        val backup = File("${target.path}.bak")
+        if (!backup.isFile || jpegState(backup) != JpegState.Complete) return false
+        // Old AtomicFile could leave a partial base beside .bak. A complete base may be a later import.
+        if (target.exists() && (!target.isFile || jpegState(target) != JpegState.Interrupted)) return false
+        // JPEG markers alone can survive corruption. Check decodability before replacing any bytes.
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(backup.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
+        val sample = (maxOf(bounds.outWidth, bounds.outHeight) / 256).coerceAtLeast(1)
+        val probe = BitmapFactory.decodeFile(backup.path, BitmapFactory.Options().apply {
+            inSampleSize = sample
+        }) ?: return false
+        probe.recycle()
+        Files.move(backup.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        return true
+    }
+
+    private enum class JpegState { Complete, Interrupted, Unknown }
+
+    // Both the original and current stores write Bitmap.compress JPEGs, with SOI and EOI at the ends.
+    private fun jpegState(file: File): JpegState = RandomAccessFile(file, "r").use { stream ->
+        val length = stream.length()
+        if (length == 0L) return@use JpegState.Interrupted
+        if (length == 1L) return@use if (stream.read() == 0xff) JpegState.Interrupted else JpegState.Unknown
+        if (stream.readUnsignedShort() != 0xffd8) return@use JpegState.Unknown
+        if (length < 4L) return@use JpegState.Interrupted
+        stream.seek(length - 2)
+        if (stream.readUnsignedShort() == 0xffd9) JpegState.Complete else JpegState.Interrupted
     }
 
     enum class ImportResult { Imported, ImportedPendingCleanup }

@@ -12,18 +12,39 @@ data class CourseLiveCardState(
     val notificationId: Int = CourseNotificationScheduler.NOTIFY_BEFORE_CLASS_BASE,
     val accentArgb: Int? = null,
     val appearanceGeneration: Long = com.imsx3d.classy.data.StudioCommitGate.token(),
+    val endEpoch: Long = 0L,
+    val postClassDelayMillis: Long = 0L,
 ) {
     val progress: Int
         get() = progressPercent(notifyEpoch, classEpoch, nowEpoch)
 
     val isActive: Boolean
+        get() = nowEpoch < visibleUntil
+
+    val visibleUntil: Long
+        get() = visibleUntilEpoch(classEpoch, endEpoch, postClassDelayMillis)
+
+    val nextTransition: Long
+        get() = if (isBeforeClass) classEpoch else visibleUntil
+
+    // A system chronometer cannot stop itself while a retained banner stays visible.
+    val useBannerCountdown: Boolean
+        get() = isBeforeClass && visibleUntil == classEpoch
+
+    val canAlert: Boolean
+        get() = isBeforeClass && updateSequence <= 1
+
+    val isBeforeClass: Boolean
         get() = nowEpoch < classEpoch
+
+    val isPostClass: Boolean
+        get() = isActive && !isBeforeClass
 
     val primaryText: String
         get() = courseName
 
     val remainingMinutes: Int
-        get() = ((classEpoch - nowEpoch) / 60_000L).coerceAtLeast(1L).toInt()
+        get() = if (isBeforeClass) ((classEpoch - nowEpoch) / 60_000L).coerceAtLeast(1L).toInt() else 0
 
     val occurrenceKey: String get() = "$notificationId:$classEpoch"
 
@@ -33,6 +54,12 @@ data class CourseLiveCardState(
             if (room.isNotBlank()) add(room)
             if (teacher.isNotBlank()) add(teacher)
         }.joinToString("  ·  ")
+}
+
+internal fun visibleUntilEpoch(classEpoch: Long, endEpoch: Long, delayMillis: Long): Long {
+    if (classEpoch <= 0L || endEpoch <= classEpoch || delayMillis <= 0L) return classEpoch
+    val delayed = classEpoch + delayMillis.coerceAtMost(Long.MAX_VALUE - classEpoch)
+    return minOf(endEpoch, delayed)
 }
 
 internal fun progressPercent(notifyEpoch: Long, classEpoch: Long, nowEpoch: Long): Int {

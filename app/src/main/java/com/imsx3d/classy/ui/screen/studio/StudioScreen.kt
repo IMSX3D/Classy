@@ -233,13 +233,6 @@ internal fun StudioScreen(initialPage: StudioPage, schedule: ScheduleState, onBa
                             onCourseColor = { hex, continuous -> vm.edit(continuous) { it.withCourseColor(schedule.courses, hex) } },
                             onCourseScope = { scope -> vm.edit { it.copy(courseScope = scope) } },
                             onResetCourse = ::resetCourse,
-                            onResetMesh = {
-                                resetDraft { current ->
-                                    val background = current.value.background
-                                    val preset = background.copy(params = background.params.copy(customMesh = null))
-                                    current.copy(value = current.value.copy(background = preset))
-                                }
-                            },
                             onResetImage = {
                                 resetDraft { current ->
                                     val background = current.value.background
@@ -251,7 +244,7 @@ internal fun StudioScreen(initialPage: StudioPage, schedule: ScheduleState, onBa
                             },
                             hasPhoto = draftPhoto != null, onPickPhoto = ::chooseImage, onRemovePhoto = vm::removeImage,
                             onPreviewScheme = { scheme ->
-                                vm.edit { it.copy(value = scheme) }
+                                vm.edit { it.copy(value = scheme.copy(background = scheme.background.withoutDecorativeMode())) }
                             }, onConfirmScheme = confirmation::open, navigationGlass = navigationGlass,
                             finishGesture = vm::finishGesture,
                             change = { value, continuous ->
@@ -296,7 +289,9 @@ internal fun StudioScreen(initialPage: StudioPage, schedule: ScheduleState, onBa
                     },
                 )
             }
-            CompositionLocalProvider(LocalCompactLiquidPhotoCapture provides photoCapture) {
+            val backgroundPanel = !wide && draft.page == StudioPage.Background
+            val hidePreviewBar = backgroundPanel && maxHeight < 700.dp && panel.detent != 0
+            CompositionLocalProvider(LocalCompactLiquidPhotoCapture provides photoCapture.takeUnless { hidePreviewBar }) {
             if (wide) Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     StudioScheduleBackground(vm, state.previewTarget) {
@@ -316,13 +311,15 @@ internal fun StudioScreen(initialPage: StudioPage, schedule: ScheduleState, onBa
                     .coerceAtLeast(if (fontScale >= 1.3f) 200.dp else 174.dp)
                     .coerceAtMost(availableHeight * .65f)
                 val middle = if (availableHeight > 0.dp) (collapsed / availableHeight + .09f).coerceIn(.52f, .74f) else .52f
-                val expanded = if (availableHeight > 0.dp) (1f - 48.dp / availableHeight).coerceIn(middle + .04f, .85f) else .85f
+                val previewSpace = if (backgroundPanel) 320.dp else 48.dp
+                val expanded = if (availableHeight > 0.dp) (1f - previewSpace / availableHeight).coerceIn(middle + .04f, .85f) else .85f
                 StudioScheduleBackground(vm, state.previewTarget) {
                     Layout(modifier = Modifier.fillMaxSize(), content = {
                         Box(Modifier.clipToBounds()) {
                             StudioPreview(previewSchedule, compactNavigation, choice, navigationGlass, surfaceGlass, ::leave,
-                            onCourse = selectPreviewCourse, selectedCourseId = draft.selectedCourseId,
-                            onPage = { page -> if (!editingBlocked) vm.selectPage(page) })
+                                onCourse = selectPreviewCourse, selectedCourseId = draft.selectedCourseId,
+                                showNavigation = !hidePreviewBar,
+                                onPage = { page -> if (!editingBlocked) vm.selectPage(page) })
                         }
                         ClassyDetentPanel(availableHeight, Modifier.fillMaxWidth().testTag("studio-panel"),
                             collapsed = collapsed, fractions = listOf(middle, expanded), state = panel, gesturesEnabled = !editingBlocked,
@@ -610,7 +607,7 @@ internal fun StudioSchemeDialog(confirmation: ClassyOverlayState<StudioSchemeAct
 private fun StudioPageContent(draft: StudioDraft, state: StudioState, compact: Boolean,
     appliedActionColors: PrimaryActionColors,
     courses: List<CourseEntity>, onCourseColor: (String, Boolean) -> Unit,
-    onCourseScope: (StudioCourseScope) -> Unit, onResetCourse: () -> Unit, onResetImage: () -> Unit, onResetMesh: () -> Unit,
+    onCourseScope: (StudioCourseScope) -> Unit, onResetCourse: () -> Unit, onResetImage: () -> Unit,
     hasPhoto: Boolean, onPickPhoto: () -> Unit, onRemovePhoto: () -> Unit,
     onPreviewScheme: (StudioScheme) -> Unit,
     onConfirmScheme: (StudioSchemeActionDraft) -> Unit, navigationGlass: ClassyGlassState,
@@ -678,7 +675,7 @@ private fun StudioPageContent(draft: StudioDraft, state: StudioState, compact: B
             SupportingText(stringResource(R.string.studio_scope_background))
             var advanced by rememberSaveable { mutableStateOf(false) }
             var choosingMode by remember { mutableStateOf(false) }
-            val keys = listOf("none", "mesh", "image", "style")
+            val keys = listOf("none", "image")
             SettingsGroupCard {
                 SettingsChoiceRow(
                     title = stringResource(R.string.studio_background_mode),
@@ -721,36 +718,6 @@ private fun StudioPageContent(draft: StudioDraft, state: StudioState, compact: B
                 TextButton(onClick = { advanced = !advanced }, enabled = enabled) { Text(stringResource(R.string.settings_advanced)) }
             }
             if (!compact && advanced) when (v.background.mode) {
-                "mesh" -> {
-                    val names = stringArrayResource(R.array.bg_mesh_names)
-                    val keys = com.imsx3d.classy.ui.classy.background.ScheduleBackgroundSettings.MeshKeys
-                    StudioChoices(keys.mapIndexed { index, key -> key to names[index] },
-                        if (v.background.params.customMesh == null) v.background.params.mesh else null, enabled) { key ->
-                        change(v.copy(background = v.background.copy(params = v.background.params.copy(mesh = key, customMesh = null))))
-                    }
-                    if (!compact && advanced) com.imsx3d.classy.ui.screen.mine.MeshBackgroundControls(
-                        StudioPreferences.backgroundDraft(v.background).settings, enabled, { settings ->
-                            val current = StudioPreferences.backgroundDraft(v.background)
-                            adjusting(v.copy(background = StudioPreferences.background(current.copy(settings = settings), v.background.params.localRef)))
-                        }, finishGesture, onResetMesh)
-                }
-                "style" -> {
-                    val names = stringArrayResource(R.array.bg_style_names)
-                    val styles = com.imsx3d.classy.ui.classy.background.BackgroundStyle.entries
-                    StudioChoices(styles.mapIndexed { index, style -> style.key to names[index] }, v.background.params.style, enabled) { key ->
-                        change(v.copy(background = v.background.copy(params = v.background.params.copy(style = key))))
-                    }
-                    if (!compact) {
-                        val params = v.background.params
-                        SettingsSliderRow(stringResource(R.string.bg_vivid), "${(params.vivid * 100).toInt()}%", params.vivid,
-                            { value -> adjusting(v.copy(background = v.background.copy(params = params.copy(vivid = value)))) },
-                            0f..1f, onValueChangeFinished = finishGesture, enabled = enabled)
-                        StudioChoices((1..3).map { it.toString() to stringResource(R.string.bg_composition, it) },
-                            params.composition.toString(), enabled) { composition ->
-                            change(v.copy(background = v.background.copy(params = params.copy(composition = composition.toInt()))))
-                        }
-                    }
-                }
                 "image" -> if (!compact && hasPhoto) com.imsx3d.classy.ui.screen.mine.ImageBackgroundControls(
                     StudioPreferences.backgroundDraft(v.background).image,
                     { image ->
@@ -1003,7 +970,7 @@ internal fun StudioChoices(options: List<Pair<String, String>>, selected: String
 internal fun StudioPreview(state: ScheduleState, compact: Boolean, materialChoice: ClassyMaterialChoice,
     navigationGlass: ClassyGlassState, surfaceGlass: ClassyGlassState, onBack: () -> Unit,
     onCourse: (CourseEntity) -> Unit = {}, selectedCourseId: Long? = null,
-    onPage: (StudioPage) -> Unit = {}) {
+    showNavigation: Boolean = true, onPage: (StudioPage) -> Unit = {}) {
     val now = rememberCourseClock()
     val today = now.toLocalDate()
     val table = state.effectiveCurrentTable
@@ -1040,7 +1007,7 @@ internal fun StudioPreview(state: ScheduleState, compact: Boolean, materialChoic
     Box(Modifier.fillMaxSize().testTag("studio-preview-shell").pointerInput(Unit) {
         detectTapGestures(onTap = { selectPage(StudioPage.Background) })
     }) {
-        val navigationInset = if (compact) {
+        val navigationInset = if (!showNavigation) 0.dp else if (compact) {
             ClassyTabBarSpec.floatingOccupied + ClassyTabBarSpec.tailClearance
         } else 84.dp
         Column(
@@ -1070,6 +1037,7 @@ internal fun StudioPreview(state: ScheduleState, compact: Boolean, materialChoic
                 }
             }
         }
+        if (!showNavigation) return@Box
         var selectedTab by rememberSaveable { mutableIntStateOf(1) }
         val navigationItems = com.imsx3d.classy.ui.classy.classyNavigationItems()
         val navigationState = remember { ClassyTabBarState() }

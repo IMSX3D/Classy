@@ -24,10 +24,8 @@
     <string name="bg_hue">Hue</string>
     <string name="bg_zoom">Zoom</string>
     <string-array name="bg_modes">
-        <item>None</item>
-        <item>Mesh</item>
+        <item>Default solid</item>
         <item>Image</item>
-        <item>Style</item>
     </string-array>
     <string-array name="bg_mesh_names">
         <item>Theme</item>

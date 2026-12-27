@@ -1,0 +1,3 @@
+<resources>
+    <string name="widget_failed_last_read">读取失败\n上次读取 %1$s</string>
+</resources>

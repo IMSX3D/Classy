@@ -31,17 +31,43 @@ internal object CompletedWidgetCourses {
         context.getSharedPreferences(FILE, 0).edit { remove(id.toString()) }
     }
 
+    fun compactLabel(copy: Context, day: String, count: Int, tight: Boolean): android.text.SpannableString {
+        val action = copy.getString(R.string.widget_completed_count, count)
+        val text = if (tight) day + "\u2009" + action.replace(" ", "") else "$day\u2002$action"
+        return android.text.SpannableString(text).apply {
+            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, day.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    fun bindCompact(views: RemoteViews, target: Int, copy: Context, day: String, count: Int,
+        revealed: Boolean, titleColor: Int, tight: Boolean = false) {
+        val arrow = if (revealed) R.drawable.widget_chevron_open else R.drawable.widget_chevron_closed
+        views.setTextViewCompoundDrawablesRelative(target, 0, 0, arrow, 0)
+        val label = compactLabel(copy, day, count, tight).apply {
+            val flags = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            setSpan(android.text.style.ForegroundColorSpan(titleColor), 0, day.length, flags)
+        }
+        views.setTextViewText(target, label)
+    }
+
     fun footer(context: Context, views: RemoteViews, id: Int, count: Int, scheme: WidgetScheme,
-        date: LocalDate = LocalDate.now()) {
+        date: LocalDate = LocalDate.now(), prefix: String? = null) {
         views.setViewVisibility(R.id.widget_completed_footer, if (count > 0) View.VISIBLE else View.GONE)
         if (count <= 0) return
         val revealed = isRevealed(context, id, date)
-        views.setTextViewText(R.id.widget_completed_footer, context.getString(
-            if (revealed) R.string.completed_courses_collapse else R.string.completed_courses_view, count))
+        val action = context.getString(
+            if (revealed) R.string.completed_courses_collapse else R.string.completed_courses_view, count)
+        val label = if (prefix == null) action else "$prefix\n$action"
+        views.setTextViewText(R.id.widget_completed_footer, label)
+        views.setContentDescription(R.id.widget_completed_footer, label)
         views.setTextColor(R.id.widget_completed_footer,
             com.imsx3d.classy.util.CourseColorUtil.textColorOn(
                 scheme.bg, scheme.isDark, scheme.onSurfaceVariant).toArgb())
-        views.setInt(R.id.widget_completed_footer, "setBackgroundColor", scheme.bg.toArgb())
+        // The card already covers the footer. A second translucent fill would leave a band.
+        val fill = if (WidgetBindingStore.transparency(context, id) == 0) scheme.bg.toArgb()
+            else android.graphics.Color.TRANSPARENT
+        views.setInt(R.id.widget_completed_footer, "setBackgroundColor", fill)
         views.setOnClickPendingIntent(R.id.widget_completed_footer, toggleIntent(context, id, date))
     }
 

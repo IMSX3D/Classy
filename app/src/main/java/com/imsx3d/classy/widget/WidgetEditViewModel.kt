@@ -1,6 +1,8 @@
 package com.imsx3d.classy.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.imsx3d.classy.SleepyApp
@@ -19,6 +21,7 @@ data class WidgetEditUiState(
     val useAlias: Boolean = false,
     val loading: Boolean = true,
     val loadFailed: Boolean = false,
+    val transparency: Int = 0,
 )
 
 class WidgetEditViewModel(
@@ -52,6 +55,7 @@ class WidgetEditViewModel(
                     availableTables = available,
                     useAlias = AppPrefs.isWidgetUseAlias(ctx),
                     loading = false,
+                    transparency = WidgetBindingStore.transparency(ctx, widgetId),
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -59,6 +63,26 @@ class WidgetEditViewModel(
                 _state.value = _state.value.copy(loading = false, loadFailed = true)
             }
         }
+    }
+
+    fun setTransparency(percent: Int) {
+        val value = percent.coerceIn(0, 100)
+        if (_state.value.transparency == value) return
+        WidgetBindingStore.setTransparency(ctx, widgetId, value)
+        _state.value = _state.value.copy(transparency = value)
+        // Saving must survive a host disappearing while the editor is open.
+        runCatching { refreshBackground() }.onFailure {
+            android.util.Log.w("WidgetEdit", "Background refresh deferred", it)
+        }
+    }
+
+    private fun refreshBackground() {
+        val provider = AppWidgetManager.getInstance(ctx).getAppWidgetInfo(widgetId)?.provider ?: return
+        if (provider.packageName != ctx.packageName) return
+        ctx.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
+            component = provider
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(widgetId))
+        })
     }
 
     fun setUseAlias(v: Boolean) {

@@ -4,4 +4,5 @@
     <dimen name="widget_corner_radius">28dp</dimen>
     <!-- Keep text and scrolling viewports inside launcher-rounded corners. -->
     <dimen name="widget_content_inset">16dp</dimen>
+    <item name="widget_course_list_short" type="layout">@layout/widget_course_list</item>
 </resources>

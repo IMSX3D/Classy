@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep the legacy alias for cached widgets. The first tracked publish must differ from both legacy layouts. -->
+    <item name="widget_twoday_columns_alternate" type="layout">@layout/widget_twoday_columns</item>
+    <item name="widget_twoday_columns_fresh" type="layout">@layout/widget_twoday_columns</item>
+</resources>

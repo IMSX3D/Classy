@@ -77,7 +77,7 @@ internal fun StudioDraft.pageDefaults(schemes: List<StudioScheme>): StudioScheme
         ?: StudioScheme(theme = StudioTheme.implicit())
     return when (page) {
         StudioPage.Schemes -> value
-        StudioPage.Background -> value.copy(background = defaults.background)
+        StudioPage.Background -> value.copy(background = defaults.background.withoutDecorativeMode())
         StudioPage.Theme -> value.copy(theme = defaults.theme, accent = defaults.accent)
         StudioPage.Courses -> value.copy(courseColors = defaults.courseColors, courseFrost = defaults.courseFrost)
         StudioPage.Material -> value.copy(material = defaults.material)

@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Classy 课表</string>
     <string name="widget_today_label">今日</string>
-    <string name="widget_today_small_label">今日·小</string>
+    <string name="widget_today_small_label">最近一课</string>
     <string name="widget_today_wide_label">今日课程 · 中</string>
     <string name="widget_twoday_wide_label">两日课程 · 中</string>
     <string name="widget_week_list_wide_label">周列表 · 中</string>
@@ -9,7 +9,7 @@
     <string name="widget_week_list_small_label">本周课表（列表）· 小</string>
     <string name="widget_week_grid_label">本周</string>
     <string name="widget_week_grid_small_label">本周课表（网格）· 小</string>
-    <string name="widget_twoday_label">两日</string>
+    <string name="widget_twoday_label">今明</string>
     <string name="widget_twoday_small_label">最近两天 · 小</string>
     <string name="widget_week_view_label">本周课表（周视图）</string>
     <string name="widget_week_view_small_label">本周课表（周视图）· 小</string>
@@ -21,10 +21,10 @@
     <!-- vivo OriginOS 原子组件详情页描述；版本由各 receiver 的 vivoWidgetVersion 管理。 -->
     <string name="widget_course_row_today_description">可滚动的今日课程列表：课名、地点、教师、时间</string>
     <string name="widget_course_row_twoday_description">可滚动的今明两天课程列表</string>
-    <string name="widget_today_description">按时间顺序显示今天的课程，可上下滑动</string>
-    <string name="widget_today_small_description">以紧凑卡片显示今天的课程</string>
+    <string name="widget_today_description">查看今天的课程，拉宽组件可查看日历</string>
+    <string name="widget_today_small_description">查看正在上或即将开始的课</string>
     <string name="widget_today_wide_description">以宽卡片显示今天的课程</string>
-    <string name="widget_twoday_description">同时显示今天和明天的课程</string>
+    <string name="widget_twoday_description">并排查看今天和明天的课程</string>
     <string name="widget_twoday_small_description">以紧凑卡片显示最近两天课程</string>
     <string name="widget_twoday_wide_description">以宽卡片显示最近两天课程</string>
     <string name="widget_week_list_description">以列表显示本周课程</string>
@@ -741,6 +741,9 @@
     <string name="reminder_tomorrow_toggle_sub">前一天晚上推送明日课程摘要</string>
     <string name="reminder_before_class_title">每节课前提醒</string>
     <string name="reminder_before_class_sub">在每节课开始前提醒下节课信息</string>
+    <string name="reminder_after_start_title">开课后保留</string>
+    <string name="reminder_after_start_off">开课即收起</string>
+    <string name="reminder_after_start_hint">方便迟到时查看教室，最迟下课时收起提醒。</string>
     <string name="reminder_before_minutes_label">提前</string>
     <string name="reminder_before_minutes_unit">分钟</string>
     <string name="reminder_before_class_preview">示例：下节课 高等数学 于 08:00 在 教学楼A101 上课</string>
@@ -1264,7 +1267,7 @@
     <string name="settings_collapse_completed_hint">今日页、周列表和列表小组件，下课时收起</string>
     <string name="completed_courses_view">已上 %1$d 节 · 查看</string>
     <string name="completed_courses_collapse">已上 %1$d 节 · 收起</string>
-    <string name="completed_courses_all_done">今天的课已上完</string>
+    <string name="completed_courses_all_done">下课啦，辛苦了</string>
     <string name="settings_scene_accent">强调色</string>
     <string name="scene_accent_theme">主题色</string>
     <string name="scene_accent_ink">墨色</string>
@@ -1326,4 +1329,5 @@
     <string name="external_import_retry_read">重新读取</string>
     <string name="about_summary">Classy 是独立维护的开源课表应用。打开课表，就能看到下一节课在哪里，哪些安排有变化。</string>
     <string name="license_documents">离线阅读</string>
+    <string name="widget_no_upcoming">暂无后续课程</string>
 </resources>

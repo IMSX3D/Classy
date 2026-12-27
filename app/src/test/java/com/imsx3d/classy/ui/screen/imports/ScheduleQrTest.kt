@@ -15,6 +15,11 @@ class ScheduleQrTest {
         assertEquals(listOf("Calculus", "English"), courses.map { it.courseName })
     }
 
+    @Test fun checksLinksAfterRemovingWhitespaceAndByteOrderMarks() {
+        assertNull(scheduleQrText(" \n\uFEFFhttps://example.invalid/\n$csv", "QR_CODE"))
+        assertEquals(csv, scheduleQrText(" \n\uFEFF$csv", "QR_CODE"))
+    }
+
     @Test fun rejectsLinksEvenWhenTheyContainParseableRows() {
         assertNull(scheduleQrText(" https://example.invalid/\n$csv", null))
         assertNull(scheduleQrText("intent://schedule", "QR_CODE"))

@@ -12,6 +12,9 @@ class DiagnosticRedactor(private val secrets: Set<String> = emptySet()) {
     companion object {
         const val MASK = "[redacted]"
         private val sensitive = Regex("login|auth|cas|sso|password|passwd|pwd|token|ticket|cookie|secret|session|credential|学号|密码", RegexOption.IGNORE_CASE)
+        private const val IDENTITY_FIELDS = "account|user[-_]?name|student(?:[-_]?id)?|学号|账号|账户|邮箱|(?:x[-_])?api[-_]?key"
+        private val identity = Regex(IDENTITY_FIELDS, RegexOption.IGNORE_CASE)
+        private val cookieHeader = Regex("""(?im)((?:^[ \t]*(?:set-)?cookie[ \t]*=|\bcookie[ \t]*[:：])[ \t]*)[^\r\n]+""")
         private val numbers = Regex("(?<![0-9])[0-9]{8,}(?![0-9])")
         private val constantKeys = setOf("term", "semester", "xnm", "xqm", "xnxq", "gnmkdm", "module", "week", "zc", "page", "size")
         fun sensitiveName(name: String) = sensitive.containsMatchIn(name)
@@ -20,7 +23,7 @@ class DiagnosticRedactor(private val secrets: Set<String> = emptySet()) {
             cookies.orEmpty().split(';').forEach { val v=it.substringAfter('=', "").trim(); if (v.isNotBlank()) values += v }
             fun collect(value: JsonElement, all: Boolean = false) {
                 when (value) {
-                    is JsonObject -> value.forEach { (k,v) -> collect(v, all || sensitiveName(k) || k in setOf("requestBody", "postData")) }
+                    is JsonObject -> value.forEach { (k,v) -> collect(v, all || sensitiveName(k) || identity.matches(k) || k in setOf("requestBody", "postData")) }
                     is JsonArray -> value.forEach { collect(it, all) }
                     is JsonPrimitive -> if (all && value.isString && value.content.isNotBlank()) {
                         values += value.content
@@ -44,6 +47,18 @@ class DiagnosticRedactor(private val secrets: Set<String> = emptySet()) {
         }
     }
 
+    // Notes can contain pasted request fragments. A truncated value has no reliable end.
+    internal fun note(raw: String): String {
+        val input = raw.take(4000)
+        val trimmed = input.trimStart()
+        if (trimmed.startsWith("{") || trimmed.startsWith("[{")) {
+            return json(trimmed)
+        }
+        val assignment = Regex("""(?i)(?:password|passwd|pwd|token|ticket|secret|authorization|cookie|session|credential|$IDENTITY_FIELDS)["']?\s*[:=：]""")
+        val match = assignment.find(input) ?: return text(input)
+        return text(input.substring(0, match.range.last + 1)) + MASK
+    }
+
     fun text(raw: String): String {
         var value=raw
         secrets.sortedByDescending { it.length }.forEach { secret ->
@@ -51,7 +66,8 @@ class DiagnosticRedactor(private val secrets: Set<String> = emptySet()) {
                 else value.replace(secret,MASK)
         }
         value=Regex("""https?://[^\s<>"']+""").replace(value) { url(it.value) }
-        value = Regex("""(?i)((?:["']?(?:password|passwd|pwd|token|ticket|secret|authorization|cookie|session|credential|account|username|student(?:id)?|学号|账号|账户|邮箱)["']?)\s*[:=：]\s*)("[^"]*"|'[^']*'|(?:Bearer|Basic)\s+[^\s;&<]+|[^\s;&<]+)""")
+        value = cookieHeader.replace(value) { it.groupValues[1] + MASK }
+        value = Regex("""(?i)((?:["']?(?:password|passwd|pwd|token|ticket|secret|authorization|cookie|session|credential|$IDENTITY_FIELDS)["']?)\s*[:=：]\s*)("[^"]*"|'[^']*'|(?:Bearer|Basic)\s+[^\s;&<]+|[^\s;&<]+)""")
             .replace(value) {
                 val quote = it.groupValues[2].firstOrNull()?.takeIf { char -> char == '\'' || char == '"' }
                 it.groupValues[1] + if (quote == null) MASK else "$quote$MASK$quote"
@@ -131,7 +147,7 @@ class DiagnosticRedactor(private val secrets: Set<String> = emptySet()) {
                         if(key=="name") JsonPrimitive(text((v as? JsonPrimitive)?.content.orEmpty()))
                         else JsonPrimitive(headerValue(value.getValue("name").jsonPrimitive.content,(v as? JsonPrimitive)?.content.orEmpty()))
                     parent.endsWith("Headers",true) || parent=="headers" -> JsonPrimitive(headerValue(key,(v as? JsonPrimitive)?.content.orEmpty()))
-                    sensitiveName(key) -> JsonPrimitive(MASK)
+                    sensitiveName(key) || identity.matches(key) -> JsonPrimitive(MASK)
                     inventory && key in setOf("value","checked","selectedValues") -> JsonPrimitive(MASK)
                     key=="postData" && v is JsonObject -> buildJsonObject {
                         put("mimeType",(v["mimeType"] as? JsonPrimitive)?.content.orEmpty())

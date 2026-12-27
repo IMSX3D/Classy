@@ -19,6 +19,19 @@ class CompletedWidgetPolicyTest {
     private val later = ended.copy(id=2, groupId="second", courseName="大学英语", startTime="11:00", endTime="12:00")
     private val rows = listOf(ended, later)
 
+    @Test fun initialViewportUsesEveryWholePrefixRowAndLeavesIncompleteContentScrollable() {
+        assertEquals(CourseRowViewportInsets(0, 8), courseRowViewportInsets(listOf(40, 40, 40), 88, true, 1f))
+        assertEquals(CourseRowViewportInsets(0, 0), courseRowViewportInsets(listOf(40, 40, 40), 120, true, 1f))
+        assertEquals(CourseRowViewportInsets(10, 0), courseRowViewportInsets(listOf(40, 40), 100, true, 1f))
+        assertEquals(CourseRowViewportInsets(0, 0), courseRowViewportInsets(listOf(60, 40), 50, true, 1f))
+        assertEquals(CourseRowViewportInsets(0, 0), courseRowViewportInsets(emptyList(), 50, true, 1f))
+        assertEquals(CourseRowViewportInsets(0, 8), courseRowViewportInsets(listOf(40, 40, 40), 88, false, 1f))
+    }
+
+    @Test fun initialViewportKeepsEnoughHeightForATallerLaterCourse() {
+        assertEquals(CourseRowViewportInsets(0, 0), courseRowViewportInsets(listOf(30, 30, 75), 100, true, 1f))
+    }
+
     @Test fun todayAndMultiDayModelsCollapseAtTheSameEndAndKeepColourSources() {
         val day = DayData(date, 2, rows, "")
         val today = WidgetData(date, rows, "", true)
@@ -36,6 +49,47 @@ class CompletedWidgetPolicyTest {
         assertEquals(listOf(later), weekResult.days.single().courses)
         assertEquals(weekResult.days, weekResult.compactWindow)
         assertEquals(rows, weekResult.colorCourses)
+    }
+
+    @Test fun consecutiveEndsAdvanceBothTodaySizesAndTheLeftColumnUntilAllClassesEnd() {
+        val next = later.copy(startTime = "10:00", endTime = "11:00")
+        val last = later.copy(id = 3, startTime = "11:30", endTime = "12:00")
+        val lessons = listOf(ended, next, last)
+        val today = WidgetData(date, lessons, "", true)
+        val tomorrow = DayData(date.plusDays(1), 3, rows, "")
+        val twoDay = TwoDayData(listOf(DayData(date, 2, lessons, ""), tomorrow), true)
+        val snapshots = listOf(now.minusNanos(1), now, now.plusHours(1), now.plusHours(2))
+        for ((completed, snapshot) in snapshots.withIndex()) {
+            val remaining = lessons.drop(completed)
+            for (id in listOf(1, 2)) {
+                val result = today.withCompletionPolicy(context, id, snapshot)
+                assertEquals(remaining, result.courses)
+                assertEquals(completed, result.completedCount)
+            }
+            val result = twoDay.withCompletionPolicy(context, 3, snapshot)
+            assertEquals(remaining, result.days[0].courses)
+            assertEquals(completed, result.days[0].completedCount)
+            assertEquals(tomorrow, result.days[1])
+        }
+        assertEquals(lessons, today.courses)
+    }
+
+    @Test fun twoDayColumnsRollOverAfterEveningCollapseAndExpansion() {
+        val tomorrow = DayData(date.plusDays(1), 3, rows, "")
+        val evening = TwoDayData(listOf(DayData(date, 2, rows, ""), tomorrow), true)
+        val night = date.atTime(23, 59)
+        fun visible() = evening.withCompletionPolicy(context, 1, night).days.map { it.courses }
+        assertEquals(listOf(emptyList(), rows), visible())
+        CompletedWidgetCourses.toggle(context, 1, date)
+        assertEquals(listOf(rows, rows), visible())
+        CompletedWidgetCourses.toggle(context, 1, date)
+        assertEquals(listOf(emptyList(), rows), visible())
+
+        val third = later.copy(id = 3, groupId = "third", startTime = "14:00", endTime = "15:00")
+        val next = DayData(date.plusDays(2), 4, rows + third, "")
+        val midnight = TwoDayData(listOf(tomorrow, next), true)
+            .withCompletionPolicy(context, 1, night.plusMinutes(1))
+        assertEquals(listOf(rows, rows + third), midnight.days.map { it.courses })
     }
 
     @Test fun viewAllIsReversibleDateAndInstanceScopedAndDoesNotDisableGlobalCollapse() {

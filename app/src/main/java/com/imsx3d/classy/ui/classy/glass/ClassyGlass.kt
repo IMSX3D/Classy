@@ -4,6 +4,8 @@ import androidx.compose.ui.draw.drawWithCache
 
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ContentResolver
+import android.net.Uri
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
@@ -50,6 +52,8 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.imsx3d.classy.ui.classy.ClassyTheme
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.BackdropEffectScope
@@ -531,29 +535,42 @@ internal fun rememberPowerSaveMode(): Boolean {
         )
         onDispose { context.unregisterReceiver(receiver) }
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        powerSave = power?.isPowerSaveMode == true
+    }
     return powerSave
 }
 
 @Composable
-internal fun rememberSystemReducedMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
+internal fun rememberSystemReducedMotion(): Boolean = rememberSystemReducedMotion { resolver ->
+    Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
 }
 
 @Composable
+internal fun rememberSystemReducedMotion(readScale: (ContentResolver) -> Float): Boolean =
+    rememberGlassSetting(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)) {
+        readScale(it) == 0f
+    }
+
+@Composable
 internal fun rememberSystemHighContrast(): Boolean {
-    val resolver = LocalContext.current.contentResolver
     val key = "high_text_contrast_enabled"
-    fun read() = Settings.Secure.getInt(resolver, key, 0) != 0
-    var enabled by remember(resolver) { mutableStateOf(read()) }
-    DisposableEffect(resolver) {
+    return rememberGlassSetting(Settings.Secure.getUriFor(key)) { Settings.Secure.getInt(it, key, 0) != 0 }
+}
+
+@Composable
+private fun rememberGlassSetting(uri: Uri, read: (ContentResolver) -> Boolean): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    var enabled by remember(resolver, uri) { mutableStateOf(read(resolver)) }
+    val currentRead by androidx.compose.runtime.rememberUpdatedState(read)
+    DisposableEffect(resolver, uri) {
         val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) { enabled = read() }
+            override fun onChange(selfChange: Boolean) { enabled = currentRead(resolver) }
         }
-        resolver.registerContentObserver(Settings.Secure.getUriFor(key), false, observer)
+        resolver.registerContentObserver(uri, false, observer)
         onDispose { resolver.unregisterContentObserver(observer) }
     }
+    // Either flag disables the live navigation backdrop. Recheck after missed background notifications.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { enabled = currentRead(resolver) }
     return enabled
 }

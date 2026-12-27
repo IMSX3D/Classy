@@ -4,21 +4,21 @@
     <string name="widget_today_wide_label">Today · Medium</string>
     <string name="widget_twoday_wide_label">Two Days · Medium</string>
     <string name="widget_week_list_wide_label">Week List · Medium</string>
-    <string name="widget_today_small_label">Today · Small</string>
+    <string name="widget_today_small_label">Next Class</string>
     <string name="widget_week_list_label">This Week (List)</string>
     <string name="widget_week_list_small_label">This Week (List) · Small</string>
     <string name="widget_week_grid_label">This Week</string>
     <string name="widget_week_grid_small_label">This Week (Grid) · Small</string>
-    <string name="widget_twoday_label">Two Days</string>
+    <string name="widget_twoday_label">Today &amp; Tomorrow</string>
     <string name="widget_twoday_small_label">Next Two Days · Small</string>
     <string name="widget_week_view_label">This Week (View)</string>
     <string name="widget_week_view_small_label">This Week (View) · Small</string>
 
     <!-- Widget picker descriptions (also serves as the vivo atomic-component detail text). -->
-    <string name="widget_today_description">Today\’s classes</string>
-    <string name="widget_today_small_description">Today\’s classes in a compact card</string>
+    <string name="widget_today_description">See today’s classes. Widen the widget to see the calendar.</string>
+    <string name="widget_today_small_description">See the current or next class.</string>
     <string name="widget_today_wide_description">Today\’s classes in a wide card</string>
-    <string name="widget_twoday_description">Classes for the next two days</string>
+    <string name="widget_twoday_description">See today’s and tomorrow’s classes side by side.</string>
     <string name="widget_twoday_small_description">Next two days in a compact card</string>
     <string name="widget_twoday_wide_description">Next two days in a wide card</string>
     <string name="widget_week_list_description">This week\’s classes in a list</string>
@@ -765,6 +765,9 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="reminder_before_class_preview_dynamic_no_course">Example: No upcoming classes to remind you about.</string>
     <string name="reminder_before_class_sub">Remind you about the next class before each one starts</string>
     <string name="reminder_before_class_title">Before-class Reminder</string>
+    <string name="reminder_after_start_title">Keep after class starts</string>
+    <string name="reminder_after_start_off">Dismiss at start</string>
+    <string name="reminder_after_start_hint">Keep the room visible in the notification until class ends at the latest.</string>
     <string name="reminder_before_minutes_label">Advance</string>
     <string name="reminder_before_minutes_unit">minutes</string>
     <string name="reminder_daily_preview">Example: Today the 15th, 3 classes. First class 08:00 Advanced Math @ Bldg A101</string>
@@ -1298,4 +1301,5 @@ Your timetables, custom themes and holiday-transfer mappings are kept.</string>
     <string name="external_import_retry_read">Retry reading</string>
     <string name="about_summary">Classy is an independently maintained, open-source timetable app. See where your next class meets and what has changed.</string>
     <string name="license_documents">Read offline</string>
+    <string name="widget_no_upcoming">No upcoming classes</string>
 </resources>

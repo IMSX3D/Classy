@@ -54,21 +54,21 @@ internal object StudioPreferences {
 
     fun background(draft: BackgroundDraft, localRef: String?): StudioBackground {
         val s = draft.settings; val l = draft.image.look
-        return StudioBackground(s.mode.key, StudioBackgroundParams(s.meshKey, s.style.style.key, s.style.vivid,
+        return StudioBackground(if (s.mode == BackgroundMode.Image) s.mode.key else BackgroundMode.None.key, StudioBackgroundParams(s.meshKey, s.style.style.key, s.style.vivid,
             s.style.seed, s.customMesh?.toJson(), localRef,
             listOf(l.visibility,l.blur,l.saturation,l.horizontal,l.vertical,l.zoom,l.brightness,l.contrast,l.vignette,l.tintHue,l.tint,l.veil),
             draft.image.blurModel.key))
     }
     fun backgroundDraft(value: StudioBackground): BackgroundDraft {
         val p = value.params; val l = p.imageLook
-        return BackgroundDraft(ScheduleBackgroundSettings(BackgroundMode.entries.first { it.key == value.mode }, p.mesh,
+        return BackgroundDraft(ScheduleBackgroundSettings(if (value.mode == BackgroundMode.Image.key) BackgroundMode.Image else BackgroundMode.None, p.mesh,
             StyleLook(BackgroundStyle.entries.firstOrNull { it.key == p.style } ?: BackgroundStyle.Memphis, p.vivid, p.composition),
             com.imsx3d.classy.ui.classy.mesh.MeshSpec.fromJson(p.customMesh)),
             ImageBackgroundSettings(BackgroundLook(l[0],l[1],l[2],l[3],l[4],l[5],l[6],l[7],l[8],l[9],l[10],l[11]),
                 ImageBlurModel.entries.firstOrNull { it.key == p.blurModel } ?: ImageBlurModel.Radius), DraftImageSource(p.localRef))
     }
     fun readBackground(context: Context): StudioBackground? = prefs(context).getString(BACKGROUND, null)?.let {
-        StudioJson.format.decodeFromString<StudioBackground>(it)
+        StudioJson.format.decodeFromString<StudioBackground>(it).withoutDecorativeMode()
     }
     fun activeImage(context: Context): java.io.File? {
         val active = readBackground(context)

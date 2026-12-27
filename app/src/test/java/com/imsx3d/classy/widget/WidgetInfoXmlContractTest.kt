@@ -258,8 +258,8 @@ class WidgetInfoXmlContractTest {
     }
 
     private val tierByReceiver = mapOf(
-        "TodayWidgetReceiver" to Triple("300dp", "110dp", "4x2"),
-        "TodaySmallWidgetReceiver" to Triple("110dp", "110dp", "2x2"),
+        "TodayWidgetReceiver" to Triple("110dp", "110dp", "2x2"),
+        "TodaySmallWidgetReceiver" to Triple("110dp", "40dp", "2x1"),
         "TwoDayWidgetReceiver" to Triple("300dp", "110dp", "4x2"),
     )
 
@@ -299,6 +299,39 @@ class WidgetInfoXmlContractTest {
                 val file = File(resXmlDir.parentFile, "$dir/$image.png")
                 assertTrue("missing ${file.path}", file.isFile && file.length() > 0)
             }
+        }
+    }
+
+    @Test
+    fun `widget names match the launcher in both languages`() {
+        val keys = listOf("today_small", "today", "twoday").map { "widget_${it}_label" }
+        for (dir in listOf("values", "values-zh-rCN", "values-en")) {
+            val file = File(resXmlDir.parentFile, "$dir/strings.xml")
+            val strings = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(file).getElementsByTagName("string")
+            val labels = (0 until strings.length).map { strings.item(it) as Element }
+                .associate { it.getAttribute("name") to it.textContent }
+            val expected = if (dir == "values-en") listOf("Next Class", "Today", "Today & Tomorrow")
+                else listOf("最近一课", "今日", "今明")
+            assertEquals(dir, expected, keys.map { labels.getValue(it) })
+        }
+    }
+
+    @Test
+    fun `localized launcher images have transparent corners and distinct content`() {
+        for (name in listOf("widget_preview_today_small", "widget_preview_today", "widget_preview_twoday")) {
+            val images = listOf("drawable-nodpi", "drawable-en-nodpi").map { dir ->
+                val file = File(resXmlDir.parentFile, "$dir/$name.png")
+                val image = javax.imageio.ImageIO.read(file)
+                val w = image.width
+                val h = image.height
+                for (x in listOf(0, w - 1)) for (y in listOf(0, h - 1)) {
+                    assertEquals(file.path, 0, image.getRGB(x, y) ushr 24)
+                }
+                assertTrue(file.path, image.getRGB(w / 2, h / 2) ushr 24 > 0)
+                image.getRGB(0, 0, w, h, null, 0, w)
+            }
+            assertTrue("$name needs localized artwork", !images.first().contentEquals(images.last()))
         }
     }
 }

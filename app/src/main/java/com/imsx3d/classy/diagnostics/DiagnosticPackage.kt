@@ -9,7 +9,7 @@ enum class DiagnosticProblem { IMPORT, REMINDER, WIDGET, DISPLAY, CRASH, DATA, O
 object DiagnosticPackage {
     fun withNote(entries: Map<String, ByteArray>, note: String): Map<String, ByteArray> = entries.toMutableMap().apply {
         remove("note.txt")
-        if (note.isNotBlank()) put("note.txt", DiagnosticRedactor().text(note.take(4000)).toByteArray(Charsets.UTF_8))
+        if (note.isNotBlank()) put("note.txt", DiagnosticRedactor().note(note).toByteArray(Charsets.UTF_8))
     }
     fun entries(logs: Map<String, ByteArray>, environment: String, note: String,
         importCapture: ByteArray?, screenshots: List<ByteArray>, instructions: String): Map<String, ByteArray> =
@@ -27,7 +27,7 @@ object DiagnosticPackage {
             put("events/$name", bytes)
         }
         put("environment.json", environment.toByteArray(Charsets.UTF_8))
-        if (note.isNotBlank()) put("note.txt", DiagnosticRedactor().text(note.take(4000)).toByteArray(Charsets.UTF_8))
+        if (note.isNotBlank()) put("note.txt", DiagnosticRedactor().note(note).toByteArray(Charsets.UTF_8))
         if (importCapture != null) put("teaching-system.zip", importCapture)
         require(screenshots.size <= 3)
         screenshots.forEachIndexed { i, bytes -> put("screenshots/${i+1}.jpg", bytes) }

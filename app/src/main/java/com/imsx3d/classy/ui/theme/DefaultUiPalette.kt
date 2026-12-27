@@ -167,7 +167,7 @@ internal fun isDefaultUiScene(
     if (StudioPreferences.BACKGROUND !in values) return true
     val raw = values[StudioPreferences.BACKGROUND] as? String ?: return false
     return runCatching { StudioJson.format.decodeFromString<StudioBackground>(raw) }.getOrNull()
-        ?.let { it.mode == BackgroundMode.None.key && it.params.localRef == null } == true
+        ?.withoutDecorativeMode()?.let { it.mode == BackgroundMode.None.key && it.params.localRef == null } == true
 }
 
 internal fun isDefaultNavigationUiScene(

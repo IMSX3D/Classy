@@ -1,4 +1,4 @@
 <resources>
-    <string name="widget_twoday_show_completed">查看 %1$d 节</string>
-    <string name="widget_twoday_hide_completed">收起 %1$d 节</string>
+    <string name="widget_completed_count">已上 %1$d 节</string>
+    <string name="widget_today_remaining">还剩 %1$d 节</string>
 </resources>

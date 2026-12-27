@@ -1,7 +1,6 @@
 package com.imsx3d.classy.ui.screen.edit
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,7 +54,11 @@ internal fun editorMeetingSummary(b: MeetingBlockDraft)=EditorMeetingSummary(b.d
 
 internal fun newMeetingDraft(first: MeetingBlockDraft?,id: Int,maxWeeks: Int)=MeetingBlockDraft(id,mutableStateListOf(1),
     1,2,"08:00","09:40",startWeek=first?.startWeek ?: 1,endWeek=first?.endWeek ?: maxWeeks,
-    weekType=first?.weekType ?: 0,room=first?.roomState.orEmpty(),teacher=first?.teacherState.orEmpty())
+    weekType=first?.weekType ?: 0,room=first?.roomState.orEmpty(),teacher=first?.teacherState.orEmpty(),
+    note=first?.noteState.orEmpty(),color=first?.colorState.orEmpty(),
+    colorMode=first?.colorModeState ?: com.imsx3d.classy.data.entity.CourseColorMode.GROUP).also { draft ->
+    first?.let { draft.colorRenderVersion=it.colorRenderVersion }
+}
 
 @Composable internal fun CourseMeetingEditor(input: MeetingBlockDraft,timeJson: String,maxWeeks: Int,canRemove: Boolean,
     onSave: (List<MeetingBlockDraft>,List<PendingEdgeInsert>,List<EdgeSlotEdit>) -> Unit,
@@ -66,11 +69,6 @@ internal fun newMeetingDraft(first: MeetingBlockDraft?,id: Int,maxWeeks: Int)=Me
     val edits=rememberSaveable(input.id,saver=EdgeEditsSaver) {mutableStateListOf<EdgeSlotEdit>()}
     var custom by rememberSaveable(input.id) {mutableStateOf((b.startWeek..b.endWeek).toList())}
     var picker by rememberSaveable(input.id) {mutableStateOf("")}
-    var pendingNode by rememberSaveable(input.id) {mutableStateOf<Int?>(null)}
-    val replacingMeeting = picker == "period" || picker == "duration" || pendingNode != null
-    var meetingParked by remember(input.id) { mutableStateOf(replacingMeeting) }
-    var edgeStart by rememberSaveable(input.id) {mutableStateOf("07:00")}
-    var edgeEnd by rememberSaveable(input.id) {mutableStateOf("07:40")}
     var remove by rememberSaveable(input.id) {mutableStateOf(false)}
     var timeActivated by rememberSaveable(input.id) {mutableStateOf(b.isIrregularTime)}
     var choosingRecurrence by remember(input.id) { mutableStateOf(false) }
@@ -88,14 +86,14 @@ internal fun newMeetingDraft(first: MeetingBlockDraft?,id: Int,maxWeeks: Int)=Me
         (if(b.isIrregularNode) TimeTableUtils.parseTimeSlotRows(json).any {it.node==b.selectedEdgeNode && it.edgeClass!=null}
         else b.startNode>=1 && b.step>=1 && b.startNode+b.step-1<=maxStd)
     val timeField=rememberClassyFieldState()
-    ClassySheet.Form(state,stringResource(R.string.edit_meeting_title),saveEnabled=valid,visible=!replacingMeeting,onSave={
+    ClassySheet.Form(state,stringResource(R.string.edit_meeting_title),saveEnabled=valid && picker.isEmpty(),onSave={
         val output=if(b.weekType==3) meetingWeekRanges(custom).map {range ->
             copyMeetingDraft(b).also {it.startWeek=range.first;it.endWeek=range.last}
         } else listOf(copyMeetingDraft(b))
         onSave(output,inserts.toList(),edits.toList())
     },onClosed={
-        if (state.isOpen) meetingParked = true
-        else { if (remove) onDelete(); onDismiss() }
+        if (remove) onDelete()
+        onDismiss()
     }) {
         Column(Modifier.fillMaxWidth().testTag("meeting-editor-${input.id}")) {
         val columns=if(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=400)7 else 4
@@ -115,7 +113,7 @@ internal fun newMeetingDraft(first: MeetingBlockDraft?,id: Int,maxWeeks: Int)=Me
         SettingsGroupRow(title=stringResource(R.string.edit_periods),subtitle=if(b.isIrregularNode)
             stringResource(R.string.edge_node_label,b.selectedEdgeNode) else
             stringResource(R.string.edit_period_range,b.startNode,b.startNode+b.step-1),onClick={
-                if (state.isOpen && !state.busy && picker.isEmpty()) { meetingParked = false; picker = "period" }
+                if (state.isOpen && !state.busy && picker.isEmpty()) picker = "period"
             })
         Box(Modifier.fillMaxWidth().testTag("meeting-recurrence")) {
             SettingsChoiceRow(
@@ -126,7 +124,7 @@ internal fun newMeetingDraft(first: MeetingBlockDraft?,id: Int,maxWeeks: Int)=Me
                 onSelect = { type -> changed { b.weekType = type } },
                 expanded = choosingRecurrence,
                 onExpandedChange = { choosingRecurrence = it },
-                enabled = state.isOpen && !state.busy && !replacingMeeting,
+                enabled = state.isOpen && !state.busy && picker.isEmpty(),
             )
         }
         if(b.weekType==3) {
@@ -157,40 +155,15 @@ internal fun newMeetingDraft(first: MeetingBlockDraft?,id: Int,maxWeeks: Int)=Me
             Text(stringResource(R.string.edit_delete_meeting),color=ClassyTheme.colors.errorContent)
         }
     }
-    if(meetingParked && (picker=="period" || picker=="duration")) {
-        key(picker) {
-        val select=rememberClassyOverlayState(initiallyOpen=true)
-        val candidates=TimeTableUtils.edgeCandidates(json)
-        val options=if(picker=="period") (1..maxStd).map {ClassySheetOption("node-$it",stringResource(R.string.edit_period_number,it))}+
-            candidates.map {ClassySheetOption("edge-${it.node}",if(it.edgeClass==TimeTableUtils.EdgeClass.Before)
-                stringResource(R.string.edit_before_first) else stringResource(R.string.edit_after_last),
-                if(it.exists) "${it.start}–${it.end}" else stringResource(R.string.irregular_node_new,it.node))}
-        else (1..(maxStd-b.startNode+1)).map {ClassySheetOption("count-$it",stringResource(R.string.edit_period_count,it))}
-        ClassySheet.List(select,stringResource(R.string.edit_select_period),options,onSelected={chosen ->
-            val key=chosen.first()
-            when {
-                key.startsWith("node-") -> {changed {b.startNode=key.removePrefix("node-").toInt();b.isIrregularNode=false;b.step=1};picker="duration"}
-                key.startsWith("count-") -> {changed {b.step=key.removePrefix("count-").toInt()};picker=""}
-                else -> {
-                    val candidate=candidates.first {it.node==key.removePrefix("edge-").toInt()}
-                    if(candidate.exists) changed {b.isIrregularNode=true;b.selectedEdgeNode=candidate.node;b.step=1}
-                    else {pendingNode=candidate.node;edgeStart=candidate.start.ifBlank {"07:00"};edgeEnd=candidate.end.ifBlank {"07:40"}}
-                    picker=""
+    if (picker == "period") {
+        MeetingPeriodDialog(b, maxStd, TimeTableUtils.edgeCandidates(json),
+            onConfirm = { selection, insert ->
+                changed {
+                    selection.applyTo(b)
+                    if (insert != null) inserts.add(insert)
                 }
-            }
-        },onClosed={if(select.draft.isBlank())picker=""})
-        }
-    }
-    pendingNode?.takeIf { meetingParked }?.let {node ->
-        val edge=rememberClassyOverlayState(initiallyOpen=true)
-        ClassySheet.Form(edge,stringResource(R.string.irregular_slot_edit_title,node),saveEnabled=meetingHasValidTime(edgeStart,edgeEnd),
-            onSave={
-                val candidate=TimeTableUtils.edgeCandidates(json).first {it.node==node}
-                changed {inserts.add(PendingEdgeInsert(candidate.edgeClass,node,edgeStart,edgeEnd,b.id));b.isIrregularNode=true;b.selectedEdgeNode=node;b.step=1}
-            },onClosed={pendingNode=null}) {
-            TimePickerField(edgeStart,{edgeStart=it;edge.edit(edgeStart+edgeEnd)},stringResource(R.string.edge_insert_start_label),Modifier.fillMaxWidth())
-            TimePickerField(edgeEnd,{edgeEnd=it;edge.edit(edgeStart+edgeEnd)},stringResource(R.string.edge_insert_end_label),Modifier.fillMaxWidth())
-        }
+            },
+            onDismiss = { picker = "" })
     }
     if(picker=="weeks") EditorWeekRange(b.startWeek,b.endWeek,maxWeeks,onConfirm={first,last ->changed {
         b.startWeek=first;b.endWeek=last;custom=(first..last).toList()

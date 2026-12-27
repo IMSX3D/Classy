@@ -30,6 +30,8 @@ class FluidCloudService : Service() {
             startTime = intent?.getStringExtra("startTime").orEmpty(),
             notifyEpoch = intent?.getLongExtra("notifyEpoch", 0L) ?: 0L,
             classEpoch = intent?.getLongExtra("classEpoch", 0L) ?: 0L,
+            endEpoch = intent?.getLongExtra("endEpoch", 0L) ?: 0L,
+            postClassDelayMillis = intent?.getLongExtra("postClassDelayMillis", 0L) ?: 0L,
             nowEpoch = System.currentTimeMillis(), updateSequence = 1,
             notificationId = intent?.getIntExtra("notificationId", CourseNotificationScheduler.NOTIFY_BEFORE_CLASS_BASE)
                 ?: CourseNotificationScheduler.NOTIFY_BEFORE_CLASS_BASE,
@@ -102,7 +104,7 @@ class FluidCloudService : Service() {
             fallBack(); return
         }
         val now = System.currentTimeMillis()
-        val expired = cards.filterValues { it.classEpoch <= now }.keys.toList()
+        val expired = cards.filterValues { it.visibleUntil <= now }.keys.toList()
         expired.forEach { cards.remove(it) }
         if (cards.isEmpty()) { stopCleanly(); expired.forEach(manager::cancel); return }
         try {
@@ -130,8 +132,8 @@ class FluidCloudService : Service() {
 
     private fun scheduleNext() {
         handler.removeCallbacks(updater)
-        cards.values.minOfOrNull { it.classEpoch }?.let { end ->
-            handler.postDelayed(updater, BeforeClassNotificationPolicy.nextUpdateDelay(System.currentTimeMillis(), end))
+        cards.values.minOfOrNull { it.nextTransition }?.let { transition ->
+            handler.postDelayed(updater, BeforeClassNotificationPolicy.nextUpdateDelay(System.currentTimeMillis(), transition))
         }
     }
 

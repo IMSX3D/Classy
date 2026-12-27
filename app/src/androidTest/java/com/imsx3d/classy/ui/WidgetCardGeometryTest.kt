@@ -11,95 +11,31 @@ import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import com.imsx3d.classy.R
-import com.imsx3d.classy.widget.GridBlockTypography
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.roundToInt
 
 class WidgetCardGeometryTest {
-    @Test fun gridCourseRoomFlowsBelowNameAtLargeFont() {
+    @Test fun narrowCompletedRowKeepsTheFullTimeRangeBesideALongRoom() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
-            for (fontScale in listOf(1f, 1.3f, 1.5f, 2f)) {
-                val base = instrumentation.targetContext
-                val context = base.createConfigurationContext(android.content.res.Configuration(base.resources.configuration).apply {
-                    this.fontScale = fontScale
-                })
-                val density = context.resources.displayMetrics.density
-                val typography = GridBlockTypography(context)
-                for (span in 1..3) for (widthDp in listOf(25, 42, 60)) for (barStyle in listOf(false, true)) {
-                    for ((title, roomText) in listOf("Synthetic B Only" to "RoomB", "大学英语 Advanced English" to "教4502", "Synthetic B Only" to "")) {
-                        val blockHeight = span * 2 * context.resources.getDimensionPixelSize(R.dimen.widget_grid_half_row_h)
-                        val remote = RemoteViews(context.packageName, R.layout.widget_weekgrid_block).apply {
-                            repeat(span) { addView(R.id.wg_blk_sizer, RemoteViews(context.packageName, R.layout.widget_weekgrid_spacer)) }
-                            setTextViewText(R.id.wg_blk_name, title)
-                            setTextViewText(R.id.wg_blk_room, roomText)
-                        }
-                        typography.apply(remote, blockHeight, roomText, barStyle)
-                        val root = remote.apply(context, FrameLayout(context))
-                        val width = (widthDp * density).roundToInt()
-                        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-                        root.layout(0, 0, width, root.measuredHeight)
-                        val label = "$fontScale/$span/$widthDp/$barStyle/$title/$roomText"
-                        assertEquals("course stretched the column: $label", blockHeight, root.height)
-                        val name = root.findViewById<TextView>(R.id.wg_blk_name)
-                        val room = root.findViewById<TextView>(R.id.wg_blk_room)
-                        assertTrue("name lost its first line: $label", name.height >= name.lineHeight)
-                        assertTrue("title text clipped: $label",
-                            name.layout.height <= name.height - name.compoundPaddingTop - name.compoundPaddingBottom)
-                        assertEquals("full accessible name: $label", title, name.createAccessibilityNodeInfo().text.toString())
-                        if (roomText.isBlank()) {
-                            assertEquals("blank room still occupies space: $label", View.GONE, room.visibility)
-                        } else {
-                            assertEquals("room vanished: $label", View.VISIBLE, room.visibility)
-                            assertTrue("room overlaps name: $label", name.bottom <= room.top)
-                            assertTrue("room text clipped: $label",
-                                room.layout.height <= room.height - room.compoundPaddingTop - room.compoundPaddingBottom)
-                        }
-                        if (fontScale == 1f && span == 1 && widthDp == 25 && !barStyle && roomText == "RoomB") {
-                            assertEquals("narrow single period should fit two whole lines", 2, name.lineCount)
-                            assertTrue("overflow not marked on the last whole line", name.layout.getEllipsisCount(1) > 0)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @Test fun gridHeaderKeepsTextInsideHighlightAtLargeFont() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        instrumentation.runOnMainSync {
-            for (fontScale in listOf(1f, 1.5f)) {
-                val base = instrumentation.targetContext
-                val config = android.content.res.Configuration(base.resources.configuration).apply {
-                    this.fontScale = fontScale
-                }
-                val context = base.createConfigurationContext(config)
-                val density = context.resources.displayMetrics.density
-                for (width in listOf(200, 360)) {
-                    val remote = RemoteViews(context.packageName, R.layout.widget_weekgrid_card).apply {
-                        setTextViewText(R.id.wg_hdr1_day, "周二")
-                        setTextViewText(R.id.wg_hdr1_date, "13补")
-                        setViewVisibility(R.id.wg_hdr1_pill, View.VISIBLE)
-                    }
-                    val root = remote.apply(context, FrameLayout(context))
-                    val w = (width * density).roundToInt()
-                    val h = (300 * density).roundToInt()
-                    root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
-                    root.layout(0, 0, w, h)
-                    val pill = root.findViewById<View>(R.id.wg_hdr1_pill)
-                    val day = root.findViewById<android.widget.TextView>(R.id.wg_hdr1_day)
-                    val date = root.findViewById<android.widget.TextView>(R.id.wg_hdr1_date)
-                    val content = day.parent as View
-                    assertTrue("top padding, font=$fontScale width=$width", content.paddingTop >= 3 * density)
-                    assertTrue("date clipped, font=$fontScale width=$width",
-                        date.top + date.height + content.paddingBottom <= pill.height)
-                    assertTrue(day.layout.height <= day.height)
-                    assertTrue(date.layout.height <= date.height)
-                }
-            }
+            val context = instrumentation.targetContext
+            val width = (126 * context.resources.displayMetrics.density).roundToInt()
+            val row = RemoteViews(context.packageName, R.layout.widget_course_row_short).apply {
+                setTextViewText(R.id.widget_row_name, "Biology")
+                setTextViewText(R.id.widget_row_meta, "Science Building A101")
+                setTextViewText(R.id.widget_row_time, "10:00-10:45")
+            }.apply(context, FrameLayout(context))
+            row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            row.layout(0, 0, width, row.measuredHeight)
+            val time = row.findViewById<TextView>(R.id.widget_row_time)
+            val bounds = android.graphics.Rect()
+            time.getDrawingRect(bounds)
+            (row as android.view.ViewGroup).offsetDescendantRectToMyCoords(time, bounds)
+            assertTrue(bounds.left >= 0 && bounds.right <= width)
+            assertTrue(time.width >= time.paint.measureText(time.text.toString()))
+            assertEquals(0, time.layout.getEllipsisCount(0))
         }
     }
 
@@ -145,9 +81,15 @@ class WidgetCardGeometryTest {
                     layout()
 
                     val toggle = root.findViewById<TextView>(R.id.twoday_left_completed)
-                    val leftColumn = toggle.parent as View
-                    assertTrue(toggle.bottom <= (today.parent as View).top)
-                    assertEquals(leftColumn.width, toggle.width)
+                    val hit = root.findViewById<View>(R.id.twoday_left_hit)
+                    val leftColumn = (today.parent as View).parent as View
+                    assertEquals(hit, toggle.parent)
+                    assertEquals(leftColumn, hit.parent)
+                    assertEquals(0, hit.left)
+                    assertEquals(leftColumn.width, hit.width)
+                    assertTrue(hit.height >= (48 * density).roundToInt())
+                    assertTrue(hit.bottom <= (today.parent as View).top)
+                    assertTrue(toggle.left >= 0 && toggle.right <= hit.width && toggle.bottom <= hit.height)
                     assertTrue(leftColumn.right <= rightColumn.left || rightColumn.right <= leftColumn.left)
                     assertTrue(toggle.height >= (48 * density).roundToInt())
                     assertTrue(today.height >= (48 * density).roundToInt())
@@ -166,14 +108,14 @@ class WidgetCardGeometryTest {
         instrumentation.runOnMainSync {
             val context = instrumentation.targetContext
             val density = context.resources.displayMetrics.density
-            for (layout in listOf(R.layout.widget_course_list, R.layout.widget_twoday_columns, R.layout.widget_weekgrid_card)) {
+            for (layout in listOf(R.layout.widget_course_list, R.layout.widget_twoday_columns)) {
                 for ((width, height) in listOf(160 to 250, 300 to 140, 200 to 200)) {
                     for (color in listOf(Color.WHITE, Color.BLACK)) {
                         val views = RemoteViews(context.packageName, layout).apply {
                             setInt(R.id.widget_card_background, "setColorFilter", color)
                         }
                         val root = views.apply(context, FrameLayout(context))
-                        root.clipToOutline = false
+                        assertFalse(root.clipToOutline)
                         val w = (width * density).roundToInt()
                         val h = (height * density).roundToInt()
                         root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),

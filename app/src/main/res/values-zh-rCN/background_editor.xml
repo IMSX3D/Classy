@@ -24,10 +24,8 @@
     <string name="bg_hue">色调</string>
     <string name="bg_zoom">缩放</string>
     <string-array name="bg_modes">
-        <item>无</item>
-        <item>弥散</item>
+        <item>默认实色</item>
         <item>图片</item>
-        <item>风格</item>
     </string-array>
     <string-array name="bg_mesh_names">
         <item>主题色</item>

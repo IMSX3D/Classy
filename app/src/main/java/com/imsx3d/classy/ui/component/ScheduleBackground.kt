@@ -84,7 +84,9 @@ fun ScheduleBackground(
     val layout = inheritedLayout ?: ownLayout
     val staticPixels = scene == null && (settings.mode == BackgroundMode.None ||
         settings.mode == BackgroundMode.Image && imageSettings.look.veil == 0f)
-    val geometry = if (staticPixels) layout.staticGeometry(density.density) else layout.geometry(density.density)
+    // The editor needs real ink bands even before the user applies a veil.
+    val measureImageContrast = draft != null && inheritedLayout != null && settings.mode == BackgroundMode.Image
+    val geometry = if (staticPixels && !measureImageContrast) layout.staticGeometry(density.density) else layout.geometry(density.density)
     val colors = com.imsx3d.classy.ui.classy.ClassyTheme.colors
     val dark = com.nevoit.glasense.theme.GlasenseTheme.darkTheme
     val surface = MaterialTheme.colorScheme.surface

@@ -215,12 +215,13 @@ fun ReminderScreen(onBack: () -> Unit) {
     var tomorrowTime by remember(resetVersion) { mutableStateOf(AppPrefs.getTomorrowReminderTime(context)) }
     var beforeClassEnabled by remember(resetVersion) { mutableStateOf(BeforeClassNotificationPolicy.enabled(context)) }
     var beforeClassMinutes by remember(resetVersion) { mutableStateOf(AppPrefs.getBeforeClassMinutes(context)) }
+    var afterStartMinutes by remember(resetVersion) { mutableStateOf(AppPrefs.getAfterStartMinutes(context)) }
     var timePickerTarget by rememberSaveable { mutableStateOf<DailyReminderTimeTarget?>(null) }
     var minutesDialog by rememberSaveable { mutableStateOf(false) }
     var minutesInput by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(beforeClassMinutes.toString())) }
     var fluidEnabled by remember(resetVersion) { mutableStateOf(BeforeClassNotificationPolicy.liveEnabled(context)) }
     val showReset = remember(resetVersion, masterEnabled, dailyEnabled, todayEnabled, dailyTime,
-        tomorrowEnabled, tomorrowTime, beforeClassEnabled, beforeClassMinutes, fluidEnabled) {
+        tomorrowEnabled, tomorrowTime, beforeClassEnabled, beforeClassMinutes, afterStartMinutes, fluidEnabled) {
         AppPrefs.hasNonDefaultReminderSettings(context)
     }
     var promotionAllowed by remember { mutableStateOf(BeforeClassNotificationPolicy.promotionAllowed(context)) }
@@ -429,6 +430,26 @@ fun ReminderScreen(onBack: () -> Unit) {
                             }
                         )
                         SettingsNoteRow(beforeClassPreviewText)
+                        SettingsRowDivider()
+                        var retentionOpen by remember(resetVersion) { mutableStateOf(false) }
+                        val unit = stringResource(R.string.reminder_before_minutes_unit)
+                        val off = stringResource(R.string.reminder_after_start_off)
+                        com.imsx3d.classy.ui.component.SettingsChoiceRow(
+                            title = stringResource(R.string.reminder_after_start_title),
+                            subtitle = stringResource(R.string.reminder_after_start_hint),
+                            options = AppPrefs.afterStartOptions.map { if (it == 0) off else "$it $unit" },
+                            selectedKey = AppPrefs.afterStartOptions.indexOf(afterStartMinutes),
+                            expanded = retentionOpen,
+                            onExpandedChange = { retentionOpen = it },
+                            onSelect = { index ->
+                                val minutes = AppPrefs.afterStartOptions[index]
+                                if (minutes != afterStartMinutes) {
+                                    AppPrefs.setAfterStartMinutes(context, minutes)
+                                    afterStartMinutes = minutes
+                                    SleepyApp.get().notificationScheduler.scheduleAll()
+                                }
+                            },
+                        )
                         if (BeforeClassNotificationPolicy.showLiveCardSetting(Build.VERSION.SDK_INT)) {
                             SettingsRowDivider()
                             SettingsSwitchRow(

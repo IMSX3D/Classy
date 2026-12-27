@@ -329,12 +329,23 @@ object ConflictLayoutEngine {
     }
 
     fun daysExceedingTwoLanes(courses: List<CourseEntity>): Set<Int> {
-        return courses.groupBy { it.day }.mapNotNull { (day, dayCourses) ->
-            val maxLanes = mergeOverlapping(
-                dayCourses.sortedWith(compareBy({ it.startNode }, { it.step }, { it.id }))
-            ).maxOf { region -> chainGroups(region).size }
-            if (maxLanes > 2) day else null
-        }.toSet()
+        return courses.groupBy { it.day }.filterValues { dayCourses ->
+            val sorted = dayCourses.sortedBy { it.startNode }
+            val weeks = sorted.minOf { it.startWeek }..sorted.maxOf { it.endWeek }
+            weeks.any { week -> hasThreeConcurrentCourses(sorted, week) }
+        }.keys
+    }
+
+    private fun hasThreeConcurrentCourses(sorted: List<CourseEntity>, week: Int): Boolean {
+        val activeEnds = mutableListOf<Long>()
+        for (course in sorted) {
+            if (!course.inWeek(week) || course.step <= 0) continue
+            // End nodes are exclusive. Keep duplicate ends for distinct unsaved courses.
+            activeEnds.removeAll { it <= course.startNode }
+            if (activeEnds.size == 2) return true
+            activeEnds.add(course.startNode.toLong() + course.step)
+        }
+        return false
     }
 
     fun conflictClusterKey(anchor: CourseEntity): String =

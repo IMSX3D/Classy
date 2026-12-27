@@ -271,7 +271,7 @@ fun CardsGridView(
     val knownTimes = remember(timeJson) { TimeTableUtils.parseNodes(timeJson.orEmpty()).associateBy { it.node } }
     val placeholderTextHeightDp = (with(headerDensity) { (11 * scale).sp.toDp() * 2 } + d(8f)).value
     val gapH = d(4f)
-    val gapW = d(4f)
+    val minGapW = d(4f)
 
     val gridBgShape = com.nevoit.glasense.theme.GlasenseTheme.specs.cardShape
 
@@ -294,7 +294,7 @@ fun CardsGridView(
                 day in visibleDays && isTodayColumn(day, startDate, currentWeek, clock.toLocalDate())
             } ?: availableDays.firstOrNull() ?: 0
             val dayCapacity = if (browseNarrowDays && userInputEnabled && !previewViewport) {
-                GridDayWindows.capacity(maxWidth.value, timeW.value, gapW.value, originalDensity.fontScale, availableDays.size)
+                GridDayWindows.capacity(maxWidth.value, timeW.value, minGapW.value, originalDensity.fontScale, availableDays.size)
             } else availableDays.size
             val dayPages = remember(availableDays, dayCapacity) { GridDayWindows.pages(availableDays, dayCapacity) }
             val dayPage = GridDayWindows.pageOf(dayPages, dayAnchor.takeIf { it in visibleDays } ?: initialDay)
@@ -323,6 +323,10 @@ fun CardsGridView(
                     } ?: weight
                 }
             }
+            val gapW = if (adaptiveHeight) {
+                val spare = maxWidth - timeW - d(60f) * dayCapacity
+                (spare / (dayCapacity + 1)).coerceIn(minGapW, d(6f))
+            } else minGapW
             val targetColW = (maxWidth - timeW - gapW * (dayCapacity + 1)) / dayCapacity.coerceAtLeast(1)
             val animatedColW by androidx.compose.animation.core.animateFloatAsState(
                 targetColW.value, com.imsx3d.classy.ui.classy.ClassyMotion.travel.spec(), label = "dayColumnWidth")
@@ -339,13 +343,21 @@ fun CardsGridView(
                 ),
                 contentScale = scale
             )
-            val baseRowHeight = TimetableViewportPolicy.proportionedAutoRowHeightDp(
+            val fittedRowHeight = TimetableViewportPolicy.proportionedAutoRowHeightDp(
                 adaptiveHeight, originalRowHeight, colW.value, scale)
+            val maxRowHeight = TimetableViewportPolicy.MAX_ROW_DP * scale.coerceIn(.7f, 1.3f)
+            val baseRowHeight = if (adaptiveHeight) {
+                // Size the visible two-period card, leaving room for pinch enlargement.
+                val cardInset = d(3f)
+                val portraitRow = ((colW - cardInset) * 2.1f + gapH + cardInset) / 2
+                val roomToGrow = (maxRowHeight - fittedRowHeight).coerceAtLeast(0f)
+                portraitRow.value.coerceIn(fittedRowHeight, fittedRowHeight + roomToGrow / 2)
+            } else fittedRowHeight
             val requestedRowHeightDp = TimetableViewportPolicy.manualRowHeightDp(
                 baseRowHeightDp = baseRowHeight,
                 verticalScale = rowHeightScale,
                 minRowHeightDp = TimetableViewportPolicy.MIN_ROW_DP * scale.coerceIn(0.7f, 1.3f),
-                maxRowHeightDp = maxOf(TimetableViewportPolicy.MAX_ROW_DP * scale.coerceIn(0.7f, 1.3f), baseRowHeight)
+                maxRowHeightDp = maxOf(maxRowHeight, baseRowHeight)
             )
             val readableAxisHeight = with(axisDensity) {
                 (13 * scale).sp.toDp() + (11 * scale).sp.toDp() * 2
@@ -621,22 +633,12 @@ fun CardsGridView(
                                 .width((colW+gapW)*dayCount).height(.5.dp)) {drawRect(lineColor)}
                         }
                     }
-                    sortedDays.forEachIndexed { index, day ->
-                        if (isTodayColumn(day, startDate, currentWeek, clock.toLocalDate())) {
-                            if (com.imsx3d.classy.BuildConfig.DEBUG && LocalDebugTodayBand.current)
+                    if (com.imsx3d.classy.BuildConfig.DEBUG && LocalDebugTodayBand.current) {
+                        sortedDays.forEachIndexed { index, day ->
+                            if (isTodayColumn(day, startDate, currentWeek, clock.toLocalDate())) {
                                 GridPageCanvas(inputs = colors.primary, modifier = Modifier.offset(x = timeW + gapW + (colW + gapW) * index).width(colW).height(gridH)) {
                                     drawRect(colors.primary.copy(alpha=.055f))
                                 }
-                            currentRow?.let { row ->
-                                val occupied = courses.any { course -> course.day == day &&
-                                    com.imsx3d.classy.util.ScheduleMoment.lesson(course,timeJson.orEmpty())?.let {
-                                        clock.toLocalTime() >= it.start && clock.toLocalTime() < it.end
-                                    } == true }
-                                if (!occupied) Box(Modifier.offset(x = timeW + gapW + (colW + gapW) * index, y = yOfRows(row))
-                                    .width(colW).height(2.dp).background(
-                                        com.imsx3d.classy.ui.classy.LocalSceneAccent.current?.color(
-                                            com.imsx3d.classy.ui.classy.AccentRole.Time,
-                                            listOf(com.imsx3d.classy.ui.classy.ClassyTheme.colors.page),3f)?.color ?: colors.primary))
                             }
                         }
                     }

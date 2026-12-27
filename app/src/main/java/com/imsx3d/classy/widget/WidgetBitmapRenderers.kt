@@ -1,6 +1,14 @@
 package com.imsx3d.classy.widget
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.imsx3d.classy.ui.classy.ClassyShapes
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -21,8 +29,23 @@ import com.imsx3d.classy.util.WeekDisplayStatus
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-private fun widgetCornerPx(context: Context) =
-    context.resources.getDimension(com.imsx3d.classy.R.dimen.widget_corner_radius)
+// RemoteViews cannot install a custom outline provider. Paint the continuous
+// silhouette into the surface itself, including when the launcher takes a snapshot.
+internal fun Canvas.drawWidgetSurface(
+    w: Int, h: Int, density: Float, shortestSideDp: Float, maxRadiusDp: Float, paint: Paint,
+) {
+    // Choose the design step before pixel rounding. At 470 dpi a 60dp edge becomes 176px (59.91dp).
+    val radius = minOf(ClassyShapes.fitRadius(shortestSideDp.dp), maxRadiusDp.dp)
+    val outline = ClassyShapes.rounded(radius).createOutline(
+        Size(w.toFloat(), h.toFloat()), LayoutDirection.Ltr, Density(density))
+    drawPath(Path().apply { addOutline(outline) }.asAndroidPath(), paint)
+}
+
+private fun widgetCornerPx(context: Context) = context.resources.getDimension(R.dimen.widget_corner_radius)
+
+internal enum class CourseWidget(val maxRadiusDp: Float) {
+    NEAREST(16f), TODAY(24f), TWO_DAY(28f),
+}
 
 object WidgetBitmapRenderers {
 
@@ -261,8 +284,7 @@ object WidgetBitmapRenderers {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
         p.color = s.bg
-        canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()),
-            widgetCornerPx(context), widgetCornerPx(context), p)
+        canvas.drawWidgetSurface(w, h, density, minOf(wDp, hDp), CourseWidget.TODAY.maxRadiusDp, p)
 
         val pad = 10f * density
         var y = pad
@@ -938,8 +960,7 @@ object WidgetBitmapRenderers {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
         p.color = s.bg
-        canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()),
-            widgetCornerPx(context), widgetCornerPx(context), p)
+        canvas.drawWidgetSurface(w, h, density, minOf(wDp, hDp), CourseWidget.TWO_DAY.maxRadiusDp, p)
 
         val ctx = widgetCopyContext(context)
         val pad = 12f * density

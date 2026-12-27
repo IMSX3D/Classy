@@ -34,8 +34,13 @@ object ThemePresets {
     val Spring = seeded(KEY_SPRING, R.string.theme_name_spring, 0xff34C759)
     val Teal = seeded("teal", R.string.theme_name_teal, 0xff00A39E)
     val Slate = seeded(KEY_SLATE, R.string.theme_name_slate, 0xff606064).let {
-        it.copy(light = it.light.copy(primary = SurfaceLadder.neutral(20.0)),
-            dark = it.dark.copy(primary = SurfaceLadder.neutral(60.0)))
+        it.copy(
+            light = it.light.copy(primary = SurfaceLadder.neutral(20.0)),
+            dark = it.dark.copy(
+                primary = SurfaceLadder.neutral(60.0),
+                onPrimary = SurfaceLadder.neutral(15.0),
+            ),
+        )
     }
     val Classic = ThemePreset(KEY_CLASSIC,R.string.theme_name_classic,
         DefaultUiPalette.create(false).themeScheme(false), DefaultUiPalette.create(true).themeScheme(true))
@@ -45,6 +50,12 @@ object ThemePresets {
 
     fun requireBuiltin(source: AppearanceScheme.ThemeColor.Builtin): ThemePreset =
         requireNotNull(all.firstOrNull { it.key==source.key }) { "Unregistered builtin palette: ${source.key}" }
+
+    internal fun selectedBuiltin(key: String, sdk: Int, hasCustom: Boolean): ThemePreset? = when {
+        key == KEY_SYSTEM && sdk >= 31 -> null
+        key.startsWith(CUSTOM_KEY_PREFIX) && hasCustom -> null
+        else -> byKey(key)
+    }
 
     fun byKey(key: String?): ThemePreset =
         selectable.firstOrNull { it.key==key } ?: Classic

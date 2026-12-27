@@ -2,6 +2,8 @@ package com.imsx3d.classy.ui.component
 
 import com.imsx3d.classy.ui.classy.ClassyShapes
 import com.imsx3d.classy.ui.screen.schedule.OccurrenceDeletion
+import com.imsx3d.classy.ui.screen.schedule.OccurrenceFeedback
+import com.imsx3d.classy.data.undo.UndoSnapshot
 import com.imsx3d.classy.ui.screen.schedule.ScheduleState
 import com.imsx3d.classy.ui.classy.ClassyDialog
 import com.imsx3d.classy.ui.classy.rememberClassyOverlayState
@@ -30,6 +32,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -85,7 +89,8 @@ internal fun CourseDetailSheet(
     date: LocalDate? = null,
     deletion: OccurrenceDeletion? = null,
     readState: (() -> ScheduleState)? = null,
-    deleteMeeting: suspend (OccurrenceDeletion) -> Unit = { target ->
+    onDeleted: (OccurrenceFeedback) -> Unit = {},
+    deleteMeeting: suspend (OccurrenceDeletion) -> UndoSnapshot? = { target ->
         com.imsx3d.classy.SleepyApp.get().repository.deleteCourseWeek(
             target.original, target.week, target.table, target.transfers
         )
@@ -236,7 +241,7 @@ internal fun CourseDetailSheet(
                     val deleteAction: @Composable () -> Unit = {
                         if (canDelete) {
                             androidx.compose.runtime.key(deletion) {
-                                DeleteOccurrenceAction(deletion, day, times, readState, deleteMeeting, onDismiss, !closing)
+                                DeleteOccurrenceAction(deletion, day, times, readState, deleteMeeting, onDeleted, onDismiss, scope, !closing)
                             }
                         }
                     }
@@ -544,12 +549,13 @@ private fun SessionProgress(progress: CourseDetailProgress.Display) {
 @Composable
 private fun DeleteOccurrenceAction(
     target: OccurrenceDeletion, day: String, times: String, readState: () -> ScheduleState,
-    deleteMeeting: suspend (OccurrenceDeletion) -> Unit, dismiss: () -> Unit, enabled: Boolean,
+    deleteMeeting: suspend (OccurrenceDeletion) -> UndoSnapshot?, onDeleted: (OccurrenceFeedback) -> Unit,
+    dismiss: () -> Unit, sheetScope: CoroutineScope, enabled: Boolean,
 ) {
     val dialog = rememberClassyOverlayState("occurrence")
     val label = stringResource(R.string.delete_this_meeting)
     val row = target.original
-    val message = stringResource(R.string.editor_deleted_week, row.courseName, target.week)
+    val message = stringResource(R.string.deleted_this_meeting, row.courseName, "$day $times".trimEnd())
     androidx.compose.material3.TextButton(onClick = { dialog.open() }, enabled = enabled && !dialog.busy,
         modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp)) {
         Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
@@ -559,10 +565,15 @@ private fun DeleteOccurrenceAction(
         body = stringResource(R.string.delete_this_meeting_body, row.courseName, day, times, target.week),
         failureMessage = stringResource(R.string.course_delete_failed),
         onConfirm = {
-            check(target.matches(readState()))
-            val before = com.imsx3d.classy.data.undo.UndoManager.peek()
-            deleteMeeting(target)
-            com.imsx3d.classy.ui.screen.edit.CourseEditorFeedback.publish(message, before)
-            dismiss()
+            // Room may remove this action and its dialog before deleteMeeting returns.
+            // Keep the confirmed write on the sheet, returning failures to the dialog for retry.
+            sheetScope.async {
+                runCatching {
+                    check(target.matches(readState()))
+                    val receipt = deleteMeeting(target)
+                    onDeleted(OccurrenceFeedback(message, target, receipt))
+                    dismiss()
+                }
+            }.await().getOrThrow()
         })
 }

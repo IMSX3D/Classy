@@ -46,7 +46,7 @@ internal val BackgroundDraftSaver = listSaver<BackgroundDraft,Any>(save = { d ->
         d.image.blurModel.key,l.visibility,l.blur,l.saturation,l.horizontal,l.vertical,l.zoom,l.brightness,l.contrast,
         l.vignette,l.tintHue,l.tint,l.veil,d.settings.customMesh?.toJson().orEmpty())
 },restore = { v ->
-    BackgroundDraft(ScheduleBackgroundSettings(BackgroundMode.entries.first { it.key==v[0] },v[1] as String,
+    BackgroundDraft(ScheduleBackgroundSettings(if (v[0] == BackgroundMode.Image.key) BackgroundMode.Image else BackgroundMode.None,v[1] as String,
         StyleLook(BackgroundStyle.entries.firstOrNull { it.key==v[2] } ?: BackgroundStyle.Memphis,v[3] as Float,v[4] as Int),
             com.imsx3d.classy.ui.classy.mesh.MeshSpec.fromJson(v.getOrNull(18) as? String)),
         ImageBackgroundSettings(BackgroundLook(v[6] as Float,v[7] as Float,v[8] as Float,v[9] as Float,v[10] as Float,
@@ -153,7 +153,7 @@ fun ScheduleBackgroundScreen(onBack: () -> Unit) {
             Modifier.align(Alignment.BottomCenter).padding(12.dp).widthIn(max=560.dp).fillMaxWidth()
                 .onSizeChanged { panelHeightPx.intValue=it.height }.testTag("background-panel"),
             handleDescription=stringResource(R.string.bg_panel),handleClickLabel=stringResource(R.string.bg_panel_height)) {
-            SegmentedSwitcher(options=BackgroundMode.entries.map { it to stringArrayResource(R.array.bg_modes)[it.ordinal] },
+            SegmentedSwitcher(options=listOf(BackgroundMode.None to stringArrayResource(R.array.bg_modes)[0], BackgroundMode.Image to stringArrayResource(R.array.bg_modes)[1]),
                 selected=draft.settings.mode,onSelect=::changeMode,modifier=Modifier.fillMaxWidth())
             val raster=layout.raster
             val key=layout.rasterKey
@@ -189,32 +189,6 @@ fun ScheduleBackgroundScreen(onBack: () -> Unit) {
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             when(draft.settings.mode) {
                 BackgroundMode.None -> Text(stringResource(R.string.bg_none_hint),style=ClassyType.callout)
-                BackgroundMode.Mesh -> {
-                    BackgroundChoices(stringArrayResource(R.array.bg_mesh_names).toList(),
-                        if(draft.settings.customMesh!=null) -1 else ScheduleBackgroundSettings.MeshKeys.indexOf(draft.settings.meshKey),!busy) { index ->
-                        draft=draft.copy(settings=draft.settings.copy(meshKey=ScheduleBackgroundSettings.MeshKeys[index],customMesh=null));persist()
-                    }
-                    MeshBackgroundControls(draft.settings,!busy,{ next -> draft=draft.copy(settings=next) },{ persist() }) {
-                        val preset = draft.settings.copy(customMesh = null)
-                        val result = checkedReset(
-                            read = { ScheduleBackgroundPreferences.read(context) },
-                            write = { ScheduleBackgroundPreferences.save(context, preset) },
-                            accepted = { it == preset },
-                        )
-                        if (SettingsResetFeedback.show(context, result)) draft = draft.copy(settings = preset)
-                    }
-                }
-                BackgroundMode.Style -> {
-                    BackgroundChoices(stringArrayResource(R.array.bg_style_names).toList(),draft.settings.style.style.ordinal,!busy) { index ->
-                        draft=draft.copy(settings=draft.settings.copy(style=draft.settings.style.copy(style=BackgroundStyle.entries[index])));persist()
-                    }
-                    SettingsSliderRow(stringResource(R.string.bg_vivid),"${(draft.settings.style.vivid*100).roundToInt()}%",
-                        draft.settings.style.vivid,{ draft=draft.copy(settings=draft.settings.copy(style=draft.settings.style.copy(vivid=it))) },
-                        0f..1f,onValueChangeFinished={ persist() },enabled=!busy)
-                    SegmentedSwitcher(options=(1..3).map { it to stringResource(R.string.bg_composition,it) },selected=draft.settings.style.seed,
-                        onSelect={ if(!busy) { draft=draft.copy(settings=draft.settings.copy(style=draft.settings.style.copy(seed=it)));persist() } },
-                        modifier=Modifier.fillMaxWidth())
-                }
                 BackgroundMode.Image -> {
                     ClassyButton(stringResource(if(file==null) R.string.background_choose else R.string.background_change),
                         { picker.launch("image/*") },enabled=!busy)
@@ -239,6 +213,7 @@ fun ScheduleBackgroundScreen(onBack: () -> Unit) {
                         },style=ClassyButtonStyle.Destructive,enabled=!busy)
                     }
                 }
+                else -> Text(stringResource(R.string.bg_none_hint),style=ClassyType.callout)
             }
         }
         }
@@ -266,8 +241,10 @@ internal fun ImageBackgroundControls(value:ImageBackgroundSettings,onChange:(Ima
     }) {
     val look=value.look
     BackgroundAdjustmentControls(BackgroundAdjustments(look.visibility,look.blur,look.saturation,look.horizontal,look.vertical),{ next ->
-        onChange(value.copy(look=look.copy(visibility=next.visibility,blur=next.softness,saturation=next.saturation,
-            horizontal=next.horizontal,vertical=next.vertical)))
+        // Softness uses the explicit callback so the radius and its model change together.
+        val updated = look.copy(visibility = next.visibility, saturation = next.saturation,
+            horizontal = next.horizontal, vertical = next.vertical)
+        if (updated != look) onChange(value.copy(look = updated))
     },onFinished,onResetImage,{ onChange(value.withBlur(it)) },enabled)
     val values=listOf(Triple(R.string.bg_brightness,look.brightness,-.4f.. .4f),Triple(R.string.bg_contrast_amount,look.contrast,.5f..1.5f),
         Triple(R.string.bg_vignette,look.vignette,0f..1f),Triple(R.string.bg_tint,look.tint,0f..1f),

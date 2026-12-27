@@ -1,4 +1,5 @@
 <resources>
     <string name="delete_this_meeting">仅删除本次</string>
     <string name="delete_this_meeting_body">确定删除「%1$s」在 %2$s %3$s 的这次课（教学周第 %4$d 周）？其他周和其他时段都会保留。</string>
+    <string name="deleted_this_meeting">已删除 %2$s 的「%1$s」</string>
 </resources>

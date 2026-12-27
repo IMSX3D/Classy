@@ -13,6 +13,7 @@ import com.imsx3d.classy.data.entity.CourseEntity
 import com.imsx3d.classy.util.CourseAppearance
 import com.imsx3d.classy.util.CourseColorUtil
 
+internal val LocalCourseContrastPreview = androidx.compose.runtime.compositionLocalOf<Float?> { null }
 internal val LocalCourseColorPreview = androidx.compose.runtime.compositionLocalOf<CourseColorParams?> { null }
 internal val LocalCoursePreviewHue = androidx.compose.runtime.compositionLocalOf<Double?> { null }
 
@@ -185,6 +186,24 @@ internal fun courseCardSource(course: CourseEntity, groupRows: List<CourseEntity
     return CourseColorUtil.pickCourseColorComposeWithGroupRows(course, groupRows, dark, neutral, false, slot)
 }
 
+// Apply only to in-app cards, after either render version has resolved its original palette.
+internal fun CourseCardSkin.withCourseContrast(appearance: CourseAppearance, dark: Boolean, amount: Float): CourseCardSkin {
+    if (amount == 0f || appearance == CourseAppearance.NEUTRAL) return this
+    // Scale distance from the theme's neutral endpoint. Retain some color at the low end.
+    fun adjust(color: Color, anchor: Color): Color {
+        val scale = 1f + amount * .75f
+        fun channel(value: Float, base: Float) = (base + (value - base) * scale).coerceIn(0f, 1f)
+        return Color(channel(color.red, anchor.red), channel(color.green, anchor.green),
+            channel(color.blue, anchor.blue), color.alpha)
+    }
+    if (appearance == CourseAppearance.BAR) return copy(stripe = stripe?.let { adjust(it, fill) })
+    val anchor = if (dark) Color.Black else Color.White
+    val gloss = gradient?.firstOrNull()?.alpha ?: 0f
+    fun surface(color: Color) = readableCourseSurface(adjust(color, anchor), ink, gloss)
+    val adjusted = copy(fill = surface(fill), progressFill = surface(progressFill))
+    return adjusted.copy(ink = readableCourseForeground(adjusted))
+}
+
 @androidx.compose.runtime.Composable
 internal fun rememberCourseCardSkin(appearance: CourseAppearance, source: Color, course: CourseEntity,
     dark: Boolean, completed: Boolean, holiday: Boolean,
@@ -201,7 +220,11 @@ internal fun rememberCourseCardSkin(appearance: CourseAppearance, source: Color,
     val skin = androidx.compose.runtime.remember(course.colorRenderVersion, appearance, source, emphasis, dark, completed, holiday, params, slot, hue, card, neutralSurface) {
         resolveVersionedCourseCardSkin(course.colorRenderVersion, appearance, source, dark, completed, holiday, params, slot, hue, emphasis, card, neutralSurface)
     }
-    return frostCourseSkin(skin,course.id)
+    val contrast = LocalCourseContrastPreview.current ?: com.imsx3d.classy.util.AppPrefs.getCourseContrast(context)
+    val adjusted = androidx.compose.runtime.remember(skin, appearance, dark, contrast) {
+        skin.withCourseContrast(appearance, dark, contrast)
+    }
+    return frostCourseSkin(adjusted, course.id)
 }
 
 internal fun glassCourseFill(source: Color, dark: Boolean): Color {

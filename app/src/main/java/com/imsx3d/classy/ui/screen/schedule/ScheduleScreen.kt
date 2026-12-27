@@ -719,7 +719,8 @@ private fun ScheduleScreenContent(
                             pageEffectiveTable?.let { table ->
                                 onQuickAdd(com.imsx3d.classy.util.CourseGridPrefill(table.id,
                                     selected.day, selected.startNode, selected.step, table.maxWeek,
-                                    selected.startNode !in 1..TimeTableUtils.maxStandardNode(table.timeJson)))
+                                    isIrregularNode = selected.startNode !in 1..TimeTableUtils.maxStandardNode(table.timeJson),
+                                    browsedWeek = page + 1))
                             }
                         },
                         onMoveCourse = { displayed, target ->
@@ -748,10 +749,17 @@ private fun ScheduleScreenContent(
 
         }
         }
-        ScheduleDetailHost(selectedOccurrence, state, { viewModel.state.value }, pageVisible, now, onEditCourse) { clusterKey, repId ->
+        var feedback by remember(state.selectedTableId, pageVisible) { mutableStateOf<OccurrenceFeedback?>(null) }
+        ScheduleDetailHost(selectedOccurrence, state, { viewModel.state.value }, pageVisible, now, onEditCourse,
+            onDeleted = { feedback = it }) { clusterKey, repId ->
             rotationSteps = rotationSteps - clusterKey
             setTopOverride(clusterKey, repId)
             AppPrefs.putConflictDefaultTop(context, clusterKey, repId)
+        }
+        if (pageVisible) feedback?.let { notice ->
+            OccurrenceFeedbackHost(notice, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(horizontalInsets),
+                readState = { viewModel.state.value }, restore = { com.imsx3d.classy.SleepyApp.get().repository.restoreLastSnapshot(it) },
+                onFinished = { if (feedback === notice) feedback = null })
         }
     }
 }
@@ -774,6 +782,7 @@ private data class ScheduleDetailPresentation(
 private fun ScheduleDetailHost(selectedOccurrence: androidx.compose.runtime.MutableState<ScheduleOccurrence?>,
     state: ScheduleState, readState: () -> ScheduleState, pageVisible: Boolean, now: java.time.LocalDateTime,
     onEditCourse: (CourseEntity, Int?) -> Unit,
+    onDeleted: (OccurrenceFeedback) -> Unit,
     onDefaultTopChanged: (String, Long?) -> Unit) {
     val selected = selectedOccurrence.value
     val table = state.effectiveCurrentTable
@@ -810,6 +819,7 @@ private fun ScheduleDetailHost(selectedOccurrence: androidx.compose.runtime.Muta
         date = selected?.date,
         deletion = selected?.deletion(state),
         readState = readStateNow,
+        onDeleted = onDeleted,
         allCourses = allCourses,
         timeJson = table?.timeJson?.takeUnless { state.loading },
         onDismiss = { if (selectedOccurrence.value === selected) selectedOccurrence.value = null },

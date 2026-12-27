@@ -7,6 +7,44 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 class CourseCompletionTest {
+    @Test fun repeatedLessonsKeepTheirIdsAndOrderAcrossEditsAndMidnight() {
+        val first = management.copy(id = 11, ownTime = false, step = 1)
+        val second = first.copy(id = 12, startNode = 2)
+        val custom = first.copy(id = 13, ownTime = true, endTime = "09:45:15")
+        val courses = listOf(second, first, custom)
+        val table = """[{"node":1,"start":"09:00","end":"09:45"},{"node":2,"start":"09:45","end":"10:30"}]"""
+        val edited = table.replace("09:45", "09:45:30")
+        val end = friday.atTime(9, 45)
+        fun remaining(at: LocalDateTime, json: String) =
+            CourseCompletion.partition(courses, friday, json, at, true).visible.map { it.id }
+
+        assertEquals(listOf(12L, 11L, 13L), remaining(end.minusNanos(1), table))
+        assertEquals(listOf(12L, 13L), remaining(end, table))
+        assertEquals(listOf(12L, 11L), remaining(end.plusSeconds(15), edited))
+        assertEquals(listOf(12L), remaining(end.plusSeconds(15), table))
+        assertEquals(emptyList<Long>(), remaining(friday.atTime(10, 30), table))
+        assertEquals(listOf(12L, 11L, 13L), remaining(friday.plusDays(1).atStartOfDay(), table))
+    }
+
+    @Test fun damagedSlotsCannotSupplyACompletionBoundary() {
+        val course = management.copy(ownTime = false, startNode = 0, step = 3)
+        val first = """{"node":0,"start":"07:00","end":"07:45","edge":"before"}"""
+        val middle = """{"node":1,"start":"08:00","end":"08:45"}"""
+        val last = """{"node":2,"start":"09:00","end":"09:45"}"""
+        val now = friday.atTime(12, 0)
+        for (table in listOf(
+            "[$first,$last]",
+            "[$first,null,$last]",
+            "[$first,$middle,$middle,$last]",
+            "[$first,${middle.replace("08:45", "07:30")},$last]",
+            """[$first,$middle,{"node":2,"start":"09:00"}]"""
+        )) {
+            assertNull(table, CourseCompletion.collapseAt(course, friday, table))
+            assertFalse(table, CourseCompletion.isCompleted(course, friday, table, now))
+        }
+        assertTrue(CourseCompletion.canCollapse(course, friday, "[$first,$middle,$last]", now))
+    }
+
     @Test fun repeatedSlotLookupsRespectTableEditsRangesOverridesAndCorruptJson() {
         val first = """[{"node":1,"start":"08:00","end":"08:45"},{"node":2,"start":"09:00","end":"09:45"}]"""
         val edited = first.replace("09:45", "09:46:15")

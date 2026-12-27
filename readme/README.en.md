@@ -1,67 +1,64 @@
-<p align="center"><img src="logo.png" width="72" alt="Classy icon"></p>
+<p align="center"><img src="logo.png" width="52" alt="Classy icon"></p>
 
 <h1 align="center">Classy</h1>
-<p align="center"><strong>Your next class and your whole week, at a glance.</strong></p>
-<p align="center">An open-source Android timetable · Free · Offline · Ad-free</p>
-
 <p align="center">
-  <a href="https://github.com/IMSX3D/Classy/releases"><strong>Download</strong></a> · <a href="#installing-and-upgrading">Upgrading</a> · <a href="https://github.com/IMSX3D/Classy/issues">Feedback</a> · <a href="../README.md">简体中文</a>
-</p>
-<p align="center"><small>Using 0.1.x? Keep both apps and <a href="#installing-and-upgrading">import your timetable again</a>. Do not clear the old app’s data.</small></p>
-
-<p align="center">
-  <img src="preview/overview-en.png" width="100%" alt="The weekly timetable on a tablet and a calculus class on a phone">
+  <a href="https://github.com/IMSX3D/Classy/releases"><strong>Download</strong></a> · <a href="#install-and-upgrade">Upgrading</a> · <a href="https://github.com/IMSX3D/Classy/issues">Feedback</a> · <a href="../README.md">简体中文</a>
 </p>
 
-## Check your timetable without opening Classy
+<p align="center"><img src="preview/overview-en.png" width="100%" alt="Week 16 on a tablet, with Monday’s 8:00 calculus class in Hall 302 open on a phone"></p>
 
-Your next room and start time are on your home screen. Wondering if you can sleep in tomorrow? Put both days side by side.
+<h2 align="center">Your week at a glance.<br>Your next class a tap away.</h2>
+<p align="center">See where the week fills up and where you’ve got time to spare.<br>Tap a class for the time, the room and who’s teaching.</p>
+<p align="center">Free and open source for Android<br>No ads · Works offline</p>
 
-<p align="center">
-  <img src="../app/src/main/res/drawable-en-nodpi/widget_preview_twoday.png" width="460" alt="Two days of classes, starting with Calculus today and English tomorrow">
-</p>
+> **Moving from 0.1.x?** Keep the old app and its data. Your timetable and settings won’t transfer automatically. [See how to upgrade](#install-and-upgrade).
 
-- **Class cancelled?** Remove just this session. Next week stays on the timetable.
-- **School changed the schedule?** Compare the update with your edits before saving.
-- **Long walk across campus?** Set an earlier reminder to give yourself time to get there.
+## Check your timetable without opening Classy.
 
-Choose a compact widget, today’s agenda or two days. Open the app to see the full week. Notification permissions and battery settings can affect reminders and daily summaries.
+<p align="center"><img src="../app/src/main/res/drawable-en-nodpi/widget_preview_today_small.png" width="42%" alt="Next Class, 2 by 1"></p>
 
-## Bring your timetable with you
+**Next Class · 2×1** tells you where to go before class. Once class starts, it tells you when you’re free.
 
-**Getting started.** Import from a supported school portal, a file or plain text, or add classes by hand. Check the term start date, teaching weeks and period times in the preview. If someone shares a timetable by QR code, use a compatible scanner to get the text for import.
+<p align="center"><img src="../app/src/main/res/drawable-en-nodpi/widget_preview_today.png" width="32%" alt="Today, 2 by 2"> <img src="../app/src/main/res/drawable-en-nodpi/widget_preview_twoday.png" width="62%" alt="Today &amp; Tomorrow, 4 by 2"></p>
 
-Classy supports academic systems including Zhengfang, Qiangzhi, Qingguo, Chaoxing and Wisedu. School portals, sign-in methods and verification steps change. Check the in-app school list and verify your import.
+**Today · 2×2** gets shorter as the day goes on. Tap to bring earlier classes back into view. Stretch the widget to make room for a calendar.
 
-**Changing phones.** Export your timetable and period times before you switch. Check the in-app guide to find out which formats you can import or export, including Classy, ICS, CSV, WakeUp text and JSON, and HTML.
+**Today & Tomorrow · 4×2** puts two days side by side. Scroll to the end of tomorrow without moving today’s list.
 
-Your timetable stays on your device and works offline. School sign-in and course parsing happen on your device without routing your courses through a Classy server. School imports, holiday data and update checks use the network.
+Long-press an empty spot on your home screen and find Classy under Widgets. Sizes vary by launcher.
 
-## Installing and upgrading
+## Cancelled this week. On for next week.
 
-For Android 8.0 and later on phones and tablets. Available in English and Simplified Chinese.
+When a class is cancelled, tap **Delete this occurrence**. Next week’s class stays right where it is. If your school changes the timetable, compare the new schedule with your edits and choose what to keep.
 
-> **Keep 0.1.x and its data. You can install the new app alongside it.**
->
-> The original signing key was lost. Starting with 0.2.0-preview.3, all official releases use a new signing key and package name (`com.imsx3d.classy.app`). Installing a newer release from 0.1.x adds a separate app. Do not uninstall the old app or clear its data. Version 0.1.1 has no backup feature.
->
-> Look for the new obsidian black icon and check the version in **Me → About**. The new app starts with default settings. Import your timetable again, check manual changes and notes, set up reminders and add the new widgets. Turn off reminders in the old app once the new ones work. Future updates to the new app keep your timetable and settings.
+Back-to-back classes on opposite sides of campus? Set your reminder ten minutes earlier to give yourself time to walk.
 
-Check the [release list](https://github.com/IMSX3D/Classy/releases) for pre-release labels, known issues and downloads. Download `app-arm64-v8a-release.apk` for most phones and tablets, `app-armeabi-v7a-release.apk` for 32-bit ARM devices, or `app-x86_64-release.apk` for x86_64 devices. Verify the download against `SHA256SUMS.txt` from the same release. Later releases with the same package name and signing key support in-place updates. Export a backup first.
+## Your timetable goes where you go. Even offline.
 
-In **Me → About → Update channel**, Stable offers newer stable releases only. Preview also offers newer previews. The first version you open sets the default channel. Your choice survives upgrades. Switching channels never downgrades the app or turns on automatic checks. Download the matching `app-<abi>-release.apk` file.
+Import from your school, a file or plain text. Or add classes by hand. Check the term start date, teaching weeks and class times before saving.
+
+Your timetable stays on your device. Switching phones? Export your timetable and class times. The in-app guide lists the available formats.
+
+School support depends on the portal and sign-in method. School imports, holiday data and update checks need an internet connection. Permissions and battery settings can affect reminders and daily summaries.
+
+## Install and upgrade
+
+Classy supports Android 8.0 and later in English and Simplified Chinese. Choose a stable release or preview on the [releases page](https://github.com/IMSX3D/Classy/releases). Most devices use `app-arm64-v8a-release.apk`. See the release notes for other architectures and checksums.
+
+- **Coming from 0.1.x?** Look for a white C on black. Both apps can stay installed. Keep the old app and its data. Timetables and settings won’t transfer automatically. Import again, check edits and notes, set reminders and add the new widgets. Turn off old reminders only after the new ones work.
+- **Updating from Preview 3?** Export your timetable first. You can install the new build over one with the same signature. If Android reports a signature mismatch, stop and keep the existing app and data.
+
+In About, choose Preview to receive both preview and stable releases. Switching back to Stable won’t downgrade the app.
 
 ## Help improve Classy
 
-Join QQ group **1108507659** or open a [GitHub issue](https://github.com/IMSX3D/Classy/issues). Never post diagnostic packages or private attachments in public.
+A class out of place? A step that takes one tap too many? [Open an issue](https://github.com/IMSX3D/Classy/issues) or join QQ group **1108507659**. For timetable errors, include the week and period you expected and what appeared instead.
 
-If a class shows up in the wrong slot, tell us which week and period you expected and what Classy showed instead. We’d also like to hear about anything that took more taps than it should.
-
-Before [sending feedback](https://github.com/IMSX3D/Classy/issues), hide names, student IDs, account details and personal information in courses and notifications. Never share passwords, verification codes, cookies or tokens. Follow our [security policy](../SECURITY.md) to report security issues privately.
+Hide personal details in screenshots. Never post diagnostic packages, private attachments, passwords, verification codes, cookies or tokens. Report security issues privately under our [security policy](../SECURITY.md).
 
 ## Build from source
 
-Use JDK 17 or later, Android SDK Platform 37.0 and the project's Gradle Wrapper. Configure the SDK path for your machine, then run these commands from the project root.
+Use JDK 21, Android SDK Platform 37.0 and the project's Gradle Wrapper. Configure the SDK path for your machine, then run these commands from the project root.
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:assembleDebug

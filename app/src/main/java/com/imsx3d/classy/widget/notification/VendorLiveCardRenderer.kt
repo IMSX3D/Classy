@@ -75,11 +75,11 @@ object VendorLiveCardRenderer {
             .setContentText(detailText)
             .setStyle(style)
             .setShowWhen(false)
-            .setTimeoutAfter((state.classEpoch - state.nowEpoch).coerceAtLeast(1L))
+            .setTimeoutAfter((state.visibleUntil - state.nowEpoch).coerceAtLeast(1L))
             .setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setRequestPromotedOngoing(true)
-            .setSilent(state.updateSequence <= 1 && CourseNotificationDelivery.hasAlerted(context, state))
+            .setSilent(!state.canAlert || CourseNotificationDelivery.hasAlerted(context, state))
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(contentIntent)
@@ -121,7 +121,7 @@ object VendorLiveCardRenderer {
             putBundle("notification.superx.baseInfos", Bundle().apply {
                 putCharSequence("title", primaryText)
                 putCharSequence("content", detailText)
-                putInt("progressState", if (state.isActive) 0 else 1)
+                putInt("progressState", if (state.isBeforeClass) 0 else 1)
             })
             putBundle("notification.superx.infos", Bundle().apply {
                 putInt("progress", state.progress)

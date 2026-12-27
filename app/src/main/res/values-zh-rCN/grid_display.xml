@@ -1,0 +1,8 @@
+<resources>
+    <string name="grid_pinch_save_hint">在课表上双指上下捏合，松手后自动保存行高。</string>
+    <string name="grid_info_hint">优先项为空时显示另一项，空间足够时两项都显示。</string>
+    <string name="grid_room_first">教室优先</string>
+    <string name="grid_teacher_first">教师优先</string>
+    <string name="grid_room_only">仅教室</string>
+    <string name="grid_teacher_only">仅教师</string>
+</resources>

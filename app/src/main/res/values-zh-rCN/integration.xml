@@ -10,7 +10,7 @@
     <string name="widget_add_variant">添加%1$s</string>
     <string name="widget_copy_diagnostics">复制诊断信息</string>
     <string name="widget_day_empty">当天无课</string>
-    <string name="widget_today_empty">今天没有课</string>
+    <string name="widget_today_empty">今天可以偷个懒</string>
     <string name="widget_period_single">第%1$d节</string>
     <string name="widget_period_range">第%1$d–%2$d节</string>
     <plurals name="widget_course_count">
@@ -32,4 +32,13 @@
     <string name="widget_system_missing">系统没有识别全部组件。请复制诊断信息反馈，无须卸载应用或清除数据。</string>
     <string name="widget_system_registered">系统已识别全部组件。请检查原生“插件”入口或尝试上方直接添加；系统注册不等于桌面一定显示。</string>
     <string name="widget_system_unknown">暂时无法确认系统组件状态，请稍后刷新或复制诊断信息。</string>
+    <string name="widget_column_free">没课啦</string>
+    <string name="widget_column_done">下课啦</string>
+    <string name="widget_both_free">今明没课，开心！</string>
+    <string name="widget_ends_at">%1$s 下课</string>
+    <string name="widget_read_error_short">读取失败</string>
+    <string name="widget_retry_short">请稍后重试</string>
+    <string name="widget_create_short">请先创建课表</string>
+    <string name="widget_upcoming_short">暂无后续课程</string>
+    <string name="widget_last_short">上次读取 %1$s</string>
 </resources>

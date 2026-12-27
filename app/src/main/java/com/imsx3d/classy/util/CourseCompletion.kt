@@ -1,6 +1,8 @@
 package com.imsx3d.classy.util
 
 import com.imsx3d.classy.data.entity.CourseEntity
+import org.json.JSONArray
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -40,19 +42,40 @@ object CourseCompletion {
     }
 
     private fun resolveEnd(course: CourseEntity, timeJson: String?): LocalTime? = runCatching {
-        // The display parser has default slots for corrupt JSON; do not infer completion from them.
         if (!course.ownTime) {
             if (timeJson.isNullOrBlank()) return@runCatching null
-            org.json.JSONArray(timeJson)
+            return@runCatching slotEnd(course, JSONArray(timeJson))
         }
-        val times = TimeTableUtils.effectiveCourseTime(
-            course.ownTime, course.startTime, course.endTime,
-            course.startNode, course.step, timeJson.orEmpty()
-        ) ?: return null
-        val start = LocalTime.parse(times.first)
-        val end = LocalTime.parse(times.second)
+        val start = LocalTime.parse(course.startTime.trim())
+        val end = LocalTime.parse(course.endTime.trim())
         end.takeIf { it > start }
     }.getOrNull()
+
+    // Display defaults are not evidence that a lesson has ended.
+    private fun slotEnd(course: CourseEntity, rows: JSONArray): LocalTime? {
+        if (course.step !in 1..rows.length()) return null
+        val slots = arrayOfNulls<JSONObject>(course.step)
+        for (index in 0 until rows.length()) {
+            val row = rows.optJSONObject(index) ?: continue
+            // Older tables can identify slots by position. Explicit edge nodes may be <= 0.
+            val node = if (row.has("node")) {
+                row.optString("node").toIntOrNull() ?: continue
+            } else index + 1
+            val offset = node.toLong() - course.startNode
+            if (offset < 0 || offset >= course.step) continue
+            if (slots[offset.toInt()] != null) return null
+            slots[offset.toInt()] = row
+        }
+        var previousEnd: LocalTime? = null
+        for (slot in slots) {
+            if (slot == null) return null
+            val start = LocalTime.parse(slot.getString("start"))
+            val end = LocalTime.parse(slot.getString("end"))
+            if (end <= start || (previousEnd != null && start < previousEnd)) return null
+            previousEnd = end
+        }
+        return previousEnd
+    }
 
     fun isCompleted(
         course: CourseEntity,

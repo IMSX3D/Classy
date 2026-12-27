@@ -65,6 +65,20 @@ class GroupSlotsForEditTest {
     }
 
     @Test
+    fun otherwiseIdenticalMeetingsKeepTheirOwnNotes() {
+        val first = course(1, 2, 1, 16, 0).copy(note = "Bring the workbook")
+        val second = first.copy(day = 3, note = "Bring the calculator")
+        assertEquals(listOf(listOf(first), listOf(second)), groupSlotsForEdit(listOf(first, second)))
+    }
+
+    @Test
+    fun roomAndTeacherCanContainSeparatorsWithoutMergingMeetings() {
+        val first = course(1, 2, 1, 16, 0).copy(room = "A|B", teacher = "C")
+        val second = first.copy(day = 3, room = "A", teacher = "B|C")
+        assertEquals(listOf(listOf(first), listOf(second)), groupSlotsForEdit(listOf(first, second)))
+    }
+
+    @Test
     fun groupMembersPreserved() {
         val courses = listOf(
             course(1, 2, 1, 16, 0, day = 1),

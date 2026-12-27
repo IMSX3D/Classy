@@ -31,8 +31,15 @@ internal object ScheduleBackgroundPreferences {
     internal fun read(prefs: SharedPreferences, hasImage: Boolean): ScheduleBackgroundSettings {
         val values = prefs.all
         val fallback = if (hasImage) BackgroundMode.Image else BackgroundMode.None
+        val storedMode = BackgroundMode.entries.firstOrNull { it.key == values["mode"] }
+        val mode = when (storedMode) {
+            BackgroundMode.None -> BackgroundMode.None
+            BackgroundMode.Image -> BackgroundMode.Image
+            BackgroundMode.Mesh, BackgroundMode.Style -> BackgroundMode.None
+            null -> fallback
+        }
         return ScheduleBackgroundSettings(
-            BackgroundMode.entries.firstOrNull { it.key == values["mode"] } ?: fallback,
+            mode,
             values["mesh"] as? String ?: "theme",
             StyleLook(BackgroundStyle.entries.firstOrNull { it.key == values["style"] } ?: BackgroundStyle.Memphis,
                 values["vivid"] as? Float ?: .6f, values["composition"] as? Int ?: 1),

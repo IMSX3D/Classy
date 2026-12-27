@@ -53,7 +53,7 @@ fun WidgetEditScreen(
     }
 
     val title = stringResource(R.string.widget_edit_title)
-    val hint = stringResource(R.string.widget_single_hint)
+    val hint = stringResource(R.string.widget_instance_hint)
     val listState = rememberLazyListState()
     val palette = rememberDefaultUiPalette(forScheduleDisplay = true)
     val editorContent: LazyListScope.() -> Unit = {
@@ -69,7 +69,10 @@ fun WidgetEditScreen(
                     )
                 }
             }
-            else -> items(sections.size) { idx -> sections[idx].Content(scope) }
+            else -> {
+                item { WidgetEditBackground(widgetId, state.transparency, vm::setTransparency) }
+                items(sections.size) { idx -> sections[idx].Content(scope) }
+            }
         }
     }
     if (palette == null) {

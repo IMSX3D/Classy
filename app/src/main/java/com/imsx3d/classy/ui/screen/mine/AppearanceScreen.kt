@@ -93,7 +93,8 @@ import com.imsx3d.classy.data.CustomThemeStore
 import com.imsx3d.classy.ui.component.sleepyExpandEnter
 import com.imsx3d.classy.ui.component.sleepyExpandExit
 import com.imsx3d.classy.util.CourseAppearance
-import com.imsx3d.classy.util.CourseColorUtil
+import com.imsx3d.classy.ui.component.LocalCourseContrastPreview
+import com.imsx3d.classy.ui.component.SettingsSliderRow
 import com.imsx3d.classy.util.AppPrefs
 import com.imsx3d.classy.ui.classy.ClassyGroup
 import com.imsx3d.classy.ui.classy.ClassyIcon
@@ -398,6 +399,25 @@ fun AppearanceScreen(
             }
         }
 
+        if (com.imsx3d.classy.BuildConfig.DEBUG) {
+            item {
+                SettingsGroupCard {
+                    com.imsx3d.classy.ui.component.SettingsGroupRow(
+                        title = stringResource(R.string.glass_sample_entry),
+                        onClick = {
+                            context.startActivity(android.content.Intent().setClassName(context, "com.imsx3d.classy.debug.GlassSampleActivity"))
+                        }
+                    )
+                    com.imsx3d.classy.ui.component.SettingsGroupRow(
+                        title = stringResource(R.string.schedule_proto_entry),
+                        onClick = {
+                            context.startActivity(android.content.Intent().setClassName(context, "com.imsx3d.classy.debug.ScheduleProtoActivity"))
+                        }
+                    )
+                }
+            }
+        }
+
         item {
             com.imsx3d.classy.ui.component.AppearanceAdvanced()
         }
@@ -519,6 +539,8 @@ private fun ThemeLibrary(
     onSelect: (String) -> Unit,
     onEdit: (String?) -> Unit,
 ) {
+    val selectedPreset = ThemePresets.selectedBuiltin(currentKey, android.os.Build.VERSION.SDK_INT,
+        hasCustom = !usingMissingCustomFallback)
     val cells = remember(customThemes) {
         buildList {
             ThemePresets.selectable.forEach { add(ThemeGridCell.Preset(it)) }
@@ -542,7 +564,7 @@ private fun ThemeLibrary(
                     row.forEach { cell ->
                         Box(Modifier.weight(1f)) {
                             when (cell) {
-                                is ThemeGridCell.Preset -> PresetThemeCard(cell.preset, currentKey == cell.preset.key) {
+                                is ThemeGridCell.Preset -> PresetThemeCard(cell.preset, selectedPreset?.key == cell.preset.key) {
                                     onSelect(cell.preset.key)
                                 }
                                 is ThemeGridCell.Custom -> {
@@ -754,17 +776,25 @@ internal fun CourseAppearanceChoices(selected: CourseAppearance, onSelect: (Cour
             onExpandedChange = { openMenu(CourseColorMenu.Background, it) },
         )
     }
-    val previewSource = remember {
-        val (hue, saturation, lightness) = CourseColorUtil.paletteFor("", false, 0)
-        CourseColorUtil.hslToColor(hue, saturation, lightness)
-    }
+    val saved = AppPrefs.getCourseContrast(context)
+    var contrast by remember(saved, selected) { mutableStateOf(saved) }
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center) {
-        CompositionLocalProvider(LocalCourseGridReadOnly provides true) {
+        CompositionLocalProvider(LocalCourseGridReadOnly provides true, LocalCourseContrastPreview provides contrast) {
             CourseSkinPreview(selected, AppPrefs.getCourseColorParams(context), dark,
-                modifier = Modifier.widthIn(max = 168.dp).clip(SleepyTheme.shapes.medium)
-                    .testTag("course-card-color-preview"),
-                source = previewSource)
+                modifier = Modifier.clip(SleepyTheme.shapes.medium).testTag("course-card-color-preview"))
+        }
+    }
+    if (selected != CourseAppearance.NEUTRAL) {
+        val title = stringResource(R.string.bg_contrast_amount)
+        SettingsSliderRow(title, "%+.1f%%".format(contrast * 100f), contrast,
+            onValueChange = { contrast = it }, valueRange = -1f..1f,
+            onValueChangeFinished = { if (contrast != saved) AppPrefs.setCourseContrast(context, contrast) })
+        if (saved != 0f) {
+            com.imsx3d.classy.ui.component.SettingsResetRow(secondary = true, groupTitle = title,
+                modifier = Modifier.testTag("course-contrast-reset")) {
+                AppPrefs.setCourseContrast(context, 0f)
+            }
         }
     }
 }

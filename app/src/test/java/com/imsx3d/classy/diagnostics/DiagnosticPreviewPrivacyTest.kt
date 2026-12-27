@@ -4,12 +4,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DiagnosticPreviewPrivacyTest {
+    @Test fun nestedOrTruncatedNotesAreSafeInPreviewAndSharedBytes() {
+        val valid = """{"time":"2026-12-19T00:00:00Z","level":"info","module":"app","event":"start","fields":{}}"""
+        val logs = mapOf("2026-12-19.jsonl" to
+            (valid.toByteArray() + byteArrayOf(10, -1, 10) + """{"account":"SYNTHETIC_BAD"}""".toByteArray()))
+        val structured = """{"step":"parse","account":["SYNTHETIC_A","SYNTHETIC_B"],"api_key":{"data": "SYNTHETIC_C"},"cookie":"sid=\" SYNTHETIC_D"}"""
+        val initial = DiagnosticPackage.entries(logs, "{}", structured, null, emptyList(), "environment.json")
+        assertTrue(initial.getValue("note.txt").decodeToString().contains("parse"))
+        assertEquals(valid, initial.getValue("events/2026-12-19.jsonl").decodeToString().trim())
+        for (note in listOf(structured, """{"account": "unfinished SYNTHETIC_E""",
+            "Retry: api_key = [first,\n SYNTHETIC_F]", "Cookie: sid=first; next=SYNTHETIC_G")) {
+            val preview = DiagnosticPackage.withNote(initial, note)
+            if (note == structured) assertArrayEquals(initial.getValue("note.txt"), preview.getValue("note.txt"))
+            val shared = DiagnosticPackage.previewArchive(DiagnosticPackage.zip(preview))
+            assertEquals(preview.keys, shared.keys)
+            preview.forEach { (name, bytes) ->
+                assertFalse(bytes.decodeToString().contains("SYNTHETIC"))
+                assertArrayEquals(bytes, shared.getValue(name))
+            }
+        }
+    }
+
     @Test fun notesMaskCredentialsWithSpacesAccountsAndLocalPaths() {
         val inputs = listOf(
             "Authorization: Bearer SYNTHETIC_CREDENTIAL",
             "Bearer SYNTHETIC_CREDENTIAL",
             "password='SYNTHETIC SECRET'",
             "\"cookie\":\"sid=SYNTHETIC_SESSION; other=SYNTHETIC_OTHER\"",
+            "Cookie: sid=SYNTHETIC_SESSION; other=SYNTHETIC_OTHER",
+            "X-Api-Key: SYNTHETIC_KEY",
             "username=synthetic-user",
             "账号：synthetic-user",
             "/Users/synthetic-user/Private Folder/file.txt",

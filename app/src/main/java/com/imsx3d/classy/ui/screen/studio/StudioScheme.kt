@@ -25,6 +25,7 @@ internal data class StudioScheme(
 }
 @Serializable internal data class StudioBackground(val mode: String = "none", val params: StudioBackgroundParams = StudioBackgroundParams()) {
     init { require(mode in listOf("none", "mesh", "image", "style")) }
+    fun withoutDecorativeMode() = if (mode == "image" || mode == "none") this else copy(mode = "none")
 }
 @Serializable internal data class StudioBackgroundParams(
     val mesh: String = "theme", val style: String = "memphis", val vivid: Float = .6f,

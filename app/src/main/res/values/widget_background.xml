@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_instance_hint">课表和背景设置仅对这个小组件生效</string>
+    <string name="widget_background_transparency">背景透明度</string>
+    <string name="widget_background_example" formatted="false">示例壁纸 · 100% 时背景全透明，文字保持原色</string>
+</resources>

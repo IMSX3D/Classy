@@ -46,7 +46,8 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
     private fun parseImportBean(cDay: Int, html: String, node: Int): List<ImportBean> {
         val courses = ArrayList<ImportBean>()
         var isAbnormal = false
-        val inner = html.substringBeforeLast("</td>")
+        // jsoup 序列化时可能在连续的换行标签间插入缩进。只合并间隔空白，保留双、三换行的不同含义。
+        val inner = html.substringBeforeLast("</td>").replace(BREAK_GAP, "<br>")
         val courseSplits = if (inner.contains("<br><br><br>")) {
             isAbnormal = true
             inner.split("<br><br><br>")
@@ -264,6 +265,7 @@ class JwOldZfParser(source: String, internal val type: Int = 0) : JwParser(sourc
     )
 
     companion object {
+        private val BREAK_GAP = Regex("""<br>\s+(?=<br>)""")
         private val NODE_PATTERN = Regex("""\(\d{1,2}[-]*\d*节""")
         private val WEEK_PATTERN = Regex("""\{第\d{1,2}[-]*\d*周""")
         private val HEADER_NODE_PATTERN = Regex("""第.*节""")

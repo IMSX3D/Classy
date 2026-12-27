@@ -66,6 +66,42 @@ class WidgetSizeSelectionTest {
 
 
     @Test
+    fun `exact host hints follow resize and shrink with reordered repeated sizes`() {
+        val square = 154f to 154f
+        for (delta in -2..2) {
+            val tall = (154f + delta) to 238f
+            val sizes = listOf(square, tall)
+            for (entries in listOf(sizes, sizes.reversed(), sizes + square, sizes.reversed() + tall)) {
+                for (hint in listOf(square, tall, square)) {
+                    assertEquals(hint, WidgetSizeCore.pickSizeDp(entries, hint))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `near widths keep shorter size without an exact valid hint`() {
+        val square = 154f to 154f
+        val tall = 156f to 238f
+        val hints = listOf(null, 154f to 238f, 156f to 237f, 0f to 238f, 156f to -1f,
+            Float.NaN to 238f, 156f to Float.POSITIVE_INFINITY)
+        for (entries in listOf(listOf(tall, square), listOf(square, tall, tall))) {
+            for (hint in hints) {
+                assertEquals(square, WidgetSizeCore.pickSizeDp(entries, hint))
+            }
+        }
+    }
+
+    @Test
+    fun `exact landscape resize differs from mixed orientation fallback`() {
+        val short = 240f to 100f
+        val tall = 242f to 154f
+        assertEquals(tall, WidgetSizeCore.pickSizeDp(listOf(short, tall), tall))
+        val portrait = 239f to 300f
+        assertEquals(short, WidgetSizeCore.pickSizeDp(listOf(portrait, short, portrait), portrait))
+    }
+
+    @Test
     fun `more than two entries picks best for hint not blind top-2`() {
         val sizes = listOf(120f to 300f, 100f to 220f, 320f to 140f, 240f to 110f)
         assertEquals(100f to 220f, WidgetSizeCore.pickSizeDp(sizes, hint = 80f to 250f))
